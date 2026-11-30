@@ -6,12 +6,15 @@ using UnityEngine.Rendering;
 
 namespace MiniGames.Runner
 {
-    // An obstacle: a character (it always walks towards the player), or an object (objectId set)
+    // An obstacle: a character (it always walks towards the player), or an object (objectId set, it only moves with
+    // the game)
     [Serializable]
     public class ObstacleCharacter
     {
         public string characterId;
         public string objectId;
+        [Tooltip("Objects only: its own scale. 0 = Objects Scale (the general one). The characters use Characters Scale")]
+        public float scale;
     }
 
     // Spawns obstacles in waves on random lanes and moves them towards the character (the characters also walk
@@ -28,8 +31,13 @@ namespace MiniGames.Runner
         [SerializeField] bool charactersFaceLeft = true;
 
         [Tooltip("Max obstacles kept loaded (active + reusable)")]
-        [SerializeField] int maxPoolSize = 16;
+        [SerializeField] int maxPoolSize = 32;
+        [Tooltip("Scale of every obstacle (the scale of each object and Characters Scale go on top of it)")]
         [SerializeField] float scale = 1;
+        [Tooltip("Scale of the characters (1 = the default size)")]
+        [SerializeField] float charactersScale = 1;
+        [Tooltip("General scale of the objects (and of the grabbable): the ones without a scale of their own use it")]
+        [SerializeField] float objectsScale = 1;
         [Tooltip("Vertical offset relative to the lane Y")]
         [SerializeField] float offsetY = 0;
         [Tooltip("Horizontal offset per lane: lane 0 (bottom) = 0, and it grows towards the top lanes, " +
@@ -46,12 +54,27 @@ namespace MiniGames.Runner
         [Tooltip("Shown when there are no characters nor objects")]
         [SerializeField] Color placeholderColor = new Color(0.9f, 0.45f, 0.35f);
 
-        // What an obstacle shows: a character, an object, or a placeholder (both empty)
+        [Header("Grabbable (the object to collect)")]
+        [Tooltip("Id of the object to collect. Empty = none")]
+        [SerializeField] string grabbableId;
+        [Tooltip("Chance of a wave to bring one, in one of its free lanes")]
+        [Range(0, 1)]
+        [SerializeField] float grabbableChance = 1;
+        [Tooltip("Besides the waves: distance traveled between grabbables (random between min and max)")]
+        [SerializeField] float grabbableMinSpacing = 1.5f;
+        [SerializeField] float grabbableMaxSpacing = 3;
+        [Tooltip("A grabbable is not placed in a lane with an obstacle closer than this (on X)")]
+        [SerializeField] float grabbableClearance = 1.5f;
+
+        // What an obstacle shows: a character, an object (with its scale), or a placeholder (both empty)
         struct Source
         {
             public string characterId;
             public string objectId;
-            public string Key => characterId != null ? "character_" + characterId : "object_" + objectId;
+            public float scale;
+            public bool grabbable;
+            public string Key => grabbable ? "grabbable_" + objectId
+                : characterId != null ? "character_" + characterId : "object_" + objectId + "_" + scale;
         }
 
         class Obstacle
@@ -66,11 +89,27 @@ namespace MiniGames.Runner
             public bool active;
             public bool pivotReady;
             public bool dashed; // a dash already went through it (since it was placed)
+            public bool grabbable; // collected instead of hit
         }
 
         public List<ObstacleCharacter> Characters {
             get => characters;
             set => characters = value ?? new List<ObstacleCharacter>();
+        }
+
+        public float CharactersScale {
+            get => charactersScale;
+            set => charactersScale = value > 0 ? value : 1;
+        }
+
+        public float ObjectsScale {
+            get => objectsScale;
+            set => objectsScale = value > 0 ? value : 1;
+        }
+
+        public string GrabbableId {
+            get => grabbableId;
+            set => grabbableId = value;
         }
 
         readonly List<Obstacle> pool = new List<Obstacle>();
@@ -79,6 +118,7 @@ namespace MiniGames.Runner
         MiniGameStage stage;
         RunnerLanes lanes;
         float distanceToNextWave;
+        float distanceToNextGrabbable;
         float spawnX;
         float despawnX;
 
@@ -94,18 +134,19 @@ namespace MiniGames.Runner
             spawnX = stage.CameraSize + margin;
             despawnX = -spawnX;
             distanceToNextWave = firstWaveDistance;
+            distanceToNextGrabbable = grabbableMinSpacing;
 
             sources.Clear();
             foreach (ObstacleCharacter c in characters) {
                 if (c == null) continue;
                 if (!string.IsNullOrEmpty(c.objectId))
-                    sources.Add(new Source { objectId = c.objectId });
+                    sources.Add(new Source { objectId = c.objectId, scale = c.scale > 0 ? c.scale : objectsScale });
                 else if (!string.IsNullOrEmpty(c.characterId))
-                    sources.Add(new Source { characterId = c.characterId });
+                    sources.Add(new Source { characterId = c.characterId, scale = 1 });
             }
             if (sources.Count == 0 && userObjectIds != null) {
                 foreach (string id in userObjectIds)
-                    sources.Add(new Source { objectId = id });
+                    sources.Add(new Source { objectId = id, scale = objectsScale });
             }
         }
 
@@ -135,6 +176,52 @@ namespace MiniGames.Runner
                 SpawnWave();
                 distanceToNextWave = UnityEngine.Random.Range(minSpacing, maxSpacing);
             }
+
+            // Grabbables also between the waves
+            if (!string.IsNullOrEmpty(grabbableId)) {
+                distanceToNextGrabbable -= distance;
+                if (distanceToNextGrabbable <= 0) {
+                    SpawnGrabbable();
+                    distanceToNextGrabbable = UnityEngine.Random.Range(grabbableMinSpacing, Mathf.Max(grabbableMinSpacing, grabbableMaxSpacing));
+                }
+            }
+        }
+
+        // A grabbable in a random lane without an obstacle near where it appears (none if all of them have one)
+        void SpawnGrabbable()
+        {
+            laneOrder.Clear();
+            for (int i = 0; i < lanes.Count; i++)
+                laneOrder.Add(i);
+            for (int i = laneOrder.Count - 1; i > 0; i--) {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (laneOrder[i], laneOrder[j]) = (laneOrder[j], laneOrder[i]);
+            }
+            foreach (int lane in laneOrder) {
+                if (!IsLaneClear(lane)) continue;
+                Obstacle g = GetFree(new Source { objectId = grabbableId, scale = objectsScale, grabbable = true });
+                if (g != null)
+                    Place(g, lane);
+                return;
+            }
+        }
+
+        void RemoveGrabbablesNearSpawn(int lane)
+        {
+            float x = spawnX + lane * laneOffsetX;
+            foreach (Obstacle o in pool)
+                if (o.grabbable && o.active && o.lane == lane && Mathf.Abs(o.transform.localPosition.x - x) < grabbableClearance)
+                    SetActive(o, false);
+        }
+
+        // Nothing (obstacle or grabbable) in that lane near the place where the new ones appear
+        bool IsLaneClear(int lane)
+        {
+            float x = spawnX + lane * laneOffsetX;
+            foreach (Obstacle o in pool)
+                if (o.active && o.lane == lane && Mathf.Abs(o.transform.localPosition.x - x) < grabbableClearance)
+                    return false;
+            return true;
         }
 
         // True if an obstacle in that lane is closer than hitDistance (on X) to the given position.
@@ -144,7 +231,7 @@ namespace MiniGames.Runner
         {
             hitCharacter = null;
             foreach (Obstacle o in pool) {
-                if (ignoreCharacters && o.character != null) continue;
+                if (o.grabbable || (ignoreCharacters && o.character != null)) continue;
                 if (IsTouching(o, lane, x, hitDistance)) {
                     hitCharacter = o.character;
                     return true;
@@ -161,6 +248,19 @@ namespace MiniGames.Runner
                 o.dashed = true;
                 onDashed(o.character);
             }
+        }
+
+        // Collects the grabbables touched now (in that lane, closer than hitDistance): they disappear.
+        // Returns how many
+        public int Collect(int lane, float x, float hitDistance)
+        {
+            int collected = 0;
+            foreach (Obstacle o in pool) {
+                if (!o.grabbable || !IsTouching(o, lane, x, hitDistance)) continue;
+                SetActive(o, false);
+                collected++;
+            }
+            return collected;
         }
 
         static bool IsTouching(Obstacle o, int lane, float x, float hitDistance)
@@ -183,15 +283,23 @@ namespace MiniGames.Runner
             }
 
             for (int i = 0; i < count; i++) {
+                RemoveGrabbablesNearSpawn(laneOrder[i]); // never one stuck to an obstacle
                 Obstacle o = GetFree(PickSource());
                 if (o == null) return;
                 Place(o, laneOrder[i]);
+            }
+
+            // Sometimes the grabbable, in one of the free lanes of the wave (there is always at least one)
+            if (!string.IsNullOrEmpty(grabbableId) && count < laneOrder.Count && UnityEngine.Random.value < grabbableChance) {
+                Obstacle g = GetFree(new Source { objectId = grabbableId, scale = objectsScale, grabbable = true });
+                if (g != null)
+                    Place(g, laneOrder[UnityEngine.Random.Range(count, laneOrder.Count)]);
             }
         }
 
         Source PickSource()
         {
-            if (sources.Count == 0) return new Source { objectId = "" };
+            if (sources.Count == 0) return new Source { objectId = "", scale = 1 };
             return sources[UnityEngine.Random.Range(0, sources.Count)];
         }
 
@@ -225,7 +333,7 @@ namespace MiniGames.Runner
                 name = "Obstacle_character_" + source.characterId;
             } else if (!string.IsNullOrEmpty(source.objectId)) {
                 content = stage.SpawnObject(source.objectId, Vector3.zero).transform;
-                name = "Obstacle_object_" + source.objectId;
+                name = (source.grabbable ? "Grabbable_" : "Obstacle_object_") + source.objectId;
             } else {
                 content = stage.CreatePlaceholder("Placeholder", placeholderColor, Vector3.zero, Vector3.one).transform;
                 name = "Obstacle_placeholder";
@@ -240,8 +348,9 @@ namespace MiniGames.Runner
                 transform = pivot,
                 content = content,
                 character = character,
+                grabbable = source.grabbable,
                 sorting = sorting,
-                baseScale = scale
+                baseScale = scale * (character != null ? charactersScale : source.scale)
             };
             SetActive(o, false);
             pool.Add(o);
@@ -252,8 +361,8 @@ namespace MiniGames.Runner
         // so the bounds include the pose of its animator
         static void SetPivotAtBottom(Obstacle o)
         {
-            o.pivotReady = true;
-            BottomPivot.Align(o.transform, o.content);
+            // Until it has something drawn (its items may still be loading): tried again every frame
+            o.pivotReady = BottomPivot.Align(o.transform, o.content, itemsOnly: o.character == null);
         }
 
         void Place(Obstacle o, int lane)

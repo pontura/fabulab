@@ -53,6 +53,8 @@ namespace MiniGames
 
         [Tooltip("Optional")]
         [SerializeField] TMPro.TMP_Text scoreField;
+        [Tooltip("Optional: shown over the game every time points are won (not the ones of the distance), ex: \"+50\"")]
+        [SerializeField] MiniGamePointsPopup pointsPopupPrefab;
         [Tooltip("Seconds after losing before the final cutscene starts")]
         [SerializeField] float gameOverDelay = 1.5f;
 
@@ -111,6 +113,7 @@ namespace MiniGames
             ShowMovieView(false);
             miniGame.OnScoreChanged += OnScoreChanged;
             miniGame.OnFinished += OnFinished;
+            miniGame.OnPointsWon += OnPointsWon;
             // The poster changes to the StoryMaker screen: it waits until every listener got this screen change
             step = Step.Poster;
             actionButton.gameObject.SetActive(false);
@@ -131,6 +134,7 @@ namespace MiniGames
             StopAllCoroutines();
             miniGame.OnScoreChanged -= OnScoreChanged;
             miniGame.OnFinished -= OnFinished;
+            miniGame.OnPointsWon -= OnPointsWon;
             miniGame.Stop();
             cutscene.Release();
             stage.Close();
@@ -266,6 +270,12 @@ namespace MiniGames
                 actionLabel.text = text;
             if (scoreField != null)
                 scoreField.gameObject.SetActive(step == Step.Playing || step == Step.Outro);
+        }
+
+        void OnPointsWon(int points, Vector3 worldPosition)
+        {
+            if (step == Step.Playing)
+                MiniGamePointsPopup.Spawn(pointsPopupPrefab, gameview, stage.Cam, worldPosition, points);
         }
 
         void OnScoreChanged(int score)

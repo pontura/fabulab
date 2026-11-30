@@ -16,6 +16,8 @@ namespace MiniGames.Runner
         [SerializeField] RunnerBackground background = new RunnerBackground();
         [SerializeField] RunnerParallax parallax = new RunnerParallax();
         [SerializeField] float characterX = -2;
+        [Tooltip("Scale of the main character (1 = the default size)")]
+        [SerializeField] float playerScale = 1;
         [SerializeField] int startLane = 1;
         [SerializeField] float laneChangeDuration = 0.18f;
 
@@ -45,21 +47,19 @@ namespace MiniGames.Runner
         [SerializeField] string characterDashedAnim;
 
         [Header("Dash (swipe right / Right key)")]
-        [Tooltip("Seconds of the dash at full speed. 0 = no dash")]
-        [SerializeField] float dashDuration = 0.6f;
-        [Tooltip("Speed during the dash, relative to the current speed")]
-        [SerializeField] float dashSpeedFactor = 2.2f;
-        [Tooltip("Seconds to reach the full speed of the dash")]
-        [SerializeField] float dashRampUp = 0.08f;
-        [Tooltip("Seconds after the dash to slow down back to the current speed")]
-        [SerializeField] float dashSlowDown = 0.6f;
-        [Tooltip("How much the character moves forward during the dash (it comes back while slowing down)")]
+        [Tooltip("Seconds of the whole dash: it starts at dashSpeed and slows down to the speed of the game. 0 = no dash")]
+        [SerializeField] float dashDuration = 1.2f;
+        [Tooltip("Speed the dash starts at (world units per second). Never less than the speed of the game")]
+        [SerializeField] float dashSpeed = 25;
+        [Tooltip("How much the character moves forward during the dash (it comes back before it ends)")]
         [SerializeField] float dashForwardX = 1.2f;
 
         [Header("Collision and score")]
         [Tooltip("Horizontal distance between the character and an obstacle of the same lane that counts as a hit")]
         [SerializeField] float hitDistance = 0.8f;
-        [SerializeField] float scorePerUnit = 1;
+        [Tooltip("Height over the feet of the main character where the points won are shown (\"+50\"), at its scale")]
+        [SerializeField] float pointsHeight = 2.5f;
+        // The points are the same for every minigame: MiniGameScoring
 
         [Header("Lane guides")]
         [SerializeField] bool showLaneGuides = true;
@@ -79,23 +79,27 @@ namespace MiniGames.Runner
 
         float speed;
         float distance;
+        // Points on top of the distance: grabbables, dashes, characters gone through with the dash
+        int bonus;
         bool running;
         float playTime;
 
         // Time since the dash started. < 0: no dash
         float dashTime = -1;
-        // 0..1: how much of the dash is applied now (1 = full speed, 0 = the current speed)
+        // 0..1: how much of the speed of the dash is applied now (1 = dashSpeed, 0 = the speed of the game)
         float dashAmount;
+        // 0..1: how much the character is forward now
+        float dashForward;
 
-        // During the dash itself (not while slowing down): goes through the characters
+        // The whole dash: it goes through the characters
         bool IsDashing => dashTime >= 0 && dashTime < dashDuration;
         // X of the character now (forward during the dash)
-        float CharacterX => characterX + dashForwardX * dashAmount;
+        float CharacterX => characterX + dashForwardX * dashForward;
 
         // The inspector values, before any config is applied: the defaults of the values a config can leave at 0
         bool defaultsKept;
         int defaultLaneCount;
-        float defaultStartSpeed, defaultMaxSpeed;
+        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed;
 
         void KeepDefaults()
         {
@@ -104,6 +108,7 @@ namespace MiniGames.Runner
             defaultLaneCount = lanes.Count;
             defaultStartSpeed = startSpeed;
             defaultMaxSpeed = maxSpeed;
+            defaultDashSpeed = dashSpeed;
         }
 
         public override void FillDefaults(MiniGameConfig config)
@@ -112,6 +117,11 @@ namespace MiniGames.Runner
             if (config.laneCount <= 0) config.laneCount = defaultLaneCount;
             if (config.startSpeed <= 0) config.startSpeed = defaultStartSpeed;
             if (config.maxSpeed <= 0) config.maxSpeed = defaultMaxSpeed;
+            if (config.dashSpeed <= 0) config.dashSpeed = defaultDashSpeed;
+            if (config.playerScale <= 0) config.playerScale = 1;
+            if (config.charactersScale <= 0) config.charactersScale = 1;
+            if (config.objectsScale <= 0) config.objectsScale = 1;
+            // The objects without a scale of their own keep 0: they use the general one
         }
 
         public override void Apply(MiniGameConfig config)
@@ -121,6 +131,10 @@ namespace MiniGames.Runner
             lanes.Count = config.laneCount > 0 ? config.laneCount : defaultLaneCount;
             startSpeed = config.startSpeed > 0 ? config.startSpeed : defaultStartSpeed;
             maxSpeed = config.maxSpeed > 0 ? config.maxSpeed : defaultMaxSpeed;
+            dashSpeed = config.dashSpeed > 0 ? config.dashSpeed : defaultDashSpeed;
+            playerScale = config.playerScale > 0 ? config.playerScale : 1;
+            obstacles.CharactersScale = config.charactersScale;
+            obstacles.ObjectsScale = config.objectsScale;
             background.BackgroundId = config.backgroundId;
             background.StartBackgroundId = config.startBackgroundId;
             background.EndBackgroundId = config.endBackgroundId;
@@ -133,18 +147,24 @@ namespace MiniGames.Runner
             parallax.ObjectIds = config.parallaxObjectIds;
             List<ObstacleCharacter> list = new List<ObstacleCharacter>();
             foreach (MiniGameObstacle o in config.obstacles)
-                list.Add(new ObstacleCharacter { characterId = o.characterId, objectId = o.objectId });
+                list.Add(new ObstacleCharacter { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
             obstacles.Characters = list;
+            obstacles.GrabbableId = config.grabbableObjectId;
         }
 
         public override MiniGameConfig GetConfig()
         {
             MiniGameConfig config = base.GetConfig();
             config.backgroundId = background.BackgroundId;
+            config.grabbableObjectId = obstacles.GrabbableId;
             config.startBackgroundId = background.StartBackgroundId;
             config.endBackgroundId = background.EndBackgroundId;
             config.levelDuration = levelDuration;
             config.dashDuration = dashDuration;
+            config.dashSpeed = dashSpeed;
+            config.playerScale = playerScale;
+            config.charactersScale = obstacles.CharactersScale;
+            config.objectsScale = obstacles.ObjectsScale;
             config.charactersSpeed = charactersSpeed;
             config.laneCount = lanes.Count;
             config.startSpeed = startSpeed;
@@ -154,7 +174,7 @@ namespace MiniGames.Runner
             config.characterDashedAnim = characterDashedAnim;
             config.parallaxObjectIds = new List<string>(parallax.ObjectIds);
             foreach (ObstacleCharacter o in obstacles.Characters)
-                config.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId });
+                config.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
             config.Normalize();
             return config;
         }
@@ -178,7 +198,7 @@ namespace MiniGames.Runner
             characterSorting = character.GetComponent<SortingGroup>();
             if (characterSorting == null)
                 characterSorting = character.gameObject.AddComponent<SortingGroup>();
-            baseScale = character.transform.localScale.x;
+            baseScale = character.transform.localScale.x * (playerScale > 0 ? playerScale : 1);
 
             obstacles.Init(stage, lanes, GetObstacleIds());
 
@@ -188,6 +208,8 @@ namespace MiniGames.Runner
             distance = 0;
             dashTime = -1;
             dashAmount = 0;
+            dashForward = 0;
+            bonus = 0;
             ResetScore();
             IsPlaying = true;
         }
@@ -219,12 +241,11 @@ namespace MiniGames.Runner
                 running = true;
                 character.SetAnim(Data.Instance.characterAnimsManager.defaultRun.name);
             }
-            float step = speed * Mathf.Lerp(1, dashSpeedFactor, dashAmount) * Time.deltaTime;
+            float step = Mathf.Lerp(speed, Mathf.Max(dashSpeed, speed), dashAmount) * Time.deltaTime;
             distance += step;
             obstacles.Tick(step, charactersSpeed * Time.deltaTime);
             background.Tick(step);
             parallax.Tick(step, background.LoopLeft, background.LoopRight);
-            SetScore(Mathf.FloorToInt(distance * scorePerUnit));
 
             // During the dash it goes through the characters, but an object kills it anyway
             int currentLane = GetCurrentLane();
@@ -232,8 +253,18 @@ namespace MiniGames.Runner
                 OnHit(hitCharacter);
                 return;
             }
-            if (IsDashing && !string.IsNullOrEmpty(characterDashedAnim))
-                obstacles.Dash(currentLane, CharacterX, hitDistance, c => c.SetAnim(characterDashedAnim));
+            // Going through characters with the dash: points (and their animation, if it has one)
+            if (IsDashing)
+                obstacles.Dash(currentLane, CharacterX, hitDistance, c => {
+                    AddPoints(MiniGameScoring.DashHit);
+                    if (!string.IsNullOrEmpty(characterDashedAnim))
+                        c.SetAnim(characterDashedAnim);
+                });
+            // The grabbables it goes through are collected
+            int collected = obstacles.Collect(currentLane, CharacterX, hitDistance);
+            for (int i = 0; i < collected; i++)
+                AddPoints(MiniGameScoring.Grabbable);
+            UpdateScore();
 
             // The time of the level is over: no more obstacles, and the end background comes in
             if (levelDuration > 0 && !background.IsEnding && playTime >= levelDuration) {
@@ -244,37 +275,51 @@ namespace MiniGames.Runner
                 OnLevelEnd();
         }
 
+        // --- Score (MiniGameScoring): the distance traveled + the bonus points ---
+
+        void UpdateScore()
+        {
+            SetScore(Mathf.FloorToInt(distance * MiniGameScoring.PerDistanceUnit) + bonus);
+        }
+
+        // Points won by something (not by the distance): the screens show them over the main character
+        void AddPoints(int points)
+        {
+            bonus += points;
+            ReportPointsWon(points, character.transform.position + Vector3.up * pointsHeight * baseScale);
+        }
+
         // --- Dash ---
 
-        // Not again until the dash itself is over (it can while slowing down)
+        // Not again until the dash is over
         void StartDash()
         {
             if (dashDuration <= 0 || IsDashing)
                 return;
             dashTime = 0;
+            dashAmount = 1; // at full speed from the first frame
+            AddPoints(MiniGameScoring.Dash);
+            UpdateScore();
             if (!running) {
                 running = true;
                 character.SetAnim(Data.Instance.characterAnimsManager.defaultRun.name);
             }
         }
 
-        // Up to full speed in dashRampUp, full speed until dashDuration, then slowing down during dashSlowDown
+        // The whole dash lasts dashDuration: it starts at dashSpeed and slows down (fast at first, then softer)
+        // until it is back at the speed of the game. The character goes forward and is back when it ends
         void UpdateDash()
         {
             if (dashTime < 0)
                 return;
             dashTime += Time.deltaTime;
-            float rampUp = dashRampUp > 0 ? Mathf.Clamp01(dashTime / dashRampUp) : 1;
-            if (dashTime < dashDuration) {
-                // From what it had (ex: a new dash while slowing down), never less
-                dashAmount = Mathf.Max(dashAmount, Mathf.SmoothStep(0, 1, rampUp));
-            } else {
-                float t = dashSlowDown > 0 ? Mathf.Clamp01((dashTime - dashDuration) / dashSlowDown) : 1;
-                dashAmount = Mathf.SmoothStep(1, 0, t);
-                if (t >= 1) {
-                    dashTime = -1;
-                    dashAmount = 0;
-                }
+            float t = Mathf.Clamp01(dashTime / dashDuration);
+            dashAmount = (1 - t) * (1 - t);
+            dashForward = Mathf.Sin(Mathf.PI * t);
+            if (t >= 1) {
+                dashTime = -1;
+                dashAmount = 0;
+                dashForward = 0;
             }
             Vector3 pos = character.transform.localPosition;
             pos.x = CharacterX;

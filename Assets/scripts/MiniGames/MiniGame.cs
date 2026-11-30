@@ -76,6 +76,8 @@ namespace MiniGames
         public int Score { get; private set; }
 
         public event Action<int> OnScoreChanged;
+        // Points won by something (not the ones of the distance): how many, and where in the world of the stage
+        public event Action<int, Vector3> OnPointsWon;
         public event Action<int> OnFinished;
 
         public virtual void Init(MiniGameStage stage, string characterId)
@@ -159,6 +161,13 @@ namespace MiniGames
             Won = false;
             Score = 0;
             OnScoreChanged?.Invoke(Score);
+        }
+
+        // Lets the screens show the points just won (ex: "+50" where it was won)
+        protected void ReportPointsWon(int points, Vector3 worldPosition)
+        {
+            if (points != 0)
+                OnPointsWon?.Invoke(points, worldPosition);
         }
 
         protected void SetScore(int score)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Common.UI;
 using TMPro;
 using UI;
 using UI.MainApp;
@@ -18,7 +19,7 @@ namespace MiniGames.Editing
     {
         [Tooltip("Gives the game and the stage of the preview. Empty: the one of the scene")]
         [SerializeField] MiniGameScreen miniGameScreen;
-
+        [SerializeField] TabController tabController;
         [Header("Preview")]
         [Tooltip("Shows the game. Required")]
         [SerializeField] RawImage preview;
@@ -26,6 +27,8 @@ namespace MiniGames.Editing
         [SerializeField] Button restartButton;
         [Tooltip("Seconds after losing before the preview starts again")]
         [SerializeField] float restartDelay = 1.5f;
+        [Tooltip("Optional: shown over the preview every time points are won (not the ones of the distance), ex: \"+50\"")]
+        [SerializeField] MiniGamePointsPopup pointsPopupPrefab;
 
         [Header("Name and thumbnail")]
         [SerializeField] TMP_InputField nameField;
@@ -45,6 +48,8 @@ namespace MiniGames.Editing
         [SerializeField] MiniGameEditorSlot endBackgroundSlot;
         [SerializeField] MiniGameEditorSlot playerSlot;
         [SerializeField] MiniGameEditorList obstaclesList;
+        [Tooltip("The object to collect in the lanes (optional): going through it gives points")]
+        [SerializeField] MiniGameEditorSlot grabbableSlot;
         [SerializeField] MiniGameEditorList parallaxList;
         [SerializeField] MiniGameEditorSlot introSlot;
         [Tooltip("Story played after losing")]
@@ -101,6 +106,12 @@ namespace MiniGames.Editing
             SetUpBackgroundSlot(startBackgroundSlot, "Fondo de inicio", () => config.startBackgroundId, id => config.startBackgroundId = id);
             SetUpBackgroundSlot(endBackgroundSlot, "Fondo de final", () => config.endBackgroundId, id => config.endBackgroundId = id);
             CreateSettings();
+            // The object to collect: optional, its second button leaves it empty
+            if (grabbableSlot != null) {
+                grabbableSlot.OnPick += () => Pick(MiniGameOptionKind.Object, "Objeto para juntar", o => { config.grabbableObjectId = o.id; Changed(true); });
+                grabbableSlot.OnClear += () => { config.grabbableObjectId = null; Changed(true); };
+                grabbableSlot.OnEdit += () => Edit(MiniGameOptionKind.Object, config.grabbableObjectId, id => { config.grabbableObjectId = id; return true; });
+            }
             // The main character cannot be left empty either: only changed for another one
             if (playerSlot != null) {
                 playerSlot.UseNoClear();
@@ -147,11 +158,25 @@ namespace MiniGames.Editing
                     config.parallaxObjectIds.Add(o.id);
                     Changed(true);
                 });
+                tabController.Init(OnTabClicked, 0);
+        }
+        [SerializeField] private GameObject charactersScreen;
+        [SerializeField] private GameObject backgroundsScreen;
+        [SerializeField] private GameObject StoriesScreen;
+        [SerializeField] private GameObject SettingsScreen;
+
+        private void OnTabClicked(int obj)
+        {
+            charactersScreen.SetActive(obj == 0);
+            backgroundsScreen.SetActive(obj == 1);
+            StoriesScreen.SetActive(obj == 2);
+            SettingsScreen.SetActive(obj == 3);
         }
 
         // A background of the minigame: it is changed for another one (picker) or edited (an own one is edited as it
         // is; one of another user is saved as a copy of the user with the tag "minigame", see Edit). It is only
         // created from scratch when it has none
+
         void SetUpBackgroundSlot(MiniGameEditorSlot slot, string title, Func<string> get, Action<string> set) {
             if (slot == null) return;
             slot.UseCreateWhenEmpty();
@@ -222,7 +247,8 @@ namespace MiniGames.Editing
                 return;
             }
             Game.OnFinished += OnPreviewFinished;
-            MiniGameScreen.KeepSquare(preview);
+            Game.OnPointsWon += OnPreviewPointsWon;
+           // MiniGameScreen.KeepSquare(preview);
             Stage.Open(preview);
             RefreshAll();
             StartPreview();
@@ -236,6 +262,7 @@ namespace MiniGames.Editing
             if (picker != null) picker.Close();
             if (Game != null) {
                 Game.OnFinished -= OnPreviewFinished;
+                Game.OnPointsWon -= OnPreviewPointsWon;
                 Game.Stop();
             }
             if (Stage != null) Stage.Close();
@@ -371,13 +398,18 @@ namespace MiniGames.Editing
             if (introSlot != null) introSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.introStoryId));
             if (outroSlot != null) outroSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.outroStoryId));
             if (winSlot != null) winSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.winStoryId));
+            if (grabbableSlot != null) grabbableSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.grabbableObjectId));
 
             if (obstaclesList != null)
                 obstaclesList.Show(config.obstacles.Count, (item, i) => {
                     MiniGameObstacle obstacle = config.obstacles[i];
                     if (obstacle.IsObject) {
-                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, obstacle.objectId));
+                        // The scale it uses: its own, or the general one of the objects
+                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, obstacle.objectId),
+                            obstacle.GetScale(config.ObjectsScale), obstacle.HasOwnScale);
                         item.OnEdit += () => Edit(MiniGameOptionKind.Object, obstacle.objectId, id => { obstacle.objectId = id; return true; });
+                        // 0: back to the general one
+                        item.OnScaleChanged += value => { obstacle.scale = value; Changed(true); };
                     } else {
                         item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Character, obstacle.characterId));
                         item.OnEdit += () => Edit(MiniGameOptionKind.Character, obstacle.characterId, id => { obstacle.characterId = id; return true; });
@@ -392,11 +424,6 @@ namespace MiniGames.Editing
                         if (i < config.parallaxObjectIds.Count) config.parallaxObjectIds[i] = id;
                         return true;
                     });
-                    item.OnMoveUp += () => {
-                        if (i == 0) return;
-                        (config.parallaxObjectIds[i - 1], config.parallaxObjectIds[i]) = (config.parallaxObjectIds[i], config.parallaxObjectIds[i - 1]);
-                        Changed(true);
-                    };
                 });
             ShowThumbnail();
         }
@@ -430,6 +457,16 @@ namespace MiniGames.Editing
                 () => config.maxSpeed, v => { if (v > 0) config.maxSpeed = v; }, affectsPreview: true);
             AddNumberSetting("Duración del dash (segundos, 0 = sin dash)",
                 () => config.dashDuration, v => config.dashDuration = Mathf.Max(0, v), affectsPreview: true);
+            AddNumberSetting("Velocidad máxima del dash",
+                () => config.dashSpeed, v => { if (v > 0) config.dashSpeed = v; }, affectsPreview: true);
+            AddNumberSetting("Escala del personaje principal (1 = normal)",
+                () => config.playerScale, v => { if (v > 0) config.playerScale = v; }, affectsPreview: true);
+            AddNumberSetting("Escala de los personajes (1 = normal)",
+                () => config.charactersScale, v => { if (v > 0) config.charactersScale = v; }, affectsPreview: true);
+            // The obstacles list shows it in the objects without a scale of their own: refreshed when it changes
+            AddNumberSetting("Escala de los objetos (1 = normal)",
+                () => config.objectsScale, v => { if (v > 0 && !Mathf.Approximately(v, config.objectsScale)) { config.objectsScale = v; RefreshAll(); } },
+                affectsPreview: true);
             AddNumberSetting("Velocidad de los personajes (0 = caminan en el lugar)",
                 () => config.charactersSpeed, v => config.charactersSpeed = Mathf.Max(0, v), affectsPreview: true);
             AddAnimationSetting("Animación al chocar", "Quieto",
@@ -543,6 +580,11 @@ namespace MiniGames.Editing
             Game.Apply(config);
             Game.Init(Stage, GameScreen.GetCharacterId());
             Game.Play();
+        }
+
+        void OnPreviewPointsWon(int points, Vector3 worldPosition) {
+            if (isOpen)
+                MiniGamePointsPopup.Spawn(pointsPopupPrefab, preview, Stage.Cam, worldPosition, points);
         }
 
         void OnPreviewFinished(int score) {

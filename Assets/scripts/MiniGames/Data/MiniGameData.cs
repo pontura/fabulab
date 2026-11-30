@@ -4,12 +4,19 @@ using UnityEngine;
 
 namespace MiniGames
 {
-    // An obstacle of the lanes: a character (it always walks towards the player), or an object (objectId set)
+    // An obstacle of the lanes: a character (it always walks towards the player), or an object (objectId set, it only
+    // moves with the game)
     [Serializable]
     public class MiniGameObstacle
     {
         public string characterId;
         public string objectId;
+        // Objects only: its own scale. 0: the general one of the objects (MiniGameConfig.objectsScale).
+        // The characters use MiniGameConfig.charactersScale
+        public float scale;
+
+        public bool HasOwnScale => scale > 0;
+        public float GetScale(float generalScale) => scale > 0 ? scale : generalScale;
 
         public bool IsObject => !string.IsNullOrEmpty(objectId);
     }
@@ -28,11 +35,23 @@ namespace MiniGames
         public string endBackgroundId;
         // Length of the level in seconds. 0: endless, it only ends when the character loses
         public float levelDuration;
-        // Seconds of the dash (swipe right): faster, going through the characters (not the objects). 0: no dash
+        // Seconds of the whole dash (swipe right): it starts at dashSpeed and slows down to the speed of the game,
+        // going through the characters (not the objects). 0: no dash
         public float dashDuration;
+        // Speed the dash starts at (world units per second). 0: the default of the game
+        public float dashSpeed;
         // Speed of the characters of the obstacles walking towards the player (world units per second, on top of the
         // speed of the game; the objects only move with the game). 0: they walk in place
         public float charactersSpeed;
+        // Scale of the main character and of the characters of the obstacles (1: the default size; 0: 1, saved before
+        // they existed)
+        public float playerScale;
+        public float charactersScale;
+        // General scale of the objects of the lanes (obstacles and the grabbable): the ones without a scale of their
+        // own use it (1: the default size; 0: 1, saved before it existed)
+        public float objectsScale;
+
+        public float ObjectsScale => objectsScale > 0 ? objectsScale : 1;
         // Lanes of the runner. 0: the default of the game (MiniGame.FillDefaults)
         public int laneCount;
         // Speed of the game when it starts, and the one it accelerates up to (world units per second).
@@ -49,6 +68,8 @@ namespace MiniGames
         public string playerCharacterId;
         public List<MiniGameObstacle> obstacles = new List<MiniGameObstacle>();
         public List<string> parallaxObjectIds = new List<string>();
+        // The object to collect in the lanes: going through it gives points (MiniGameScoring). Empty: none
+        public string grabbableObjectId;
         public string introStoryId;
         // Played after losing (game over)
         public string outroStoryId;
@@ -70,6 +91,7 @@ namespace MiniGames
             if (!string.IsNullOrEmpty(backgroundId)) yield return backgroundId;
             if (!string.IsNullOrEmpty(startBackgroundId)) yield return startBackgroundId;
             if (!string.IsNullOrEmpty(endBackgroundId)) yield return endBackgroundId;
+            if (!string.IsNullOrEmpty(grabbableObjectId)) yield return grabbableObjectId;
             foreach (string id in parallaxObjectIds)
                 if (!string.IsNullOrEmpty(id)) yield return id;
             foreach (MiniGameObstacle o in obstacles)
@@ -80,7 +102,7 @@ namespace MiniGames
             MiniGameConfig copy = (MiniGameConfig)MemberwiseClone();
             copy.obstacles = new List<MiniGameObstacle>();
             foreach (MiniGameObstacle o in obstacles ?? new List<MiniGameObstacle>())
-                copy.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId });
+                copy.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
             copy.parallaxObjectIds = new List<string>(parallaxObjectIds ?? new List<string>());
             return copy;
         }

@@ -104,12 +104,14 @@ namespace MiniGames.Runner
             }
         }
 
-        // Runs once, on the first frame, so the bounds include the pose of its animator
+        // Runs from the first frame (so the bounds include the pose of its animator) until it has something drawn
+        // (its items may still be loading)
         static void PrepareItem(Item item)
         {
-            item.pivotReady = true;
-            BottomPivot.Align(item.transform, item.content);
             item.renderers = item.content.GetComponentsInChildren<SpriteRenderer>(true);
+            item.pivotReady = BottomPivot.Align(item.transform, item.content, itemsOnly: true);
+            if (!item.pivotReady)
+                return;
             bool found = false;
             Bounds bounds = default;
             foreach (SpriteRenderer sr in item.renderers) {
@@ -127,7 +129,7 @@ namespace MiniGames.Runner
         // Turns its renderers on and off (not the GameObject: that would restart its animation)
         static void SetVisible(Item item, bool visible)
         {
-            if (item.visible == visible) return;
+            if (item.visible == visible || item.renderers == null) return;
             item.visible = visible;
             foreach (SpriteRenderer sr in item.renderers)
                 if (sr != null) sr.forceRenderingOff = !visible;
