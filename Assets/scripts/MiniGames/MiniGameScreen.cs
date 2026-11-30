@@ -9,9 +9,10 @@ namespace MiniGames
 {
     // Screen that hosts a minigame. Flow:
     // 1. Poster: first frame of the intro story (a story of the user), paused + PLAY
-    // 2. Intro: that story plays + SKIP INTRO
+    // 2. Intro: that story plays from its second frame + SKIP INTRO
     // 3. The game
-    // 4. After losing: final cutscene (a story of the user) + GAME OVER, which goes back to the poster
+    // 4. After losing: game over cutscene (a story of the user) + GAME OVER. After reaching the end of the level:
+    //    game win cutscene + YOU WIN. Both go back to the poster when the cutscene ends (or the button is clicked)
     // The stories are shown in one RawImage (view) and the game in another one (gameview)
     public class MiniGameScreen : MainScreen
     {
@@ -47,6 +48,8 @@ namespace MiniGames
         [SerializeField] string playText = "PLAY";
         [SerializeField] string skipIntroText = "SKIP INTRO";
         [SerializeField] string gameOverText = "GAME OVER";
+        [Tooltip("Shown instead of gameOverText after reaching the end of the level")]
+        [SerializeField] string gameWinText = "YOU WIN";
 
         [Tooltip("Optional")]
         [SerializeField] TMPro.TMP_Text scoreField;
@@ -70,6 +73,21 @@ namespace MiniGames
             if (cutscene == null)
                 cutscene = gameObject.AddComponent<MiniGameCutscene>();
             actionButton.onClick.AddListener(OnActionClicked);
+            KeepSquare(view);
+            KeepSquare(gameview);
+        }
+
+        // The textures are square: shown always square, as big as they fit in their place, whatever the resolution
+        // (stretched to the place they would change with the aspect of the screen)
+        public static void KeepSquare(RawImage image)
+        {
+            if (image == null) return;
+            AspectRatioFitter fitter = image.GetComponent<AspectRatioFitter>();
+            if (fitter == null)
+                fitter = image.gameObject.AddComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            fitter.aspectRatio = 1;
+            image.uvRect = new Rect(0, 0, 1, 1);
         }
 
         protected override void ShowScreen(UIManager.screenType type)
@@ -151,7 +169,8 @@ namespace MiniGames
             }
         }
 
-        // 2. Intro: plays the story loaded in the poster
+        // 2. Intro: plays the story loaded in the poster, from its second keyframe (the first one is the poster,
+        // already seen). A story of one keyframe has nothing more: straight to the game
         void StartIntro()
         {
             if (!cutscene.IsActive) {
@@ -159,7 +178,11 @@ namespace MiniGames
                 return;
             }
             SetStep(Step.Intro);
-            cutscene.PlayLoaded(EndIntro);
+            if (cutscene.KeyframesCount == 1) {
+                EndIntro();
+                return;
+            }
+            cutscene.PlayLoaded(EndIntro, fromKeyframe: 2);
         }
 
         void EndIntro()
@@ -192,20 +215,23 @@ namespace MiniGames
             if (step != Step.Playing) return;
             SetStep(Step.Outro);
 
-            string storyId = miniGame.OutroStoryId;
+            // Lost: the game over story. Reached the end of the level: the game win story
+            string storyId = miniGame.Won ? miniGame.WinStoryId : miniGame.OutroStoryId;
             if (!MiniGameCutscene.Exists(storyId)) {
-                // Without a final story, GAME OVER is shown over the game
+                // Without a final story, GAME OVER (or YOU WIN) is shown over the game
                 if (!string.IsNullOrEmpty(storyId))
                     Debug.LogWarning("MiniGameScreen: final story not found: " + storyId);
                 return;
             }
             stage.SetRendering(false);
             ShowMovieView(true);
-            cutscene.Play(storyId, view, null); // stays on its last frame until GAME OVER is clicked
+            // When it ends, back to the poster with PLAY (GAME OVER skips it)
+            cutscene.Play(storyId, view, EndOutro);
         }
 
         void EndOutro()
         {
+            if (step != Step.Outro) return;
             StopCutscene();
             ShowPoster();
         }
@@ -233,7 +259,7 @@ namespace MiniGames
             switch (step) {
                 case Step.Poster: text = playText; break;
                 case Step.Intro: text = skipIntroText; break;
-                case Step.Outro: text = gameOverText; break;
+                case Step.Outro: text = miniGame.Won ? gameWinText : gameOverText; break;
             }
             actionButton.gameObject.SetActive(text != null);
             if (actionLabel != null && text != null)

@@ -6,12 +6,20 @@ using UnityEngine.Rendering;
 
 namespace MiniGames.Runner
 {
-    // A background of the user repeated side by side in X, moving slower than the game and looping
+    // The backgrounds of the user side by side in X, moving slower than the game:
+    // - start: shown once at the start of the level (optional)
+    // - loop: repeated after it during the whole level
+    // - end: shown once the level is over (ShowEnd), after the last loop one. The game ends when the character
+    //   reaches its center (ReachedEnd)
     [Serializable]
     public class RunnerBackground
     {
-        [Tooltip("Id of the background. Empty = no background")]
+        [Tooltip("Id of the background that loops during the level. Empty = no background")]
         [SerializeField] string backgroundId;
+        [Tooltip("Id of the background shown once at the start of the level. Empty = starts with the loop one")]
+        [SerializeField] string startBackgroundId;
+        [Tooltip("Id of the background shown once at the end of the level. Empty = the level ends when its time is over")]
+        [SerializeField] string endBackgroundId;
         [Tooltip("Speed relative to the game speed (1 = same speed as the obstacles)")]
         [SerializeField] float speedFactor = 0.2f;
         [SerializeField] float y = 0;
@@ -25,76 +33,184 @@ namespace MiniGames.Runner
             get => backgroundId;
             set => backgroundId = value;
         }
+        public string StartBackgroundId {
+            get => startBackgroundId;
+            set => startBackgroundId = value;
+        }
+        public string EndBackgroundId {
+            get => endBackgroundId;
+            set => endBackgroundId = value;
+        }
 
-        readonly List<Transform> tiles = new List<Transform>();
-        float tileWidth;
-        float leftOffset; // from the tile position to its left edge
+        class Tile
+        {
+            public Transform transform;
+            public float width;
+            public float leftOffset; // from the tile position to its left edge
+            public bool loops;
+
+            public float Left => transform.localPosition.x + leftOffset;
+            public float Right => Left + width;
+            public float Center => Left + width * 0.5f;
+
+            public void SetLeft(float left, float y) {
+                transform.localPosition = new Vector3(left - leftOffset, y, 3);
+            }
+        }
+
+        readonly List<Tile> tiles = new List<Tile>();
+        MiniGameStage stage;
+        Tile startTile;
+        Tile endTile;
+        bool ending;
         float halfWidth;
+
+        // The end background was shown (ShowEnd)
+        public bool IsEnding => ending;
+
+        // Where the loop backgrounds are now, in X of the stage: from the right edge of the start background (while it
+        // is there) to the left edge of the end background (once it is there)
+        public float LoopLeft => startTile != null ? startTile.Right : float.MinValue;
+        public float LoopRight => endTile != null ? endTile.Left : float.MaxValue;
 
         public void Init(MiniGameStage stage)
         {
+            this.stage = stage;
             tiles.Clear();
-            if (string.IsNullOrEmpty(backgroundId))
-                return;
-
-            // The copy of the minigame, or the original if it has none (the color only: the background loads anyway)
-            SObjectData bgData = stage.FindWork(backgroundId) as SObjectData
-                ?? Data.Instance.sObjectsData.GetSO(backgroundId) ?? Data.Instance.sObjectsData.GetOthersSO(backgroundId);
-            if (bgData == null)
-                Debug.LogWarning("RunnerBackground: background not loaded yet, without its color: " + backgroundId);
-            else if (useBackgroundColor) {
-                List<Color> colors = Data.Instance.palettesManager.GetColorsByName(bgData.bg);
-                if (colors != null && colors.Count > 0)
-                    stage.SetBackgroundColor(colors[0]);
-            }
-
+            startTile = null;
+            endTile = null;
+            ending = false;
             halfWidth = stage.CameraSize;
-            Transform first = CreateTile(stage);
-            if (!GetBounds(first, out Bounds bounds) || bounds.size.x <= 0.01f) {
-                tiles.Add(first);
-                return; // nothing to repeat
-            }
-            tileWidth = bounds.size.x;
-            leftOffset = bounds.min.x - first.position.x;
 
-            // Enough tiles to cover the view plus one more, so there is never a hole while they loop
-            int count = Mathf.CeilToInt(stage.CameraSize * 2 / tileWidth) + 1;
-            float startX = -halfWidth - leftOffset; // the first tile starts at the left edge of the view
-            tiles.Add(first);
-            for (int i = 1; i < count; i++)
-                tiles.Add(CreateTile(stage));
-            for (int i = 0; i < tiles.Count; i++)
-                tiles[i].localPosition = new Vector3(startX + i * tileWidth, y, 3);
+            if (useBackgroundColor)
+                SetColor(FirstId(backgroundId, startBackgroundId, endBackgroundId));
+
+            // The first one starts at the left edge of the view
+            float left = -halfWidth;
+            if (!string.IsNullOrEmpty(startBackgroundId)) {
+                startTile = CreateTile(startBackgroundId, false);
+                startTile.SetLeft(left, y);
+                tiles.Add(startTile);
+                left = startTile.Right;
+            }
+            if (!string.IsNullOrEmpty(backgroundId)) {
+                Tile first = CreateTile(backgroundId, true);
+                // Enough tiles to cover the view plus one more, so there is never a hole while they loop
+                int count = Mathf.CeilToInt(halfWidth * 2 / first.width) + 1;
+                for (int i = 0; i < count; i++) {
+                    Tile tile = i == 0 ? first : CreateTile(backgroundId, true);
+                    tile.SetLeft(left, y);
+                    tiles.Add(tile);
+                    left = tile.Right;
+                }
+            }
         }
 
         public void Clear()
         {
             tiles.Clear(); // the stage destroys the GameObjects
+            startTile = null;
+            endTile = null;
+            ending = false;
         }
 
         public void Tick(float gameDistance)
         {
-            if (tiles.Count < 2)
-                return;
-
             float step = gameDistance * speedFactor;
-            float loopWidth = tiles.Count * tileWidth;
-            foreach (Transform t in tiles) {
-                Vector3 pos = t.localPosition;
+            foreach (Tile t in tiles) {
+                Vector3 pos = t.transform.localPosition;
                 pos.x -= step;
-                // When it is completely out of the view by the left, it goes after the last one
-                if (pos.x + leftOffset + tileWidth < -halfWidth)
-                    pos.x += loopWidth;
-                t.localPosition = pos;
+                t.transform.localPosition = pos;
+            }
+
+            // When one is completely out of the view by the left: a loop one goes after the last one (until the end
+            // is shown), the others are removed
+            for (int i = tiles.Count - 1; i >= 0; i--) {
+                Tile t = tiles[i];
+                if (t.Right >= -halfWidth || t == endTile)
+                    continue;
+                if (t.loops && !ending) {
+                    t.SetLeft(RightEdge(t), y);
+                } else {
+                    tiles.RemoveAt(i);
+                    if (t == startTile) startTile = null;
+                    UnityEngine.Object.Destroy(t.transform.gameObject);
+                }
             }
         }
 
-        Transform CreateTile(MiniGameStage stage)
+        // The level is over: the loop stops and the end background comes after the last one.
+        // False when there is no end background
+        public bool ShowEnd()
         {
-            Transform root = stage.SpawnBackground(backgroundId, new Vector3(0, y, 3), scale);
+            if (ending)
+                return endTile != null;
+            ending = true;
+            if (string.IsNullOrEmpty(endBackgroundId) || stage == null)
+                return false;
+            endTile = CreateTile(endBackgroundId, false);
+            // Never inside the view: it comes in from the right
+            endTile.SetLeft(Mathf.Max(RightEdge(endTile), halfWidth), y);
+            tiles.Add(endTile);
+            return true;
+        }
+
+        // The center of the end background reached that X (or there is no end background to reach)
+        public bool ReachedEnd(float x)
+        {
+            return ending && (endTile == null || endTile.Center <= x);
+        }
+
+        // The right edge of the last tile, without that one
+        float RightEdge(Tile except)
+        {
+            float right = float.MinValue;
+            foreach (Tile t in tiles) {
+                if (t != except && t.Right > right)
+                    right = t.Right;
+            }
+            return right == float.MinValue ? halfWidth : right;
+        }
+
+        Tile CreateTile(string id, bool loops)
+        {
+            Transform root = stage.SpawnBackground(id, new Vector3(0, y, 3), scale);
             SortingGroup sorting = root.gameObject.AddComponent<SortingGroup>();
             sorting.sortingOrder = sortingOrder;
-            return root;
+
+            Tile tile = new Tile { transform = root, loops = loops };
+            if (GetBounds(root, out Bounds bounds) && bounds.size.x > 0.01f) {
+                tile.width = bounds.size.x;
+                tile.leftOffset = bounds.min.x - root.position.x;
+            } else {
+                // Nothing drawn (only its color): it takes the width of the view
+                tile.width = halfWidth * 2;
+                tile.leftOffset = -halfWidth;
+            }
+            return tile;
+        }
+
+        void SetColor(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return;
+            // The copy of the minigame, or the original if it has none (the color only: the background loads anyway)
+            SObjectData bgData = stage.FindWork(id) as SObjectData
+                ?? Data.Instance.sObjectsData.GetSO(id) ?? Data.Instance.sObjectsData.GetOthersSO(id);
+            if (bgData == null) {
+                Debug.LogWarning("RunnerBackground: background not loaded yet, without its color: " + id);
+                return;
+            }
+            List<Color> colors = Data.Instance.palettesManager.GetColorsByName(bgData.bg);
+            if (colors != null && colors.Count > 0)
+                stage.SetBackgroundColor(colors[0]);
+        }
+
+        static string FirstId(params string[] ids)
+        {
+            foreach (string id in ids)
+                if (!string.IsNullOrEmpty(id)) return id;
+            return null;
         }
 
         static bool GetBounds(Transform root, out Bounds bounds)

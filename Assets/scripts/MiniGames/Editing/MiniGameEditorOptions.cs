@@ -24,7 +24,8 @@ namespace MiniGames.Editing
     }
 
     // The works the user can choose: own first (newest first), then the public ones of other users (most liked first).
-    // The stories and the backgrounds are only the ones with the tag "minigame" (made from the editor, MiniGameCreation)
+    // The stories are only the ones with the tag "minigame" (made from the editor, MiniGameCreation); the backgrounds
+    // are all of them, with or without the tag
     public static class MiniGameEditorOptions
     {
         static string Uid => Data.Instance.userData.userDataInDatabase.uid;
@@ -33,13 +34,13 @@ namespace MiniGames.Editing
             switch (kind) {
                 case MiniGameOptionKind.Character: return Characters();
                 case MiniGameOptionKind.Story: return Stories();
-                case MiniGameOptionKind.Background: return Objects(SObjectData.types.background, true);
+                case MiniGameOptionKind.Background: return Objects(SObjectData.types.background, false);
                 default: return Objects(SObjectData.types.generic, false);
             }
         }
 
         // The option of an id, also when it is not in the lists (ex: a private work of the author of the minigame)
-        // (or without the tag "minigame": the ones of the minigames made before it)
+        // (or a story without the tag "minigame": the ones of the minigames made before it)
         public static MiniGameOption Find(MiniGameOptionKind kind, string id) {
             if (string.IsNullOrEmpty(id))
                 return null;

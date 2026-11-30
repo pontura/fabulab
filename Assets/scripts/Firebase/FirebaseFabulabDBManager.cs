@@ -55,7 +55,8 @@ namespace Yaguar.StoryMaker.DB
         }
 
         private void OnDestroy() {
-            FirebaseAuthManager.Instance.OnFirebaseAuthenticated += OnFirebaseAuthenticated;
+            if (FirebaseAuthManager.Instance != null)
+                FirebaseAuthManager.Instance.OnFirebaseAuthenticated -= OnFirebaseAuthenticated;
         }
 
         void OnFirebaseAuthenticated(string username, string email, string uid) {
@@ -87,6 +88,16 @@ namespace Yaguar.StoryMaker.DB
             //print("UpdateCharacterToServer url : " + url);
         }
 
+        // The user whose session signs the writes (to find out why one is refused)
+        static string SignedInUid() {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // The WebGL player has no Firebase SDK: the database goes over REST with this session
+            return Yaguar.FirebaseRest.FirebaseRestSession.Uid;
+#else
+            return Firebase.Auth.FirebaseAuth.DefaultInstance.CurrentUser?.UserId;
+#endif
+        }
+
         public void SaveToServer(string type, SOPartServerData soData, System.Action<bool, string> callback) {
             if (_uid == null || _uid.Length == 0) {
                 Debug.LogError("Trying to save character without user id");
@@ -97,8 +108,10 @@ namespace Yaguar.StoryMaker.DB
             string key = reference.Push().Key;
             reference.Child(key).SetRawJsonValueAsync(s).ContinueWithOnMainThread(task => {
                 if (task.IsFaulted || task.IsCanceled) {
-                    Debug.Log("#Save" + type + "ToServer FAIL");
-                    Debug.Log(task.Exception);
+                    Exception error = task.Exception?.GetBaseException();
+                    Debug.LogError("#Save" + type + "ToServer FAIL (" + type + "/" + _uid + "/" + key + ", auth: "
+                        + SignedInUid() + "): "
+                        + (error != null ? error.Message : "canceled") + "\nJSON: " + s);
                 } else {
                     try {
                         callback(true, key);

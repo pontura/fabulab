@@ -37,14 +37,27 @@ namespace MiniGames.Editing
         [SerializeField] string defaultName = "Mi juego";
 
         [Header("Parts")]
+        [Tooltip("The background that loops during the whole level")]
         [SerializeField] MiniGameEditorSlot backgroundSlot;
+        [Tooltip("Background shown once at the start of the level (optional)")]
+        [SerializeField] MiniGameEditorSlot startBackgroundSlot;
+        [Tooltip("Background shown at the end of the level: reaching its center ends the game (optional)")]
+        [SerializeField] MiniGameEditorSlot endBackgroundSlot;
         [SerializeField] MiniGameEditorSlot playerSlot;
         [SerializeField] MiniGameEditorList obstaclesList;
         [SerializeField] MiniGameEditorList parallaxList;
         [SerializeField] MiniGameEditorSlot introSlot;
+        [Tooltip("Story played after losing")]
         [SerializeField] MiniGameEditorSlot outroSlot;
+        [Tooltip("Story played after reaching the end of the level")]
+        [SerializeField] MiniGameEditorSlot winSlot;
         [Tooltip("Required if there are slots or lists")]
         [SerializeField] MiniGameEditorPicker picker;
+
+        [Header("Settings")]
+        [Tooltip("Template of a setting (title + field): one copy of it per setting (ex: the length of the level), " +
+                 "in its same parent. The template itself is hidden")]
+        [SerializeField] MinigameEditorSetting settingTemplate;
 
         [Header("Save")]
         [SerializeField] Button saveButton;
@@ -83,12 +96,11 @@ namespace MiniGames.Editing
             if (nameField != null) nameField.onValueChanged.AddListener(_ => MarkChanged());
             if (publicToggle != null) publicToggle.onValueChanged.AddListener(_ => MarkChanged());
 
-            // The background and the stories cannot be left empty: their second button creates a new one
-            if (backgroundSlot != null) {
-                backgroundSlot.UseCreate();
-                backgroundSlot.OnPick += () => Pick(MiniGameOptionKind.Background, "Fondo", o => { config.backgroundId = o.id; Changed(true); });
-                backgroundSlot.OnCreate += () => Create(MiniGameOptionKind.Background, id => { config.backgroundId = id; return true; });
-            }
+            // The 3 backgrounds (start, loop and end) work the same way
+            SetUpBackgroundSlot(backgroundSlot, "Fondo", () => config.backgroundId, id => config.backgroundId = id);
+            SetUpBackgroundSlot(startBackgroundSlot, "Fondo de inicio", () => config.startBackgroundId, id => config.startBackgroundId = id);
+            SetUpBackgroundSlot(endBackgroundSlot, "Fondo de final", () => config.endBackgroundId, id => config.endBackgroundId = id);
+            CreateSettings();
             // The main character cannot be left empty either: only changed for another one
             if (playerSlot != null) {
                 playerSlot.UseNoClear();
@@ -104,10 +116,14 @@ namespace MiniGames.Editing
                 outroSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de game over", o => { config.outroStoryId = o.id; Changed(false); });
                 outroSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.outroStoryId = id; return false; });
             }
+            if (winSlot != null) {
+                winSlot.UseCreate();
+                winSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de game win", o => { config.winStoryId = o.id; Changed(false); });
+                winSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.winStoryId = id; return false; });
+                winSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.winStoryId, id => { config.winStoryId = id; return false; });
+            }
             // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
             // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
-            if (backgroundSlot != null)
-                backgroundSlot.OnEdit += () => Edit(MiniGameOptionKind.Background, config.backgroundId, id => { config.backgroundId = id; return true; });
             if (playerSlot != null)
                 playerSlot.OnEdit += () => Edit(MiniGameOptionKind.Character, config.playerCharacterId, id => { config.playerCharacterId = id; return true; });
             if (introSlot != null)
@@ -131,6 +147,20 @@ namespace MiniGames.Editing
                     config.parallaxObjectIds.Add(o.id);
                     Changed(true);
                 });
+        }
+
+        // A background of the minigame: it is changed for another one (picker) or edited (an own one is edited as it
+        // is; one of another user is saved as a copy of the user with the tag "minigame", see Edit). It is only
+        // created from scratch when it has none
+        void SetUpBackgroundSlot(MiniGameEditorSlot slot, string title, Func<string> get, Action<string> set) {
+            if (slot == null) return;
+            slot.UseCreateWhenEmpty();
+            slot.OnPick += () => Pick(MiniGameOptionKind.Background, title, o => { set(o.id); Changed(true); });
+            slot.OnEdit += () => Edit(MiniGameOptionKind.Background, get(), id => { set(id); return true; });
+            slot.OnCreate += () => {
+                if (string.IsNullOrEmpty(get()))
+                    Create(MiniGameOptionKind.Background, id => { set(id); return true; });
+            };
         }
 
         // --- Opening ---
@@ -158,6 +188,9 @@ namespace MiniGames.Editing
             config = openedConfig.Clone();
             if (string.IsNullOrEmpty(config.mechanic) && Game != null)
                 config.mechanic = Game.Id;
+            // The values it does not have (saved before they existed) show the ones the game plays with
+            if (Game != null)
+                Game.FillDefaults(config);
             newThumb = null;
             if (nameField != null) nameField.SetTextWithoutNotify(meta != null && !string.IsNullOrEmpty(meta.name) ? meta.name : defaultName);
             if (publicToggle != null) publicToggle.SetIsOnWithoutNotify(meta == null || meta.isPublic);
@@ -189,6 +222,7 @@ namespace MiniGames.Editing
                 return;
             }
             Game.OnFinished += OnPreviewFinished;
+            MiniGameScreen.KeepSquare(preview);
             Stage.Open(preview);
             RefreshAll();
             StartPreview();
@@ -330,26 +364,29 @@ namespace MiniGames.Editing
         void RefreshAll() {
             if (config == null) return;
             if (backgroundSlot != null) backgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.backgroundId));
+            if (startBackgroundSlot != null) startBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.startBackgroundId));
+            if (endBackgroundSlot != null) endBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.endBackgroundId));
+            ShowSettings();
             if (playerSlot != null) playerSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Character, config.playerCharacterId));
             if (introSlot != null) introSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.introStoryId));
             if (outroSlot != null) outroSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.outroStoryId));
+            if (winSlot != null) winSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.winStoryId));
 
             if (obstaclesList != null)
                 obstaclesList.Show(config.obstacles.Count, (item, i) => {
                     MiniGameObstacle obstacle = config.obstacles[i];
                     if (obstacle.IsObject) {
-                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, obstacle.objectId), null);
+                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, obstacle.objectId));
                         item.OnEdit += () => Edit(MiniGameOptionKind.Object, obstacle.objectId, id => { obstacle.objectId = id; return true; });
                     } else {
-                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Character, obstacle.characterId), obstacle.action);
+                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Character, obstacle.characterId));
                         item.OnEdit += () => Edit(MiniGameOptionKind.Character, obstacle.characterId, id => { obstacle.characterId = id; return true; });
                     }
                     item.OnRemove += () => { config.obstacles.RemoveAt(i); Changed(true); };
-                    item.OnActionChanged += action => { obstacle.action = action; MarkChanged(); SchedulePreview(); };
                 });
             if (parallaxList != null)
                 parallaxList.Show(config.parallaxObjectIds.Count, (item, i) => {
-                    item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.parallaxObjectIds[i]), null);
+                    item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.parallaxObjectIds[i]));
                     item.OnRemove += () => { config.parallaxObjectIds.RemoveAt(i); Changed(true); };
                     item.OnEdit += () => Edit(MiniGameOptionKind.Object, config.parallaxObjectIds[i], id => {
                         if (i < config.parallaxObjectIds.Count) config.parallaxObjectIds[i] = id;
@@ -362,6 +399,118 @@ namespace MiniGames.Editing
                     };
                 });
             ShowThumbnail();
+        }
+
+        // --- Settings (values of the minigame edited as text: numbers, etc) ---
+
+        // A setting: shows a value of the config as text and sets it back from the text edited
+        class Setting
+        {
+            public MinigameEditorSetting view;
+            public Func<string> get;
+            public Action<string> set;
+        }
+
+        readonly List<Setting> settings = new List<Setting>();
+
+        // One copy of the template per setting. To add a setting: one more AddSetting / AddNumberSetting here
+        void CreateSettings() {
+            if (settingTemplate == null) return;
+            settingTemplate.gameObject.SetActive(false);
+
+            AddNumberSetting("Duración del nivel (segundos, 0 = infinito)",
+                () => config.levelDuration, v => config.levelDuration = Mathf.Max(0, v), affectsPreview: true);
+            AddNumberSetting("Cantidad de carriles (" + Runner.RunnerLanes.MinCount + " a " + Runner.RunnerLanes.MaxCount + ")",
+                () => config.laneCount,
+                v => config.laneCount = Mathf.Clamp(Mathf.RoundToInt(v), Runner.RunnerLanes.MinCount, Runner.RunnerLanes.MaxCount),
+                affectsPreview: true);
+            AddNumberSetting("Velocidad inicial",
+                () => config.startSpeed, v => { if (v > 0) config.startSpeed = v; }, affectsPreview: true);
+            AddNumberSetting("Velocidad máxima",
+                () => config.maxSpeed, v => { if (v > 0) config.maxSpeed = v; }, affectsPreview: true);
+            AddNumberSetting("Duración del dash (segundos, 0 = sin dash)",
+                () => config.dashDuration, v => config.dashDuration = Mathf.Max(0, v), affectsPreview: true);
+            AddNumberSetting("Velocidad de los personajes (0 = caminan en el lugar)",
+                () => config.charactersSpeed, v => config.charactersSpeed = Mathf.Max(0, v), affectsPreview: true);
+            AddAnimationSetting("Animación al chocar", "Quieto",
+                () => config.playerHitAnim, v => config.playerHitAnim = v);
+            AddAnimationSetting("Animación de los personajes chocados", "Quieto",
+                () => config.characterHitAnim, v => config.characterHitAnim = v);
+            AddAnimationSetting("Animación de los personajes atravesados por el dash", "Siguen caminando",
+                () => config.characterDashedAnim, v => config.characterDashedAnim = v);
+        }
+
+        // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
+        // The first option is the default one (saved empty)
+        void AddAnimationSetting(string title, string defaultLabel, Func<string> get, Action<string> set) {
+            List<string> labels = new List<string> { defaultLabel };
+            List<string> values = new List<string> { "" };
+            foreach (CharacterAnimsManager.AnimData anim in Data.Instance.characterAnimsManager.all) {
+                if (anim == null || anim.clip == null || values.Contains(anim.clip.name)) continue;
+                labels.Add(string.IsNullOrEmpty(anim.name) ? anim.clip.name : anim.name);
+                values.Add(anim.clip.name);
+            }
+            AddSetting(title, () => get() ?? "",
+                value => {
+                    if (value == (get() ?? "")) return false;
+                    set(value);
+                    return true;
+                },
+                affectsPreview: true,
+                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
+        }
+
+        // A number: empty is 0, and a text that is not a number keeps the value it had
+        void AddNumberSetting(string title, Func<float> get, Action<float> set, bool affectsPreview) {
+            AddSetting(title,
+                () => FormatNumber(get()),
+                text => {
+                    if (!TryParseNumber(text, out float value)) return false;
+                    // set may adjust it (ex: a whole number, a minimum): changed only if what was kept is another one
+                    float before = get();
+                    set(value);
+                    return !Mathf.Approximately(get(), before);
+                },
+                affectsPreview, TMP_InputField.ContentType.DecimalNumber);
+        }
+
+        // set returns whether the value changed. init: how the view is made (default: a field of that content type)
+        void AddSetting(string title, Func<string> get, Func<string, bool> set, bool affectsPreview,
+            TMP_InputField.ContentType contentType = TMP_InputField.ContentType.Standard,
+            Action<MinigameEditorSetting, Action<string>> init = null) {
+            MinigameEditorSetting view = Instantiate(settingTemplate, settingTemplate.transform.parent);
+            view.gameObject.SetActive(true);
+            Setting setting = new Setting { view = view, get = get };
+            setting.set = text => {
+                if (config == null) return;
+                if (set(text)) {
+                    MarkChanged();
+                    if (affectsPreview) SchedulePreview();
+                }
+                view.Show(get()); // shows it as it was kept
+            };
+            if (init != null)
+                init(view, setting.set);
+            else
+                view.Init(title, "", setting.set, contentType);
+            settings.Add(setting);
+        }
+
+        void ShowSettings() {
+            if (config == null) return;
+            foreach (Setting setting in settings)
+                setting.view.Show(setting.get());
+        }
+
+        static string FormatNumber(float value) {
+            return value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        static bool TryParseNumber(string text, out float value) {
+            value = 0;
+            if (string.IsNullOrWhiteSpace(text)) return true;
+            return float.TryParse(text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out value);
         }
 
         // --- Preview ---

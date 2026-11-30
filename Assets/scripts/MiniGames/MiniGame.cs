@@ -22,12 +22,15 @@ namespace MiniGames
         [SerializeField] string playerCharacterId;
         [Tooltip("Story played before the game. Its first frame is the game poster")]
         [SerializeField] string introStoryId;
-        [Tooltip("Story played after losing")]
+        [Tooltip("Story played after losing (game over)")]
         [SerializeField] string outroStoryId;
+        [Tooltip("Story played after reaching the end of the level (game win)")]
+        [SerializeField] string winStoryId;
 
         public string PlayerCharacterId => playerCharacterId;
         public string IntroStoryId => introStoryId;
         public string OutroStoryId => outroStoryId;
+        public string WinStoryId => winStoryId;
 
         // Copies of the works it shows (MiniGameConfig.works). Null: the originals (what the inspector sets)
         protected BoardItems.BoardData.StoryAssetsData works;
@@ -44,8 +47,13 @@ namespace MiniGames
             playerCharacterId = config.playerCharacterId;
             introStoryId = config.introStoryId;
             outroStoryId = config.outroStoryId;
+            winStoryId = config.winStoryId;
             works = config.works;
         }
+
+        // Sets the values the config does not have (saved before they existed) to the defaults of this game, so the
+        // editor shows the ones it plays with
+        public virtual void FillDefaults(MiniGameConfig config) { }
 
         // What it shows now: the inspector values, or the last config applied. A new minigame starts from it
         public virtual MiniGameConfig GetConfig()
@@ -54,7 +62,8 @@ namespace MiniGames
                 mechanic = Id,
                 playerCharacterId = playerCharacterId,
                 introStoryId = introStoryId,
-                outroStoryId = outroStoryId
+                outroStoryId = outroStoryId,
+                winStoryId = winStoryId
             };
         }
 
@@ -62,6 +71,8 @@ namespace MiniGames
         protected string characterId;
 
         public bool IsPlaying { get; protected set; }
+        // The last game ended reaching the end of the level (false: the player lost)
+        public bool Won { get; private set; }
         public int Score { get; private set; }
 
         public event Action<int> OnScoreChanged;
@@ -145,6 +156,7 @@ namespace MiniGames
 
         protected void ResetScore()
         {
+            Won = false;
             Score = 0;
             OnScoreChanged?.Invoke(Score);
         }
@@ -156,8 +168,10 @@ namespace MiniGames
             OnScoreChanged?.Invoke(Score);
         }
 
-        protected void Finish()
+        // won: reached the end of the level. Otherwise the player lost
+        protected void Finish(bool won = false)
         {
+            Won = won;
             Stop();
             OnFinished?.Invoke(Score);
         }

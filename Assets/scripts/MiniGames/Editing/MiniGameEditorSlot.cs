@@ -22,6 +22,7 @@ namespace MiniGames.Editing
         [SerializeField] string createText = "CREAR";
 
         bool createMode;
+        bool createOnlyWhenEmpty;
         bool noClear;
 
         public event Action OnPick;
@@ -47,6 +48,13 @@ namespace MiniGames.Editing
             clearButton.gameObject.SetActive(true);
         }
 
+        // Like UseCreate, but the second button is only shown while it is empty: once it has one, it is changed for
+        // another one or edited (ex: the backgrounds of the minigame)
+        public void UseCreateWhenEmpty() {
+            UseCreate();
+            createOnlyWhenEmpty = true;
+        }
+
         // Without the second button: it can only be changed for another one
         public void UseNoClear() {
             noClear = true;
@@ -56,7 +64,9 @@ namespace MiniGames.Editing
         public void Show(MiniGameOption option) {
             view.Show(option, emptyText);
             if (clearButton != null)
-                clearButton.gameObject.SetActive(createMode || (!noClear && option != null));
+                clearButton.gameObject.SetActive(createMode
+                    ? !createOnlyWhenEmpty || option == null
+                    : !noClear && option != null);
             if (editButton != null)
                 editButton.gameObject.SetActive(option != null);
         }

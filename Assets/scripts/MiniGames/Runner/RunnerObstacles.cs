@@ -6,16 +6,16 @@ using UnityEngine.Rendering;
 
 namespace MiniGames.Runner
 {
-    // An obstacle: a character doing an action, or an object (objectId set)
+    // An obstacle: a character (it always walks towards the player), or an object (objectId set)
     [Serializable]
     public class ObstacleCharacter
     {
         public string characterId;
-        public CharacterAction action = CharacterAction.Stand;
         public string objectId;
     }
 
-    // Spawns obstacles in waves on random lanes and moves them towards the character.
+    // Spawns obstacles in waves on random lanes and moves them towards the character (the characters also walk
+    // towards it, faster than the objects).
     // Each obstacle is a random entry of the characters list. If the list is empty, the objects
     // of the user are used. Obstacles are loaded the first time they are needed and then reused;
     // the pool has a max size so it doesn't grow with long lists
@@ -46,13 +46,12 @@ namespace MiniGames.Runner
         [Tooltip("Shown when there are no characters nor objects")]
         [SerializeField] Color placeholderColor = new Color(0.9f, 0.45f, 0.35f);
 
-        // What an obstacle shows: a character with an action, an object, or a placeholder (both empty)
+        // What an obstacle shows: a character, an object, or a placeholder (both empty)
         struct Source
         {
             public string characterId;
-            public string animName;
             public string objectId;
-            public string Key => characterId != null ? "character_" + characterId + "_" + animName : "object_" + objectId;
+            public string Key => characterId != null ? "character_" + characterId : "object_" + objectId;
         }
 
         class Obstacle
@@ -61,12 +60,12 @@ namespace MiniGames.Runner
             public Transform transform; // pivot: at the bottom of the obstacle
             public Transform content;   // the loaded character/object, moved so its lowest point is on the pivot
             public CharacterManager character; // null when it is an object
-            public string animName;
             public SortingGroup sorting;
             public float baseScale;
             public int lane;
             public bool active;
             public bool pivotReady;
+            public bool dashed; // a dash already went through it (since it was placed)
         }
 
         public List<ObstacleCharacter> Characters {
@@ -83,9 +82,13 @@ namespace MiniGames.Runner
         float spawnX;
         float despawnX;
 
+        // False: no more waves (the ones already in the view keep moving). Ex: at the end of the level
+        public bool Spawning { get; set; } = true;
+
         public void Init(MiniGameStage stage, RunnerLanes lanes, List<string> userObjectIds)
         {
             this.stage = stage;
+            Spawning = true;
             this.lanes = lanes;
             pool.Clear();
             spawnX = stage.CameraSize + margin;
@@ -98,7 +101,7 @@ namespace MiniGames.Runner
                 if (!string.IsNullOrEmpty(c.objectId))
                     sources.Add(new Source { objectId = c.objectId });
                 else if (!string.IsNullOrEmpty(c.characterId))
-                    sources.Add(new Source { characterId = c.characterId, animName = CharacterActions.GetAnimName(c.action) });
+                    sources.Add(new Source { characterId = c.characterId });
             }
             if (sources.Count == 0 && userObjectIds != null) {
                 foreach (string id in userObjectIds)
@@ -111,19 +114,22 @@ namespace MiniGames.Runner
             pool.Clear(); // the stage destroys the GameObjects
         }
 
-        public void Tick(float distance)
+        // distance: what the game moved. characterDistance: what the characters walked on their own, towards the player
+        public void Tick(float distance, float characterDistance = 0)
         {
             foreach (Obstacle o in pool) {
                 if (!o.active) continue;
                 if (!o.pivotReady)
                     SetPivotAtBottom(o);
                 Vector3 pos = o.transform.localPosition;
-                pos.x -= distance;
+                pos.x -= distance + (o.character != null ? characterDistance : 0);
                 o.transform.localPosition = pos;
                 if (pos.x < despawnX)
                     SetActive(o, false);
             }
 
+            if (!Spawning)
+                return;
             distanceToNextWave -= distance;
             if (distanceToNextWave <= 0) {
                 SpawnWave();
@@ -131,14 +137,35 @@ namespace MiniGames.Runner
             }
         }
 
-        // True if an obstacle in that lane is closer than hitDistance (on X) to the given position
-        public bool Hits(int lane, float x, float hitDistance)
+        // True if an obstacle in that lane is closer than hitDistance (on X) to the given position.
+        // ignoreCharacters: only the objects hit (ex: during a dash the player goes through the characters).
+        // hitCharacter: the character hit (null when it is an object)
+        public bool Hits(int lane, float x, float hitDistance, bool ignoreCharacters, out CharacterManager hitCharacter)
         {
+            hitCharacter = null;
             foreach (Obstacle o in pool) {
-                if (o.active && o.lane == lane && Mathf.Abs(o.transform.localPosition.x - x) < hitDistance)
+                if (ignoreCharacters && o.character != null) continue;
+                if (IsTouching(o, lane, x, hitDistance)) {
+                    hitCharacter = o.character;
                     return true;
+                }
             }
             return false;
+        }
+
+        // The characters a dash goes through now (in that lane, closer than hitDistance), each one once
+        public void Dash(int lane, float x, float hitDistance, Action<CharacterManager> onDashed)
+        {
+            foreach (Obstacle o in pool) {
+                if (o.character == null || o.dashed || !IsTouching(o, lane, x, hitDistance)) continue;
+                o.dashed = true;
+                onDashed(o.character);
+            }
+        }
+
+        static bool IsTouching(Obstacle o, int lane, float x, float hitDistance)
+        {
+            return o.active && o.lane == lane && Mathf.Abs(o.transform.localPosition.x - x) < hitDistance;
         }
 
         void SpawnWave()
@@ -213,7 +240,6 @@ namespace MiniGames.Runner
                 transform = pivot,
                 content = content,
                 character = character,
-                animName = source.animName,
                 sorting = sorting,
                 baseScale = scale
             };
@@ -233,15 +259,16 @@ namespace MiniGames.Runner
         void Place(Obstacle o, int lane)
         {
             o.lane = lane;
+            o.dashed = false;
             o.transform.localPosition = new Vector3(spawnX + lane * laneOffsetX, lanes.GetY(lane) + offsetY, 0);
             float s = o.baseScale * lanes.GetScale(lane);
             bool flip = o.character != null && charactersFaceLeft;
             o.transform.localScale = new Vector3(flip ? -s : s, s, s);
             o.sorting.sortingOrder = lanes.GetSortingOrder(lane) - 1; // behind the player of the same lane
             SetActive(o, true);
-            // Activating a GameObject restarts its animator: the action is played every time
+            // Activating a GameObject restarts its animator: the walk is played every time
             if (o.character != null)
-                o.character.SetAnim(o.animName);
+                o.character.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
         }
 
         static void SetActive(Obstacle o, bool active)

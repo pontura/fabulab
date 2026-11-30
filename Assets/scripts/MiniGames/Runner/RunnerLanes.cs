@@ -18,7 +18,13 @@ namespace MiniGames.Runner
         [SerializeField] int baseSortingOrder = 100;
         [SerializeField] int sortingOrderStep = 10;
 
-        public int Count => count;
+        public const int MinCount = 2; // always a free lane in every wave
+        public const int MaxCount = 8;
+
+        public int Count {
+            get => count;
+            set => count = Mathf.Clamp(value, MinCount, MaxCount);
+        }
 
         public int Clamp(int lane)
         {

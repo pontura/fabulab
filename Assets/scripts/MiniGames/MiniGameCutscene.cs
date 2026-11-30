@@ -17,14 +17,33 @@ namespace MiniGames
         [Tooltip("Frames to wait after the story loads before playing it (the story player UI initializes in its first frames)")]
         [SerializeField] int framesBeforePlay = 6;
 
+        [Header("Framing (the same as the story player, StoryPlayer scene > CameraRegionRenderer)")]
+        [Tooltip("Normalized region of the frame of the camera that is shown. Square: the texture is square")]
+        [SerializeField] Rect region = new Rect(0.359375f, 0.25f, 0.28125f, 0.5f);
+        [Tooltip("World units the region moves up")]
+        [SerializeField] float offsetY = 11.35f;
+        [Tooltip("Aspect of the full frame of the camera the region is taken from")]
+        [SerializeField] float referenceAspect = 16f / 9f;
+
         RenderTexture renderTexture;
         Camera scenarioCam;
+        // Frames the region of the story player into the texture. Added by this class (removed when released), or
+        // one the camera already had (restored when released)
+        StoryPlayer.CameraRegionRenderer regionRenderer;
+        bool regionRendererAdded;
+        RenderTexture previousTarget;
+        Rect previousRegion;
+        float previousOffsetY, previousAspect;
         Action onOver;
         Coroutine routine;
         bool isReady;
         bool playWhenReady;
+        int playFrom = 1;
 
         public bool IsActive { get; private set; }
+
+        // Keyframes of the loaded story (0 until it is ready)
+        public int KeyframesCount => isReady && ScenesManager.Instance != null ? ScenesManager.Instance.Scenes.Count : 0;
 
         public static bool Exists(string storyId)
         {
@@ -41,12 +60,14 @@ namespace MiniGames
             PlayLoaded(onOver);
         }
 
-        // Starts the loaded story (or as soon as it is ready). onOver is called when it ends by itself
-        public void PlayLoaded(Action onOver)
+        // Starts the loaded story (or as soon as it is ready). onOver is called when it ends by itself.
+        // fromKeyframe: where it starts (1 based, ex: 2 skips the first one, the poster)
+        public void PlayLoaded(Action onOver, int fromKeyframe = 1)
         {
             if (!IsActive)
                 return;
             this.onOver = onOver;
+            playFrom = Mathf.Max(1, fromKeyframe);
             if (isReady)
                 StartPlayback();
             else
@@ -63,6 +84,7 @@ namespace MiniGames
             IsActive = true;
             isReady = false;
             playWhenReady = false;
+            playFrom = 1;
             onOver = null;
 
             if (renderTexture == null) {
@@ -111,11 +133,48 @@ namespace MiniGames
             }
             StoryMakerEvents.OnTimelinePlay(false);
             StoryMakerEvents.SetEditing(false);
-            if (scenarioCam != null) {
-                scenarioCam.targetTexture = null;
-                scenarioCam = null;
-            }
+            ReleaseCamera();
             Events.OnLoading(false);
+        }
+
+        // The camera of the stories renders into the texture the same region the story player shows
+        void TakeCamera(Camera cam)
+        {
+            scenarioCam = cam;
+            regionRenderer = cam.GetComponent<StoryPlayer.CameraRegionRenderer>();
+            regionRendererAdded = regionRenderer == null;
+            if (regionRendererAdded) {
+                regionRenderer = cam.gameObject.AddComponent<StoryPlayer.CameraRegionRenderer>();
+            } else {
+                previousTarget = regionRenderer.Target;
+                previousRegion = regionRenderer.Region;
+                previousOffsetY = regionRenderer.OffsetY;
+                previousAspect = regionRenderer.ReferenceAspect;
+            }
+            regionRenderer.ReferenceAspect = referenceAspect;
+            regionRenderer.Region = region;
+            regionRenderer.OffsetY = offsetY;
+            regionRenderer.Target = renderTexture;
+        }
+
+        void ReleaseCamera()
+        {
+            if (regionRenderer != null) {
+                if (regionRendererAdded) {
+                    // Disabled first: it gives the camera back its projection and its target
+                    regionRenderer.enabled = false;
+                    Destroy(regionRenderer);
+                } else {
+                    regionRenderer.ReferenceAspect = previousAspect;
+                    regionRenderer.Region = previousRegion;
+                    regionRenderer.OffsetY = previousOffsetY;
+                    regionRenderer.Target = previousTarget;
+                }
+            } else if (scenarioCam != null)
+                scenarioCam.targetTexture = null;
+            regionRenderer = null;
+            regionRendererAdded = false;
+            scenarioCam = null;
         }
 
         void OnLoadFilm()
@@ -132,8 +191,7 @@ namespace MiniGames
             for (int i = 0; i < framesBeforePlay; i++)
                 yield return null;
 
-            scenarioCam = Scenario.Instance.Cam;
-            scenarioCam.targetTexture = renderTexture;
+            TakeCamera(Scenario.Instance.Cam);
             StoryMakerEvents.RewindStory(); // shows the first keyframe, stopped
             Events.OnLoading(false);
             routine = null;
@@ -146,7 +204,7 @@ namespace MiniGames
         void StartPlayback()
         {
             playWhenReady = false;
-            ScenesManager.Instance.currentSceneId = 1;
+            ScenesManager.Instance.currentSceneId = Mathf.Clamp(playFrom, 1, Mathf.Max(1, ScenesManager.Instance.Scenes.Count));
             StoryMakerEvents.OnTimelinePlay(true);
         }
 

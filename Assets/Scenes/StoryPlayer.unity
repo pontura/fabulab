@@ -1582,9 +1582,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c94612eaf0305694cb1ad64c9a413342, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Runner.RunnerMiniGame
+  id: 
+  officialName: 
+  officialId: 
   playerCharacterId: 
   introStoryId: -P5lxOH-9VyTxdOLWYX4
   outroStoryId: -P5m-EPFCZV_X9okr9qa
+  winStoryId: 
   lanes:
     count: 4
     bottomY: -3.5
@@ -1598,19 +1602,19 @@ MonoBehaviour:
   obstacles:
     characters:
     - characterId: -P5lvfu-fYeAPSsWDaui
-      action: 3
+      objectId: 
     - characterId: -P56h0vsCih_mgZJVFJp
-      action: 19
+      objectId: 
     - characterId: -P56fB0-DJmK4pvtGZ_4
-      action: 2
+      objectId: 
     - characterId: -P4y2wlN5QX3Tq80V_Ts
-      action: 14
+      objectId: 
     - characterId: -OzTAZlVU7tM5pBIoFup
-      action: 20
+      objectId: 
     - characterId: -OwTurV-CD8tw_TcLfhU
-      action: 10
+      objectId: 
     - characterId: -OzbUsLFIJ7grSqNiud2
-      action: 1
+      objectId: 
     charactersFaceLeft: 1
     maxPoolSize: 16
     scale: 1
@@ -1624,6 +1628,8 @@ MonoBehaviour:
     placeholderColor: {r: 0.9, g: 0.45, b: 0.35, a: 1}
   background:
     backgroundId: -P07i8BsA2lT6d2hmrmc
+    startBackgroundId: 
+    endBackgroundId: 
     speedFactor: 1
     y: 0
     scale: 0.2
@@ -1646,6 +1652,16 @@ MonoBehaviour:
   maxSpeed: 18
   acceleration: 0.2
   runAfterSeconds: 2
+  levelDuration: 0
+  charactersSpeed: 2
+  playerHitAnim: 
+  characterHitAnim: 
+  characterDashedAnim: 
+  dashDuration: 0.6
+  dashSpeedFactor: 2.2
+  dashRampUp: 0.08
+  dashSlowDown: 0.6
+  dashForwardX: 1.2
   hitDistance: 0.8
   scorePerUnit: 1
   showLaneGuides: 1
@@ -1758,8 +1774,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoryPlayer.StoryPlayerController
   databaseUrl: https://fabu-lab-default-rtdb.firebaseio.com
-  defaultStoryId: -OzTHML-cfKOlBFw_ZbU
+  defaultStoryId: -P7gUGzsEW-f9PQ1Tscn
   autoPlay: 1
+  loadTimeout: 40
   scenarioCameraManager: {fileID: 2066717051}
   delayFactor: 0
   limitsCamZoom1: {x: 15, y: 15}

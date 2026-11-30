@@ -37,6 +37,11 @@ namespace StoryPlayer
             set { offsetY = value; Apply(); }
         }
 
+        public float ReferenceAspect {
+            get => referenceAspect;
+            set { referenceAspect = value; Apply(); }
+        }
+
         void Awake() {
             cam = GetComponent<Camera>();
         }

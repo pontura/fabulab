@@ -86,7 +86,42 @@ namespace Yaguar.Auth
             }
             else
                 OnSignedOut?.Invoke();
+#if UNITY_EDITOR
+            // The SDK restores its own user a bit later
+            yield return new WaitForSeconds(3);
+            CheckSdkSession();
+#endif
         }
+
+#if UNITY_EDITOR
+        // In the Unity editor only the auth is REST: the database, storage and functions are the ones of the Firebase
+        // SDK (the REST ones are only compiled into the WebGL player), and they write with the session of the SDK.
+        // So every sign in / sign up / sign out over REST is done in the SDK too, with the same user; otherwise the
+        // writes go with another user (or none) and the database refuses them
+        static void SignInSdk(string email, string password)
+        {
+            Firebase.Auth.FirebaseAuth.DefaultInstance.SignInWithEmailAndPasswordAsync(email, password).ContinueWith(task => {
+                if (task.IsFaulted || task.IsCanceled)
+                    Debug.LogError("#Editor: the Firebase SDK could not sign in (the writes to the database will fail): " + task.Exception?.GetBaseException().Message);
+                else
+                    Debug.Log("#Editor: Firebase SDK signed in as " + task.Result.User.UserId);
+            });
+        }
+
+        static void SignOutSdk()
+        {
+            Firebase.Auth.FirebaseAuth.DefaultInstance.SignOut();
+        }
+
+        static void CheckSdkSession()
+        {
+            if (!FirebaseRestSession.IsSignedIn) return;
+            string sdkUid = Firebase.Auth.FirebaseAuth.DefaultInstance.CurrentUser?.UserId;
+            if (sdkUid != FirebaseRestSession.Uid)
+                Debug.LogError("#Editor: the session of the Firebase SDK (" + (sdkUid ?? "none") + ") is not the one of the app ("
+                    + FirebaseRestSession.Uid + "): the writes to the database will be refused. Sign out and sign in again.");
+        }
+#endif
 
         void OnSessionInvalidated()
         {
@@ -110,6 +145,9 @@ namespace Yaguar.Auth
         public void SignOut()
         {
             FirebaseRestSession.SignOut();
+#if UNITY_EDITOR
+            SignOutSdk();
+#endif
             OnSignedOut?.Invoke();
         }
 
@@ -162,6 +200,9 @@ namespace Yaguar.Auth
             }
 
             Debug.Log("Cuenta vinculada con email: " + email);
+#if UNITY_EDITOR
+            SignInSdk(email, password);
+#endif
             OnEmailSignedUp(username, email, FirebaseRestSession.Uid);
         }
 
@@ -177,6 +218,9 @@ namespace Yaguar.Auth
                 OnSignUp?.Invoke(false);
                 return;
             }
+#if UNITY_EDITOR
+            SignInSdk(email, password);
+#endif
 
             OnTokenUpdated?.Invoke();
             OnEmailSignedUp(username, email, FirebaseRestSession.Uid);
@@ -207,6 +251,9 @@ namespace Yaguar.Auth
                 OnLogin?.Invoke(false);
                 return;
             }
+#if UNITY_EDITOR
+            SignInSdk(email, password);
+#endif
 
             OnTokenUpdated?.Invoke();
             OnLogin?.Invoke(true);
@@ -340,13 +387,28 @@ namespace Yaguar.Auth
                 if (signedIn)
                 {
                     Debug.Log("Signed in " + _user.UserId);
-                    OnTokenUpdated?.Invoke();
+                    // The SDK restores its own persisted user, that may not be the one the app has stored (ex: the
+                    // app kept another account in PlayerPrefs): this user signs the writes, so the app takes it
+                    AnnounceSignedInUser(_user.UserId);
                 }
             }
             else if (_auth.CurrentUser == null || _auth.CurrentUser.IsValid())
             {
                 OnSignedOut?.Invoke();
             }
+        }
+
+        // Loads the data of the user signed in the SDK and authenticates it in the app, then the token is updated.
+        // Without data in the database (ex: it is signing up now, and that flow saves and announces it) only the token
+        void AnnounceSignedInUser(string userId)
+        {
+            firebaseDBManager.GetComponent<IFirebaseDBManager>().LoadUserData(userId, (username, email, uid) => {
+                if (_user == null || _user.UserId != userId)
+                    return; // another user signed in meanwhile
+                if (!string.IsNullOrEmpty(uid))
+                    OnFirebaseAuthenticated?.Invoke(username ?? "", string.IsNullOrEmpty(email) ? _user.Email : email, userId);
+                OnTokenUpdated?.Invoke();
+            });
         }
 
         private void OnDestroy()

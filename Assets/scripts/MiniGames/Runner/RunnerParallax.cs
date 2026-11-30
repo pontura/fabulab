@@ -27,6 +27,16 @@ namespace MiniGames.Runner
             public Transform transform; // pivot: at the bottom of the object
             public Transform content;
             public bool pivotReady;
+            public SpriteRenderer[] renderers;
+            public float leftOffset; // from the pivot to the left edge of the object
+            public float width;
+            // It was not completely over the loop backgrounds: hidden until it loops (so it never appears coming out
+            // of the start or of the end background)
+            public bool blocked;
+            public bool visible = true;
+
+            public float Left => transform.localPosition.x + leftOffset;
+            public float Right => Left + width;
         }
 
         public List<string> ObjectIds {
@@ -67,7 +77,9 @@ namespace MiniGames.Runner
             items.Clear(); // the stage destroys the GameObjects
         }
 
-        public void Tick(float gameDistance)
+        // loopLeft / loopRight: where the loop backgrounds are now (RunnerBackground.LoopLeft / LoopRight). The objects
+        // are only shown over them, never over the start nor the end background
+        public void Tick(float gameDistance, float loopLeft = float.MinValue, float loopRight = float.MaxValue)
         {
             if (items.Count == 0)
                 return;
@@ -75,17 +87,50 @@ namespace MiniGames.Runner
             float step = gameDistance * speedFactor;
             float loopWidth = items.Count * spacing;
             foreach (Item item in items) {
-                if (!item.pivotReady) {
-                    item.pivotReady = true;
-                    BottomPivot.Align(item.transform, item.content);
-                }
+                if (!item.pivotReady)
+                    PrepareItem(item);
                 Vector3 pos = item.transform.localPosition;
                 pos.x -= step;
                 // When it leaves the view by the left, it goes after the last one (keeps the A, B order)
-                if (pos.x < -halfWidth - spacing)
+                if (pos.x < -halfWidth - spacing) {
                     pos.x += loopWidth;
+                    item.blocked = false;
+                }
                 item.transform.localPosition = pos;
+
+                if (item.Left < loopLeft || item.Right > loopRight)
+                    item.blocked = true;
+                SetVisible(item, !item.blocked);
             }
+        }
+
+        // Runs once, on the first frame, so the bounds include the pose of its animator
+        static void PrepareItem(Item item)
+        {
+            item.pivotReady = true;
+            BottomPivot.Align(item.transform, item.content);
+            item.renderers = item.content.GetComponentsInChildren<SpriteRenderer>(true);
+            bool found = false;
+            Bounds bounds = default;
+            foreach (SpriteRenderer sr in item.renderers) {
+                if (!sr.enabled || sr.sprite == null) continue;
+                if (!found) {
+                    bounds = sr.bounds;
+                    found = true;
+                } else
+                    bounds.Encapsulate(sr.bounds);
+            }
+            item.leftOffset = found ? bounds.min.x - item.transform.position.x : 0;
+            item.width = found ? bounds.size.x : 0;
+        }
+
+        // Turns its renderers on and off (not the GameObject: that would restart its animation)
+        static void SetVisible(Item item, bool visible)
+        {
+            if (item.visible == visible) return;
+            item.visible = visible;
+            foreach (SpriteRenderer sr in item.renderers)
+                if (sr != null) sr.forceRenderingOff = !visible;
         }
     }
 }
