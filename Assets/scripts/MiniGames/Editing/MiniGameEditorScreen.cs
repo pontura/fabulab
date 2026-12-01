@@ -47,6 +47,9 @@ namespace MiniGames.Editing
         [Tooltip("Background shown at the end of the level: reaching its center ends the game (optional)")]
         [SerializeField] MiniGameEditorSlot endBackgroundSlot;
         [SerializeField] MiniGameEditorSlot playerSlot;
+        [Tooltip("Optional: an object as the main one instead of the character (no animations). One or the other: " +
+                 "picking one empties the other")]
+        [SerializeField] MiniGameEditorSlot playerObjectSlot;
         [SerializeField] MiniGameEditorList obstaclesList;
         [Tooltip("The object to collect in the lanes (optional): going through it gives points")]
         [SerializeField] MiniGameEditorSlot grabbableSlot;
@@ -115,7 +118,20 @@ namespace MiniGames.Editing
             // The main character cannot be left empty either: only changed for another one
             if (playerSlot != null) {
                 playerSlot.UseNoClear();
-                playerSlot.OnPick += () => Pick(MiniGameOptionKind.Character, "Personaje principal", o => { config.playerCharacterId = o.id; Changed(true); });
+                playerSlot.OnPick += () => Pick(MiniGameOptionKind.Character, "Personaje principal", o => {
+                    config.playerCharacterId = o.id;
+                    config.playerObjectId = null; // plays with the character
+                    Changed(true);
+                });
+            }
+            // Or an object as the main one: its second button empties it (back to the character)
+            if (playerObjectSlot != null) {
+                playerObjectSlot.OnPick += () => Pick(MiniGameOptionKind.Object, "Objeto principal", o => {
+                    config.playerObjectId = o.id;
+                    Changed(true);
+                });
+                playerObjectSlot.OnClear += () => { config.playerObjectId = null; Changed(true); };
+                playerObjectSlot.OnEdit += () => Edit(MiniGameOptionKind.Object, config.playerObjectId, id => { config.playerObjectId = id; return true; });
             }
             if (introSlot != null) {
                 introSlot.UseCreate();
@@ -394,7 +410,9 @@ namespace MiniGames.Editing
             if (startBackgroundSlot != null) startBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.startBackgroundId));
             if (endBackgroundSlot != null) endBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.endBackgroundId));
             ShowSettings();
-            if (playerSlot != null) playerSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Character, config.playerCharacterId));
+            // Only the one it plays with is shown (the character is kept: emptying the object goes back to it)
+            if (playerSlot != null) playerSlot.Show(config.PlayerIsObject ? null : MiniGameEditorOptions.Find(MiniGameOptionKind.Character, config.playerCharacterId));
+            if (playerObjectSlot != null) playerObjectSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.playerObjectId));
             if (introSlot != null) introSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.introStoryId));
             if (outroSlot != null) outroSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.outroStoryId));
             if (winSlot != null) winSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.winStoryId));

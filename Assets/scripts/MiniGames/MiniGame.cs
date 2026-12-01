@@ -20,6 +20,8 @@ namespace MiniGames
         [Header("Presentation (ids of the user's content, empty = skipped)")]
         [Tooltip("Character that plays the game. Empty = the first character of the user")]
         [SerializeField] string playerCharacterId;
+        [Tooltip("Object that plays the game instead of a character (no animations). Empty = a character")]
+        [SerializeField] string playerObjectId;
         [Tooltip("Story played before the game. Its first frame is the game poster")]
         [SerializeField] string introStoryId;
         [Tooltip("Story played after losing (game over)")]
@@ -28,6 +30,7 @@ namespace MiniGames
         [SerializeField] string winStoryId;
 
         public string PlayerCharacterId => playerCharacterId;
+        public string PlayerObjectId => playerObjectId;
         public string IntroStoryId => introStoryId;
         public string OutroStoryId => outroStoryId;
         public string WinStoryId => winStoryId;
@@ -45,6 +48,7 @@ namespace MiniGames
         public virtual void Apply(MiniGameConfig config)
         {
             playerCharacterId = config.playerCharacterId;
+            playerObjectId = config.playerObjectId;
             introStoryId = config.introStoryId;
             outroStoryId = config.outroStoryId;
             winStoryId = config.winStoryId;
@@ -61,6 +65,7 @@ namespace MiniGames
             return new MiniGameConfig {
                 mechanic = Id,
                 playerCharacterId = playerCharacterId,
+                playerObjectId = playerObjectId,
                 introStoryId = introStoryId,
                 outroStoryId = outroStoryId,
                 winStoryId = winStoryId

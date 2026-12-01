@@ -79,8 +79,12 @@ namespace MiniGames.Runner
         [SerializeField] Color guideColorA = new Color(1, 1, 1, 0.35f);
         [SerializeField] Color guideColorB = new Color(1, 1, 1, 0.15f);
 
-        CharacterManager character;
-        SortingGroup characterSorting;
+        // The main one: a character, or an object (PlayerObjectId) without animations.
+        // player: what moves (the character itself, or the pivot at the bottom of the object)
+        Transform player;
+        CharacterManager character; // null when it is an object
+        Transform playerObject;     // the object inside its pivot (null when it is a character)
+        SortingGroup playerSorting;
         float baseScale;
 
         int lane;
@@ -207,16 +211,27 @@ namespace MiniGames.Runner
                 CreateLaneGuides();
             parallax.Init(stage);
 
-            character = stage.SpawnCharacter(characterId, Vector3.zero);
-            // Starts walking and runs after runAfterSeconds
-            character.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
             running = false;
             playTime = 0;
             preRunEnd = -1;
-            characterSorting = character.GetComponent<SortingGroup>();
-            if (characterSorting == null)
-                characterSorting = character.gameObject.AddComponent<SortingGroup>();
-            baseScale = character.transform.localScale.x * (playerScale > 0 ? playerScale : 1);
+            float scaleFactor = playerScale > 0 ? playerScale : 1;
+            if (!string.IsNullOrEmpty(PlayerObjectId)) {
+                // An object: inside a pivot at its bottom, so it stands on the lane like the obstacles
+                character = null;
+                playerObject = stage.SpawnObject(PlayerObjectId, Vector3.zero).transform;
+                player = BottomPivot.Wrap(playerObject, "MiniGamePlayer_object_" + PlayerObjectId);
+                baseScale = obstacles.Scale * scaleFactor;
+            } else {
+                character = stage.SpawnCharacter(characterId, Vector3.zero);
+                playerObject = null;
+                player = character.transform;
+                // Starts walking and runs after runAfterSeconds
+                character.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
+                baseScale = player.localScale.x * scaleFactor;
+            }
+            playerSorting = player.GetComponent<SortingGroup>();
+            if (playerSorting == null)
+                playerSorting = player.gameObject.AddComponent<SortingGroup>();
 
             obstacles.Init(stage, lanes, GetObstacleIds());
 
@@ -235,14 +250,19 @@ namespace MiniGames.Runner
         public override void Stop()
         {
             base.Stop();
+            player = null;
             character = null;
-            characterSorting = null;
+            playerObject = null;
+            playerSorting = null;
         }
 
         void Update()
         {
-            if (!IsPlaying || character == null)
+            if (!IsPlaying || player == null)
                 return;
+            // The object always stands on the lane (its items load later, and may move)
+            if (playerObject != null)
+                BottomPivot.Align(player, playerObject, BottomPivot.GetRenderers(playerObject, itemsOnly: true), moveChildren: true);
 
             switch (swipe.Tick()) {
                 case SwipeDirection.Up: SetLane(lane + 1, false); break;
@@ -307,7 +327,7 @@ namespace MiniGames.Runner
         void AddPoints(int points)
         {
             bonus += points;
-            ReportPointsWon(points, character.transform.position + Vector3.up * pointsHeight * baseScale);
+            ReportPointsWon(points, player.position + Vector3.up * pointsHeight * baseScale);
         }
 
         // --- Dash ---
@@ -347,6 +367,7 @@ namespace MiniGames.Runner
         // Plays the state if the animator of the character has it, else the fallback (if any). False: none played
         bool PlayAnim(string state, string fallback)
         {
+            if (character == null) return false; // an object: no animations
             Animator animator = character.GetComponent<Animator>();
             foreach (string name in new[] { state, fallback }) {
                 if (string.IsNullOrEmpty(name)) continue;
@@ -361,6 +382,7 @@ namespace MiniGames.Runner
         // Seconds of a clip of the animator of the character (0 if it has none with that name)
         float ClipLength(string clipName)
         {
+            if (character == null) return 0;
             Animator animator = character.GetComponent<Animator>();
             if (string.IsNullOrEmpty(clipName) || animator == null || animator.runtimeAnimatorController == null)
                 return 0;
@@ -386,16 +408,16 @@ namespace MiniGames.Runner
                 dashForward = 0;
                 PlayRun();
             }
-            Vector3 pos = character.transform.localPosition;
+            Vector3 pos = player.localPosition;
             pos.x = CharacterX;
-            character.transform.localPosition = pos;
+            player.localPosition = pos;
         }
 
         // hitCharacter: the character of the obstacles it hit (null: an object)
         void OnHit(CharacterManager hitCharacter)
         {
             string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
-            if (!string.IsNullOrEmpty(playerHitAnim))
+            if (!string.IsNullOrEmpty(playerHitAnim) && character != null)
                 character.SetAnim(playerHitAnim);
             else
                 PlayAnim(crashAnim, idle);
@@ -410,7 +432,8 @@ namespace MiniGames.Runner
         // The character reached the center of the end background (or the time is over, without one)
         void OnLevelEnd()
         {
-            character.SetAnim(Data.Instance.characterAnimsManager.defaultIdle.name);
+            if (character != null)
+                character.SetAnim(Data.Instance.characterAnimsManager.defaultIdle.name);
             Finish(true);
         }
 
@@ -429,7 +452,7 @@ namespace MiniGames.Runner
         // Lane where the character is now (the closest one, also while changing lane)
         int GetCurrentLane()
         {
-            float y = character.transform.localPosition.y;
+            float y = player.localPosition.y;
             int closest = 0;
             for (int i = 1; i < lanes.Count; i++) {
                 if (Mathf.Abs(lanes.GetY(i) - y) < Mathf.Abs(lanes.GetY(closest) - y))
@@ -446,8 +469,8 @@ namespace MiniGames.Runner
 
             lane = newLane;
             // Starts from the current state, so a swipe during a lane change retargets smoothly
-            fromY = character.transform.localPosition.y;
-            fromScale = character.transform.localScale.x;
+            fromY = player.localPosition.y;
+            fromScale = player.localScale.x;
             toY = lanes.GetY(lane);
             toScale = baseScale * lanes.GetScale(lane);
             moveTime = instant ? 1 : 0;
@@ -465,12 +488,12 @@ namespace MiniGames.Runner
 
         void ApplyLaneChange(float t)
         {
-            Transform tr = character.transform;
+            Transform tr = player;
             tr.localPosition = new Vector3(CharacterX, Mathf.Lerp(fromY, toY, t), 0);
             tr.localScale = Vector3.one * Mathf.Lerp(fromScale, toScale, t);
             // Changes the drawing order halfway, when the character is between both lanes
             if (t >= 0.5f || moveTime >= 1)
-                characterSorting.sortingOrder = lanes.GetSortingOrder(lane);
+                playerSorting.sortingOrder = lanes.GetSortingOrder(lane);
         }
 
         void CreateLaneGuides()

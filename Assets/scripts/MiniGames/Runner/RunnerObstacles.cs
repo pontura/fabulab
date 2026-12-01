@@ -98,6 +98,9 @@ namespace MiniGames.Runner
             set => characters = value ?? new List<ObstacleCharacter>();
         }
 
+        // Scale of every obstacle, before its own (the main object uses it too, so both look the same size)
+        public float Scale => scale;
+
         public float CharactersScale {
             get => charactersScale;
             set => charactersScale = value > 0 ? value : 1;

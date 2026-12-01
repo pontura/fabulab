@@ -70,6 +70,9 @@ namespace MiniGames
         // The other characters of the obstacles when the main character crashes (default: they keep going)
         public string othersOnCrashAnim;
         public string playerCharacterId;
+        // The main one can be an object instead of a character (it has no animations). Set: it plays with it
+        public string playerObjectId;
+        public bool PlayerIsObject => !string.IsNullOrEmpty(playerObjectId);
         public List<MiniGameObstacle> obstacles = new List<MiniGameObstacle>();
         public List<string> parallaxObjectIds = new List<string>();
         // The object to collect in the lanes: going through it gives points (MiniGameScoring). Empty: none
@@ -96,6 +99,7 @@ namespace MiniGames
             if (!string.IsNullOrEmpty(startBackgroundId)) yield return startBackgroundId;
             if (!string.IsNullOrEmpty(endBackgroundId)) yield return endBackgroundId;
             if (!string.IsNullOrEmpty(grabbableObjectId)) yield return grabbableObjectId;
+            if (PlayerIsObject) yield return playerObjectId;
             foreach (string id in parallaxObjectIds)
                 if (!string.IsNullOrEmpty(id)) yield return id;
             foreach (MiniGameObstacle o in obstacles)
