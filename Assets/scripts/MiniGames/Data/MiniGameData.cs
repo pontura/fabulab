@@ -65,6 +65,10 @@ namespace MiniGames
         public string characterHitAnim;
         // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
         public string characterDashedAnim;
+        // What the characters of the obstacles play while they come (default: walk)
+        public string charactersAnim;
+        // The other characters of the obstacles when the main character crashes (default: they keep going)
+        public string othersOnCrashAnim;
         public string playerCharacterId;
         public List<MiniGameObstacle> obstacles = new List<MiniGameObstacle>();
         public List<string> parallaxObjectIds = new List<string>();

@@ -38,13 +38,24 @@ namespace MiniGames.Runner
                  "of the game). 0 = they walk in place")]
         [SerializeField] float charactersSpeed = 2;
 
+        [Header("Animations of the main character (states of its animator)")]
+        [Tooltip("Played once between walking and running")]
+        [SerializeField] string preRunAnim = "pre_run";
+        [SerializeField] string runAnim = "run_right";
+        [Tooltip("During the whole dash")]
+        [SerializeField] string dashAnim = "dash";
+        [Tooltip("When it hits an obstacle and the setting is empty")]
+        [SerializeField] string crashAnim = "crash";
+
         [Header("Animations (clip names of CharacterAnimsManager.all, empty = default)")]
-        [Tooltip("The main character hits an obstacle. Empty = idle")]
+        [Tooltip("The main character hits an obstacle. Empty = crashAnim")]
         [SerializeField] string playerHitAnim;
         [Tooltip("A character of the obstacles is hit by the main character. Empty = idle")]
         [SerializeField] string characterHitAnim;
         [Tooltip("A character of the obstacles is gone through by the dash. Empty = it keeps walking")]
         [SerializeField] string characterDashedAnim;
+        [Tooltip("The other characters of the obstacles when the main character crashes. Empty = they keep going")]
+        [SerializeField] string othersOnCrashAnim;
 
         [Header("Dash (swipe right / Right key)")]
         [Tooltip("Seconds of the whole dash: it starts at dashSpeed and slows down to the speed of the game. 0 = no dash")]
@@ -83,6 +94,8 @@ namespace MiniGames.Runner
         int bonus;
         bool running;
         float playTime;
+        // Time when pre_run is over and run starts. < 0: not in pre_run
+        float preRunEnd = -1;
 
         // Time since the dash started. < 0: no dash
         float dashTime = -1;
@@ -144,6 +157,8 @@ namespace MiniGames.Runner
             playerHitAnim = config.playerHitAnim;
             characterHitAnim = config.characterHitAnim;
             characterDashedAnim = config.characterDashedAnim;
+            obstacles.CharactersAnim = config.charactersAnim;
+            othersOnCrashAnim = config.othersOnCrashAnim;
             parallax.ObjectIds = config.parallaxObjectIds;
             List<ObstacleCharacter> list = new List<ObstacleCharacter>();
             foreach (MiniGameObstacle o in config.obstacles)
@@ -172,6 +187,8 @@ namespace MiniGames.Runner
             config.playerHitAnim = playerHitAnim;
             config.characterHitAnim = characterHitAnim;
             config.characterDashedAnim = characterDashedAnim;
+            config.charactersAnim = obstacles.CharactersAnim;
+            config.othersOnCrashAnim = othersOnCrashAnim;
             config.parallaxObjectIds = new List<string>(parallax.ObjectIds);
             foreach (ObstacleCharacter o in obstacles.Characters)
                 config.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
@@ -195,6 +212,7 @@ namespace MiniGames.Runner
             character.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
             running = false;
             playTime = 0;
+            preRunEnd = -1;
             characterSorting = character.GetComponent<SortingGroup>();
             if (characterSorting == null)
                 characterSorting = character.gameObject.AddComponent<SortingGroup>();
@@ -237,9 +255,12 @@ namespace MiniGames.Runner
             // The speed of the game keeps growing as always; the dash goes faster than it for a while
             speed = Mathf.Min(maxSpeed, speed + acceleration * Time.deltaTime);
             playTime += Time.deltaTime;
-            if (!running && playTime >= runAfterSeconds) {
-                running = true;
-                character.SetAnim(Data.Instance.characterAnimsManager.defaultRun.name);
+            if (!running && playTime >= runAfterSeconds)
+                StartRunning();
+            if (preRunEnd >= 0 && playTime >= preRunEnd) {
+                preRunEnd = -1;
+                if (!IsDashing)
+                    PlayRun();
             }
             float step = Mathf.Lerp(speed, Mathf.Max(dashSpeed, speed), dashAmount) * Time.deltaTime;
             distance += step;
@@ -300,10 +321,53 @@ namespace MiniGames.Runner
             dashAmount = 1; // at full speed from the first frame
             AddPoints(MiniGameScoring.Dash);
             UpdateScore();
-            if (!running) {
-                running = true;
-                character.SetAnim(Data.Instance.characterAnimsManager.defaultRun.name);
+            // A dash while walking skips pre_run: it runs when the dash is over
+            running = true;
+            preRunEnd = -1;
+            PlayAnim(dashAnim, runAnim);
+        }
+
+        // --- Animations of the main character: walk -> pre_run (once) -> run ---
+
+        void StartRunning()
+        {
+            running = true;
+            float length = ClipLength(preRunAnim);
+            if (length > 0 && PlayAnim(preRunAnim, null))
+                preRunEnd = playTime + length;
+            else
+                PlayRun();
+        }
+
+        void PlayRun()
+        {
+            PlayAnim(runAnim, Data.Instance.characterAnimsManager.defaultRun.name);
+        }
+
+        // Plays the state if the animator of the character has it, else the fallback (if any). False: none played
+        bool PlayAnim(string state, string fallback)
+        {
+            Animator animator = character.GetComponent<Animator>();
+            foreach (string name in new[] { state, fallback }) {
+                if (string.IsNullOrEmpty(name)) continue;
+                if (animator == null || animator.HasState(0, Animator.StringToHash(name))) {
+                    character.SetAnim(name);
+                    return true;
+                }
             }
+            return false;
+        }
+
+        // Seconds of a clip of the animator of the character (0 if it has none with that name)
+        float ClipLength(string clipName)
+        {
+            Animator animator = character.GetComponent<Animator>();
+            if (string.IsNullOrEmpty(clipName) || animator == null || animator.runtimeAnimatorController == null)
+                return 0;
+            foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
+                if (clip != null && clip.name == clipName)
+                    return clip.length;
+            return 0;
         }
 
         // The whole dash lasts dashDuration: it starts at dashSpeed and slows down (fast at first, then softer)
@@ -320,6 +384,7 @@ namespace MiniGames.Runner
                 dashTime = -1;
                 dashAmount = 0;
                 dashForward = 0;
+                PlayRun();
             }
             Vector3 pos = character.transform.localPosition;
             pos.x = CharacterX;
@@ -330,7 +395,13 @@ namespace MiniGames.Runner
         void OnHit(CharacterManager hitCharacter)
         {
             string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
-            character.SetAnim(string.IsNullOrEmpty(playerHitAnim) ? idle : playerHitAnim);
+            if (!string.IsNullOrEmpty(playerHitAnim))
+                character.SetAnim(playerHitAnim);
+            else
+                PlayAnim(crashAnim, idle);
+            // The others react to the crash (the one hit has its own animation)
+            if (!string.IsNullOrEmpty(othersOnCrashAnim))
+                obstacles.PlayOnCharacters(othersOnCrashAnim, hitCharacter);
             if (hitCharacter != null)
                 hitCharacter.SetAnim(string.IsNullOrEmpty(characterHitAnim) ? idle : characterHitAnim);
             Finish();

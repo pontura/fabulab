@@ -90,8 +90,12 @@ namespace MiniGames.Runner
             foreach (Item item in items) {
                 if (!item.pivotReady)
                     PrepareItem(item);
-                else
-                    BottomPivot.Align(item.transform, item.content, item.itemRenderers); // always on the floor
+                else {
+                    // Its items are looked for every frame: the ones of other users load later (until then only
+                    // the container is found). Always on the floor
+                    item.itemRenderers = BottomPivot.GetRenderers(item.content, itemsOnly: true);
+                    BottomPivot.Align(item.transform, item.content, item.itemRenderers, moveChildren: true);
+                }
                 Vector3 pos = item.transform.localPosition;
                 pos.x -= step;
                 // When it leaves the view by the left, it goes after the last one (keeps the A, B order)
@@ -111,10 +115,13 @@ namespace MiniGames.Runner
         // (its items may still be loading)
         static void PrepareItem(Item item)
         {
+            // Its items have not loaded yet: measuring now would take the container
+            if (item.content.GetComponentInChildren<BoardItems.ItemInScene>() == null)
+                return;
             item.renderers = item.content.GetComponentsInChildren<SpriteRenderer>(true);
             // Measured with its items only: never the container nor the dashed line of the object
             item.itemRenderers = BottomPivot.GetRenderers(item.content, itemsOnly: true);
-            item.pivotReady = BottomPivot.Align(item.transform, item.content, item.itemRenderers);
+            item.pivotReady = BottomPivot.Align(item.transform, item.content, item.itemRenderers, moveChildren: true);
             if (!item.pivotReady)
                 return;
             bool found = false;

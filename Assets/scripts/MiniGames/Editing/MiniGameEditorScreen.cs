@@ -469,10 +469,14 @@ namespace MiniGames.Editing
                 affectsPreview: true);
             AddNumberSetting("Velocidad de los personajes (0 = caminan en el lugar)",
                 () => config.charactersSpeed, v => config.charactersSpeed = Mathf.Max(0, v), affectsPreview: true);
-            AddAnimationSetting("Animación al chocar", "Quieto",
+            AddAnimationSetting("Animación por defecto de los personajes", "Caminar",
+                () => config.charactersAnim, v => config.charactersAnim = v);
+            AddAnimationSetting("Animación al chocar", "Choque",
                 () => config.playerHitAnim, v => config.playerHitAnim = v);
             AddAnimationSetting("Animación de los personajes chocados", "Quieto",
                 () => config.characterHitAnim, v => config.characterHitAnim = v);
+            AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
+                () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v);
             AddAnimationSetting("Animación de los personajes atravesados por el dash", "Siguen caminando",
                 () => config.characterDashedAnim, v => config.characterDashedAnim = v);
         }

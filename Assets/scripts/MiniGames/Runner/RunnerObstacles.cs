@@ -108,6 +108,9 @@ namespace MiniGames.Runner
             set => objectsScale = value > 0 ? value : 1;
         }
 
+        // Animation the characters play while they come (a state of their animator). Empty = walk
+        public string CharactersAnim { get; set; }
+
         public string GrabbableId {
             get => grabbableId;
             set => grabbableId = value;
@@ -149,6 +152,14 @@ namespace MiniGames.Runner
                 foreach (string id in userObjectIds)
                     sources.Add(new Source { objectId = id, scale = objectsScale });
             }
+        }
+
+        // Plays an animation on every character in the lanes now, except one (null: none excepted)
+        public void PlayOnCharacters(string anim, CharacterManager except)
+        {
+            foreach (Obstacle o in pool)
+                if (o.active && o.character != null && o.character != except)
+                    o.character.SetAnim(anim);
         }
 
         public void Clear()
@@ -364,9 +375,12 @@ namespace MiniGames.Runner
         static void SetPivotAtBottom(Obstacle o)
         {
             bool isObject = o.character == null;
-            if (o.renderers == null || o.renderers.Length == 0)
+            // Objects look for their items every frame: the ones of other users load later, and until then only
+            // the container would be found (measuring it would leave the items centered on the floor)
+            if (isObject || o.renderers == null || o.renderers.Length == 0)
                 o.renderers = BottomPivot.GetRenderers(o.content, itemsOnly: isObject);
-            bool aligned = BottomPivot.Align(o.transform, o.content, o.renderers);
+            // Objects: their pieces move, so the origin of the object itself is at its base
+            bool aligned = BottomPivot.Align(o.transform, o.content, o.renderers, moveChildren: isObject);
             if (!aligned)
                 o.renderers = null; // nothing drawn yet: looked for again next frame
             o.pivotReady = aligned && !isObject;
@@ -382,9 +396,10 @@ namespace MiniGames.Runner
             o.transform.localScale = new Vector3(flip ? -s : s, s, s);
             o.sorting.sortingOrder = lanes.GetSortingOrder(lane) - 1; // behind the player of the same lane
             SetActive(o, true);
-            // Activating a GameObject restarts its animator: the walk is played every time
+            // Activating a GameObject restarts its animator: its animation is played every time
             if (o.character != null)
-                o.character.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
+                o.character.SetAnim(string.IsNullOrEmpty(CharactersAnim)
+                    ? Data.Instance.characterAnimsManager.defaultWalk.name : CharactersAnim);
         }
 
         static void SetActive(Obstacle o, bool active)

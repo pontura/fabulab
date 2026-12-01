@@ -141,8 +141,23 @@ namespace MiniGames
             Show(false);
         }
 
+        // SPACE does the same as the button (to play with the keyboard), only while the button is shown
+        void Update()
+        {
+            if (step != Step.Closed && actionButton.gameObject.activeInHierarchy && Input.GetKeyDown(KeyCode.Space))
+                OnActionClicked();
+        }
+
+        int lastActionFrame = -1;
+
         void OnActionClicked()
         {
+            // Once per frame: SPACE could also reach the button through the event system
+            if (lastActionFrame == Time.frameCount) return;
+            lastActionFrame = Time.frameCount;
+            // A clicked button stays selected and SPACE would "submit" it again: nothing selected
+            if (UnityEngine.EventSystems.EventSystem.current != null)
+                UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
             switch (step) {
                 case Step.Poster: StartIntro(); break;
                 case Step.Intro: EndIntro(); break;

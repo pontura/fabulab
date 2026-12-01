@@ -6,19 +6,15 @@ namespace MiniGames
 {
     // Puts an object inside a parent used as pivot, at the lowest point of what it is made of (its items),
     // so placing the pivot on a line leaves the object standing on it.
-    // pivot > offset > content: the correction goes in the offset, never in the content (it may have an animator
-    // that moves its own transform)
+    // Objects: what moves are the children of the content (container, dashed line), so the origin of the object
+    // itself is at its base. Characters: the content itself moves (their animations move the body parts)
     public static class BottomPivot
     {
-        const string OffsetName = "BottomOffset";
-
         public static Transform Wrap(Transform content, string name)
         {
             Transform pivot = new GameObject(name).transform;
             pivot.SetParent(content.parent, false);
-            Transform offset = new GameObject(OffsetName).transform;
-            offset.SetParent(pivot, false);
-            content.SetParent(offset, false);
+            content.SetParent(pivot, false);
             content.localPosition = Vector3.zero;
             return pivot;
         }
@@ -37,34 +33,61 @@ namespace MiniGames
             return list.Count > 0 ? list.ToArray() : content.GetComponentsInChildren<SpriteRenderer>();
         }
 
-        // Moves the content so the lowest point of those sprites is on the pivot.
-        // False when none of them is drawn yet: call it again later
-        public static bool Align(Transform pivot, Transform content, SpriteRenderer[] renderers)
+        // Moves so the lowest point of those sprites is on the pivot (moveChildren: the children of the content,
+        // else the content). False when none of them is drawn yet: call it again later
+        public static bool Align(Transform pivot, Transform content, SpriteRenderer[] renderers, bool moveChildren = false)
         {
             float minY = float.MaxValue;
             bool found = false;
             if (renderers != null)
                 foreach (SpriteRenderer sr in renderers) {
                     if (sr == null || !sr.enabled || !sr.gameObject.activeInHierarchy || sr.sprite == null) continue;
-                    minY = Mathf.Min(minY, sr.bounds.min.y);
+                    minY = Mathf.Min(minY, VisibleMinY(sr));
                     found = true;
                 }
             if (!found)
                 return false;
-            Transform mover = content.parent != null && content.parent != pivot ? content.parent : content;
-            // In the space of the pivot: the offset is a direct child of it, without scale
+            // In the space of the pivot
             float bottom = pivot.InverseTransformPoint(new Vector3(pivot.position.x, minY, pivot.position.z)).y;
             if (Mathf.Abs(bottom) < 0.0001f)
                 return true;
-            Vector3 pos = mover.localPosition;
-            pos.y -= bottom;
-            mover.localPosition = pos;
+            Vector3 worldDelta = pivot.TransformVector(new Vector3(0, -bottom, 0));
+            if (moveChildren && content.childCount > 0) {
+                Vector3 localDelta = content.InverseTransformVector(worldDelta);
+                foreach (Transform child in content)
+                    child.localPosition += localDelta;
+            } else {
+                content.position += worldDelta;
+            }
             return true;
+        }
+
+        static readonly Dictionary<Sprite, Vector2[]> verticesCache = new Dictionary<Sprite, Vector2[]>();
+
+        // Lowest point of what the sprite draws, in world space. Its bounds are the whole rectangle of the sprite,
+        // with its transparent margins; the vertices of its mesh hug the drawing (tight mesh)
+        public static float VisibleMinY(SpriteRenderer sr)
+        {
+            if (sr.drawMode != SpriteDrawMode.Simple)
+                return sr.bounds.min.y;
+            if (!verticesCache.TryGetValue(sr.sprite, out Vector2[] vertices)) {
+                vertices = sr.sprite.vertices;
+                verticesCache[sr.sprite] = vertices;
+            }
+            if (vertices == null || vertices.Length == 0)
+                return sr.bounds.min.y;
+            Transform t = sr.transform;
+            float flipX = sr.flipX ? -1 : 1;
+            float flipY = sr.flipY ? -1 : 1;
+            float minY = float.MaxValue;
+            foreach (Vector2 v in vertices)
+                minY = Mathf.Min(minY, t.TransformPoint(new Vector3(v.x * flipX, v.y * flipY, 0)).y);
+            return minY;
         }
 
         public static bool Align(Transform pivot, Transform content, bool itemsOnly = false)
         {
-            return Align(pivot, content, GetRenderers(content, itemsOnly));
+            return Align(pivot, content, GetRenderers(content, itemsOnly), itemsOnly);
         }
     }
 }
