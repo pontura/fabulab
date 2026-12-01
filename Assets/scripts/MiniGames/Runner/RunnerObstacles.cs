@@ -88,6 +88,7 @@ namespace MiniGames.Runner
             public int lane;
             public bool active;
             public bool pivotReady;
+            public SpriteRenderer[] renderers; // the ones measured to put it on the floor (objects: its items)
             public bool dashed; // a dash already went through it (since it was placed)
             public bool grabbable; // collected instead of hit
         }
@@ -357,12 +358,18 @@ namespace MiniGames.Runner
             return o;
         }
 
-        // Runs once, on the first frame the obstacle is active (outside the view),
-        // so the bounds include the pose of its animator
+        // Puts its lowest point on the floor of the lane. The characters once, on their first active frame (their
+        // walk moves the feet). The objects every frame, against the lowest point of their items: they always
+        // stand on the floor, whatever pose, size or loading their items have
         static void SetPivotAtBottom(Obstacle o)
         {
-            // Until it has something drawn (its items may still be loading): tried again every frame
-            o.pivotReady = BottomPivot.Align(o.transform, o.content, itemsOnly: o.character == null);
+            bool isObject = o.character == null;
+            if (o.renderers == null || o.renderers.Length == 0)
+                o.renderers = BottomPivot.GetRenderers(o.content, itemsOnly: isObject);
+            bool aligned = BottomPivot.Align(o.transform, o.content, o.renderers);
+            if (!aligned)
+                o.renderers = null; // nothing drawn yet: looked for again next frame
+            o.pivotReady = aligned && !isObject;
         }
 
         void Place(Obstacle o, int lane)

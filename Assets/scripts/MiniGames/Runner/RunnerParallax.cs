@@ -27,7 +27,8 @@ namespace MiniGames.Runner
             public Transform transform; // pivot: at the bottom of the object
             public Transform content;
             public bool pivotReady;
-            public SpriteRenderer[] renderers;
+            public SpriteRenderer[] renderers; // all of them (turned on and off)
+            public SpriteRenderer[] itemRenderers; // the ones of its items (measured)
             public float leftOffset; // from the pivot to the left edge of the object
             public float width;
             // It was not completely over the loop backgrounds: hidden until it loops (so it never appears coming out
@@ -89,6 +90,8 @@ namespace MiniGames.Runner
             foreach (Item item in items) {
                 if (!item.pivotReady)
                     PrepareItem(item);
+                else
+                    BottomPivot.Align(item.transform, item.content, item.itemRenderers); // always on the floor
                 Vector3 pos = item.transform.localPosition;
                 pos.x -= step;
                 // When it leaves the view by the left, it goes after the last one (keeps the A, B order)
@@ -109,13 +112,15 @@ namespace MiniGames.Runner
         static void PrepareItem(Item item)
         {
             item.renderers = item.content.GetComponentsInChildren<SpriteRenderer>(true);
-            item.pivotReady = BottomPivot.Align(item.transform, item.content, itemsOnly: true);
+            // Measured with its items only: never the container nor the dashed line of the object
+            item.itemRenderers = BottomPivot.GetRenderers(item.content, itemsOnly: true);
+            item.pivotReady = BottomPivot.Align(item.transform, item.content, item.itemRenderers);
             if (!item.pivotReady)
                 return;
             bool found = false;
             Bounds bounds = default;
-            foreach (SpriteRenderer sr in item.renderers) {
-                if (!sr.enabled || sr.sprite == null) continue;
+            foreach (SpriteRenderer sr in item.itemRenderers) {
+                if (sr == null || !sr.enabled || !sr.gameObject.activeInHierarchy || sr.sprite == null) continue;
                 if (!found) {
                     bounds = sr.bounds;
                     found = true;
