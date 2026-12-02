@@ -229,9 +229,7 @@ namespace MiniGames.Runner
                 character.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
                 baseScale = player.localScale.x * scaleFactor;
             }
-            playerSorting = player.GetComponent<SortingGroup>();
-            if (playerSorting == null)
-                playerSorting = player.gameObject.AddComponent<SortingGroup>();
+            playerSorting = DepthSortedGroup.AddTo(player.gameObject);
 
             obstacles.Init(stage, lanes, GetObstacleIds());
 

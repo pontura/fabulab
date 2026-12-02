@@ -67,7 +67,7 @@ namespace MiniGames.Runner
                 Transform pivot = BottomPivot.Wrap(content, "Parallax_" + id);
                 pivot.localPosition = new Vector3(startX + i * spacing, y, 2);
                 pivot.localScale = Vector3.one * scale;
-                SortingGroup sorting = pivot.gameObject.AddComponent<SortingGroup>();
+                SortingGroup sorting = DepthSortedGroup.AddTo(pivot.gameObject);
                 sorting.sortingOrder = sortingOrder;
                 items.Add(new Item { transform = pivot, content = content });
             }

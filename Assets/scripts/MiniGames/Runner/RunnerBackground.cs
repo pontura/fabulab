@@ -175,7 +175,7 @@ namespace MiniGames.Runner
         Tile CreateTile(string id, bool loops)
         {
             Transform root = stage.SpawnBackground(id, new Vector3(0, y, 3), scale);
-            SortingGroup sorting = root.gameObject.AddComponent<SortingGroup>();
+            SortingGroup sorting = DepthSortedGroup.AddTo(root.gameObject);
             sorting.sortingOrder = sortingOrder;
 
             Tile tile = new Tile { transform = root, loops = loops };

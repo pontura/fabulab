@@ -356,7 +356,7 @@ namespace MiniGames.Runner
 
             // Parent used as pivot: placing it on the lane Y leaves the obstacle standing on the lane
             Transform pivot = BottomPivot.Wrap(content, name);
-            SortingGroup sorting = pivot.gameObject.AddComponent<SortingGroup>();
+            SortingGroup sorting = DepthSortedGroup.AddTo(pivot.gameObject);
 
             Obstacle o = new Obstacle {
                 key = source.Key,
