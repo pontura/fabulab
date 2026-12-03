@@ -132,6 +132,11 @@ namespace Yaguar.StoryMaker.Editor
         }
 
         public string GetSerialized() {
+            return Serialize(scenes);
+        }
+
+        // The JSON of the scenes of a story, as it is saved in the server
+        public static string Serialize(List<SceneData> scenes) {
             string json = "[";
             for(int i = 0; i < scenes.Count; i++) {
                 json += "{\"" + nameof(SceneData.bgID) + "\":\"" + scenes[i].bgID + "\",";

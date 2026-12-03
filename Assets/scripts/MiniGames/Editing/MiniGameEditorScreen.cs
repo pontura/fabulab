@@ -75,6 +75,9 @@ namespace MiniGames.Editing
         // The minigame being edited (the originals of Fabulab are uploaded from the Unity editor, see MiniGame)
         MiniGameMetaData meta;
         MiniGameConfig config;
+        // The config as it was opened: saving changes the main character and the backgrounds that were replaced in the
+        // stories too (MiniGameStoryReplacer)
+        MiniGameConfig openedConfig;
         Texture2D newThumb;
         bool isOpen;
         bool saving;
@@ -227,6 +230,7 @@ namespace MiniGames.Editing
         void Begin(MiniGameMetaData openedMeta, MiniGameConfig openedConfig) {
             meta = openedMeta;
             config = openedConfig.Clone();
+            this.openedConfig = openedConfig.Clone();
             if (string.IsNullOrEmpty(config.mechanic) && Game != null)
                 config.mechanic = Game.Id;
             // The values it does not have (saved before they existed) show the ones the game plays with
@@ -670,6 +674,15 @@ namespace MiniGames.Editing
             bool isPublic = publicToggle == null || publicToggle.isOn;
             saving = true;
             Events.OnLoading(true);
+            // First the stories: the ones of other users become new stories of the user, and the minigame saves their ids
+            MiniGameStoryReplacer.Apply(this, openedConfig, config, storiesDone => {
+                if (!storiesDone)
+                    Events.OnPopupTopSignalText("No se pudieron actualizar todas las historias");
+                SaveConfig(name, isPublic);
+            });
+        }
+
+        void SaveConfig(string name, bool isPublic) {
             MiniGamesData.Save(meta, name, isPublic, config, newThumb, saved => {
                 saving = false;
                 Events.OnLoading(false);
@@ -679,6 +692,7 @@ namespace MiniGames.Editing
                     return;
                 }
                 meta = saved;
+                openedConfig = config.Clone();
                 newThumb = null;
                 UIManager.Instance.hasUnsavedChanges = false;
                 Events.OnPopupTopSignalText("Juego guardado");
