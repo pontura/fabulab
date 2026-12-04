@@ -10,14 +10,18 @@ namespace MiniGames
     public class MiniGamePointsPopup : MonoBehaviour
     {
         [SerializeField] TMP_Text text;
+        [Tooltip("Optional: takes the background color of the minigame (MiniGameConfig.uiBackgroundColor)")]
+        [SerializeField] Graphic background;
         [SerializeField] string format = "+{0}";
         [Tooltip("Seconds it is shown")]
         [SerializeField] float duration = 0.9f;
         [Tooltip("Pixels it rises")]
         [SerializeField] float rise = 80;
 
-        // Creates one over the RawImage that shows the game, on the point of the world where the points were won
-        public static void Spawn(MiniGamePointsPopup prefab, RawImage view, Camera cam, Vector3 worldPosition, int points)
+        // Creates one over the RawImage that shows the game, on the point of the world where the points were won.
+        // backgroundColor, fontColor: names of MiniGameUIColors (empty: the colors of the prefab)
+        public static void Spawn(MiniGamePointsPopup prefab, RawImage view, Camera cam, Vector3 worldPosition, int points,
+            string backgroundColor = null, string fontColor = null)
         {
             if (prefab == null || view == null || cam == null || points == 0)
                 return;
@@ -31,7 +35,16 @@ namespace MiniGames
             rt.anchoredPosition = new Vector2(
                 rect.xMin + Mathf.Clamp01(viewport.x) * rect.width - rect.center.x,
                 rect.yMin + Mathf.Clamp01(viewport.y) * rect.height - rect.center.y);
+            popup.SetColors(backgroundColor, fontColor);
             popup.Show(points);
+        }
+
+        public void SetColors(string backgroundColor, string fontColor)
+        {
+            if (background != null && MiniGameUIColors.TryGet(backgroundColor, out Color bg))
+                background.color = bg;
+            if (text != null && MiniGameUIColors.TryGet(fontColor, out Color font))
+                text.color = font;
         }
 
         public void Show(int points)

@@ -52,7 +52,7 @@ namespace MiniGames
         [SerializeField] string gameWinText = "YOU WIN";
 
         [Tooltip("Optional")]
-        [SerializeField] TMPro.TMP_Text scoreField;
+        [SerializeField] MinigameUIContainer score;
         [Tooltip("Optional: shown over the game every time points are won (not the ones of the distance), ex: \"+50\"")]
         [SerializeField] MiniGamePointsPopup pointsPopupPrefab;
         [Tooltip("Seconds after losing before the final cutscene starts")]
@@ -109,6 +109,8 @@ namespace MiniGames
         {
             Init();
             Show(true);
+            // The UI with the colors of the minigame
+            MinigameUIContainer.ApplyAll(this, miniGame.UIBackgroundColor, miniGame.UIFontColor);
             stage.Open(gameview);
             ShowMovieView(false);
             miniGame.OnScoreChanged += OnScoreChanged;
@@ -223,8 +225,11 @@ namespace MiniGames
             miniGame.Play();
         }
 
-        void OnFinished(int score)
+        void OnFinished(int _score)
         {
+            // Lost: the score is hidden at once (reaching the end of the level keeps it)
+            if (!miniGame.Won && score != null)
+                score.gameObject.SetActive(false);
             Invoke(nameof(StartOutro), gameOverDelay);
         }
 
@@ -283,20 +288,21 @@ namespace MiniGames
             actionButton.gameObject.SetActive(text != null);
             if (actionLabel != null && text != null)
                 actionLabel.text = text;
-            if (scoreField != null)
-                scoreField.gameObject.SetActive(step == Step.Playing || step == Step.Outro);
+            if (score != null)
+                score.gameObject.SetActive(step == Step.Playing || (step == Step.Outro && miniGame.Won));
         }
 
         void OnPointsWon(int points, Vector3 worldPosition)
         {
             if (step == Step.Playing)
-                MiniGamePointsPopup.Spawn(pointsPopupPrefab, gameview, stage.Cam, worldPosition, points);
+                MiniGamePointsPopup.Spawn(pointsPopupPrefab, gameview, stage.Cam, worldPosition, points,
+                    miniGame.UIBackgroundColor, miniGame.UIFontColor);
         }
 
-        void OnScoreChanged(int score)
+        void OnScoreChanged(int _score)
         {
-            if (scoreField != null)
-                scoreField.text = score.ToString();
+            if (score != null)
+                score.fieldTitle.text = _score.ToString();
         }
 
         // The character set in the minigame. Otherwise, the first character of the logged user's list,

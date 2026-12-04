@@ -69,6 +69,10 @@ namespace MiniGames
         public string charactersAnim;
         // The other characters of the obstacles when the main character crashes (default: they keep going)
         public string othersOnCrashAnim;
+        // Colors of the UI: names of PalettesManager.colorNames (MiniGameUIColors). Empty: the one of the prefab.
+        // Backgrounds and texts of the points won ("+50", MiniGamePointsPopup) and of every MinigameUIContainer
+        public string uiBackgroundColor;
+        public string uiFontColor;
         public string playerCharacterId;
         // The main one can be an object instead of a character (it has no animations). Set: it plays with it
         public string playerObjectId;

@@ -270,6 +270,7 @@ namespace MiniGames.Editing
             Game.OnPointsWon += OnPreviewPointsWon;
            // MiniGameScreen.KeepSquare(preview);
             Stage.Open(preview);
+            ApplyUIColors();
             RefreshAll();
             StartPreview();
         }
@@ -501,6 +502,36 @@ namespace MiniGames.Editing
                 () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v);
             AddAnimationSetting("Animación de los personajes atravesados por el dash", "Siguen caminando",
                 () => config.characterDashedAnim, v => config.characterDashedAnim = v);
+            AddColorSetting("Color de fondo de la UI",
+                () => config.uiBackgroundColor, v => config.uiBackgroundColor = v);
+            AddColorSetting("Color del texto de la UI",
+                () => config.uiFontColor, v => config.uiFontColor = v);
+        }
+
+        // A color of the UI (MiniGameUIColors), saved by its name. The first option keeps the one of the prefab (saved
+        // empty). The preview shows it the next time points are won; the containers of this screen, at once
+        void AddColorSetting(string title, Func<string> get, Action<string> set) {
+            List<string> labels = new List<string> { "Por defecto" };
+            List<string> values = new List<string> { "" };
+            foreach (string name in MiniGameUIColors.Names()) {
+                labels.Add(MiniGameUIColors.Label(name));
+                values.Add(name);
+            }
+            AddSetting(title, () => get() ?? "",
+                value => {
+                    if (value == (get() ?? "")) return false;
+                    set(value);
+                    ApplyUIColors();
+                    return true;
+                },
+                affectsPreview: false,
+                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
+        }
+
+        // The MinigameUIContainer of this screen, with the colors of the minigame being edited
+        void ApplyUIColors() {
+            if (config != null)
+                MinigameUIContainer.ApplyAll(this, config.uiBackgroundColor, config.uiFontColor);
         }
 
         // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
@@ -610,7 +641,8 @@ namespace MiniGames.Editing
 
         void OnPreviewPointsWon(int points, Vector3 worldPosition) {
             if (isOpen)
-                MiniGamePointsPopup.Spawn(pointsPopupPrefab, preview, Stage.Cam, worldPosition, points);
+                MiniGamePointsPopup.Spawn(pointsPopupPrefab, preview, Stage.Cam, worldPosition, points,
+                    config?.uiBackgroundColor, config?.uiFontColor);
         }
 
         void OnPreviewFinished(int score) {

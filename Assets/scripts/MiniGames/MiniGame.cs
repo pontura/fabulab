@@ -29,6 +29,15 @@ namespace MiniGames
         [Tooltip("Story played after reaching the end of the level (game win)")]
         [SerializeField] string winStoryId;
 
+        [Header("UI colors (names of PalettesManager.colorNames, empty = the color of the prefab)")]
+        [Tooltip("Backgrounds of the UI: the points won (\"+50\") and every MinigameUIContainer")]
+        [SerializeField] string uiBackgroundColor;
+        [Tooltip("Texts of the UI: the points won (\"+50\") and every MinigameUIContainer")]
+        [SerializeField] string uiFontColor;
+
+        public string UIBackgroundColor => uiBackgroundColor;
+        public string UIFontColor => uiFontColor;
+
         public string PlayerCharacterId => playerCharacterId;
         public string PlayerObjectId => playerObjectId;
         public string IntroStoryId => introStoryId;
@@ -52,6 +61,8 @@ namespace MiniGames
             introStoryId = config.introStoryId;
             outroStoryId = config.outroStoryId;
             winStoryId = config.winStoryId;
+            uiBackgroundColor = config.uiBackgroundColor;
+            uiFontColor = config.uiFontColor;
             works = config.works;
         }
 
@@ -68,7 +79,9 @@ namespace MiniGames
                 playerObjectId = playerObjectId,
                 introStoryId = introStoryId,
                 outroStoryId = outroStoryId,
-                winStoryId = winStoryId
+                winStoryId = winStoryId,
+                uiBackgroundColor = uiBackgroundColor,
+                uiFontColor = uiFontColor
             };
         }
 
