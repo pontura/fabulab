@@ -16,7 +16,7 @@ namespace MiniGames
         Color defaultFont;
         bool hasDefaults;
 
-        // backgroundColor, fontColor: names of MiniGameUIColors (empty: the colors of the prefab)
+        // backgroundColor, fontColor: names of UIPaletteColors (empty: the colors of the prefab)
         public void SetColors(string backgroundColor, string fontColor)
         {
             if (!hasDefaults) {
@@ -25,9 +25,9 @@ namespace MiniGames
                 if (fieldTitle != null) defaultFont = fieldTitle.color;
             }
             if (bg != null)
-                bg.color = MiniGameUIColors.TryGet(backgroundColor, out Color bgColor) ? bgColor : defaultBg;
+                bg.color = UIPaletteColors.TryGet(backgroundColor, out Color bgColor) ? bgColor : defaultBg;
             if (fieldTitle != null)
-                fieldTitle.color = MiniGameUIColors.TryGet(fontColor, out Color fontColorValue) ? fontColorValue : defaultFont;
+                fieldTitle.color = UIPaletteColors.TryGet(fontColor, out Color fontColorValue) ? fontColorValue : defaultFont;
         }
 
         // Colors every container inside root (also the inactive ones)

@@ -48,6 +48,29 @@ namespace Yaguar.StoryMaker.Editor
             field.font = font.fontAsset;
         }
 
+        // The colors of the prefab: back to them when the balloon has none ("Por defecto")
+        Color defaultBgColor;
+        Color defaultFontColor;
+        bool hasDefaultColors;
+
+        // Names of UIPaletteColors (empty: the color of the prefab). The background also colors the arrows
+        public void SetColors(string bgColor, string fontColor)
+        {
+            SOWordBalloonData data = GetData() as SOWordBalloonData;
+            data.bgColor = bgColor;
+            data.fontColor = fontColor;
+            if (!hasDefaultColors) {
+                hasDefaultColors = true;
+                defaultBgColor = image.color;
+                defaultFontColor = field.color;
+            }
+            Color bg = UIPaletteColors.TryGet(bgColor, out Color c) ? c : defaultBgColor;
+            image.color = bg;
+            foreach (Image arrow in arrows)
+                arrow.color = bg;
+            field.color = UIPaletteColors.TryGet(fontColor, out Color f) ? f : defaultFontColor;
+        }
+
         public override void OnInit() {
 
             SOData soData = GetData();
@@ -71,6 +94,7 @@ namespace Yaguar.StoryMaker.Editor
             SetDirectionArrow(direction);
             int fontId = (soData as SOWordBalloonData).fontId;
             SetFont(fontId);
+            SetColors((soData as SOWordBalloonData).bgColor, (soData as SOWordBalloonData).fontColor);
 
             image.sprite = balloonSprites[(int)balloonType];
             data.pos.z = -990;

@@ -508,13 +508,13 @@ namespace MiniGames.Editing
                 () => config.uiFontColor, v => config.uiFontColor = v);
         }
 
-        // A color of the UI (MiniGameUIColors), saved by its name. The first option keeps the one of the prefab (saved
+        // A color of the UI (UIPaletteColors), saved by its name. The first option keeps the one of the prefab (saved
         // empty). The preview shows it the next time points are won; the containers of this screen, at once
         void AddColorSetting(string title, Func<string> get, Action<string> set) {
             List<string> labels = new List<string> { "Por defecto" };
             List<string> values = new List<string> { "" };
-            foreach (string name in MiniGameUIColors.Names()) {
-                labels.Add(MiniGameUIColors.Label(name));
+            foreach (string name in UIPaletteColors.Names()) {
+                labels.Add(UIPaletteColors.Label(name));
                 values.Add(name);
             }
             AddSetting(title, () => get() ?? "",

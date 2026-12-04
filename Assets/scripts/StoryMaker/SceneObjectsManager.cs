@@ -196,6 +196,7 @@ namespace Yaguar.StoryMaker.Editor
                 wordBalloon.SetField(soWBD.inputValue);
                 wordBalloon.SetDirection(soWBD.direction);
                 wordBalloon.SetFont(soWBD.fontId);
+                wordBalloon.SetColors(soWBD.bgColor, soWBD.fontColor);
             }
         }
 
@@ -250,6 +251,16 @@ namespace Yaguar.StoryMaker.Editor
             WordBalloon wordBaloon = selected as WordBalloon;
             if(wordBaloon != null) {
                 wordBaloon.SetFont(id);
+                Commit(wordBaloon);
+            }
+        }
+
+        // Colors of the selected balloon: names of UIPaletteColors (empty: the color of the prefab)
+        public void ChangeBalloonColors(string bgColor, string fontColor)
+        {
+            WordBalloon wordBaloon = selected as WordBalloon;
+            if (wordBaloon != null) {
+                wordBaloon.SetColors(bgColor, fontColor);
                 Commit(wordBaloon);
             }
         }

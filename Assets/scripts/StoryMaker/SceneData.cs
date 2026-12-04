@@ -33,7 +33,9 @@ namespace Yaguar.StoryMaker.Editor
                     type = SceneElementType.WORD_BALLOON,
                     input = wordBalloonData.inputValue,
                     direction = wordBalloonData.direction,
-                    fontId = wordBalloonData.fontId
+                    fontId = wordBalloonData.fontId,
+                    bgColor = wordBalloonData.bgColor,
+                    fontColor = wordBalloonData.fontColor
                 };
             } else {
                 sceneElement = new SceneElement { type = SceneElementType.PROP };
@@ -143,6 +145,9 @@ namespace Yaguar.StoryMaker.Editor
         public string input;
         public int direction;
         public int fontId;
+        // Names of UIPaletteColors. Empty (and the stories saved before they existed): the colors of the prefab
+        public string bgColor;
+        public string fontColor;
 
         public override string ToJson() {
             return JsonUtility.ToJson(this);
@@ -153,6 +158,8 @@ namespace Yaguar.StoryMaker.Editor
             soData.inputValue = input;
             soData.direction = direction;
             soData.fontId = fontId;
+            soData.bgColor = bgColor;
+            soData.fontColor = fontColor;
             CopyTo(soData);
             return soData;
         }
@@ -160,7 +167,10 @@ namespace Yaguar.StoryMaker.Editor
         public override bool Equals(object obj) {
             return obj is SceneElementTextInput other
                 && base.Equals(other)
-                && string.Equals(this.input, other.input);
+                && string.Equals(this.input, other.input)
+                && this.fontId == other.fontId
+                && string.Equals(this.bgColor ?? "", other.bgColor ?? "")
+                && string.Equals(this.fontColor ?? "", other.fontColor ?? "");
         }
 
         public override int GetHashCode() {

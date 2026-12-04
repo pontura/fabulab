@@ -19,7 +19,7 @@ namespace MiniGames
         [SerializeField] float rise = 80;
 
         // Creates one over the RawImage that shows the game, on the point of the world where the points were won.
-        // backgroundColor, fontColor: names of MiniGameUIColors (empty: the colors of the prefab)
+        // backgroundColor, fontColor: names of UIPaletteColors (empty: the colors of the prefab)
         public static void Spawn(MiniGamePointsPopup prefab, RawImage view, Camera cam, Vector3 worldPosition, int points,
             string backgroundColor = null, string fontColor = null)
         {
@@ -41,9 +41,9 @@ namespace MiniGames
 
         public void SetColors(string backgroundColor, string fontColor)
         {
-            if (background != null && MiniGameUIColors.TryGet(backgroundColor, out Color bg))
+            if (background != null && UIPaletteColors.TryGet(backgroundColor, out Color bg))
                 background.color = bg;
-            if (text != null && MiniGameUIColors.TryGet(fontColor, out Color font))
+            if (text != null && UIPaletteColors.TryGet(fontColor, out Color font))
                 text.color = font;
         }
 
