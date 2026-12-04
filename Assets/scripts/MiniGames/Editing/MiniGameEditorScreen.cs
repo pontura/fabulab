@@ -511,12 +511,8 @@ namespace MiniGames.Editing
         // A color of the UI (UIPaletteColors), saved by its name. The first option keeps the one of the prefab (saved
         // empty). The preview shows it the next time points are won; the containers of this screen, at once
         void AddColorSetting(string title, Func<string> get, Action<string> set) {
-            List<string> labels = new List<string> { "Por defecto" };
-            List<string> values = new List<string> { "" };
-            foreach (string name in UIPaletteColors.Names()) {
-                labels.Add(UIPaletteColors.Label(name));
-                values.Add(name);
-            }
+            // Each color is shown as its swatch (the dropdown of the template needs its Caption Image and Item Image)
+            List<TMPro.TMP_Dropdown.OptionData> options = UIPaletteColors.Options("Por defecto", colorSwatch, out List<string> values);
             AddSetting(title, () => get() ?? "",
                 value => {
                     if (value == (get() ?? "")) return false;
@@ -525,8 +521,11 @@ namespace MiniGames.Editing
                     return true;
                 },
                 affectsPreview: false,
-                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
+                init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged));
         }
+
+        [Tooltip("Optional: the image of each color in the color settings, tinted with it (empty: a square)")]
+        [SerializeField] Sprite colorSwatch;
 
         // The MinigameUIContainer of this screen, with the colors of the minigame being edited
         void ApplyUIColors() {

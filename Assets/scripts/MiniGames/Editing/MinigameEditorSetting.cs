@@ -32,6 +32,15 @@ namespace MiniGames.Editing
 
         // A setting chosen from a list: labels shown, and the value of each one (onValueChanged gets the value)
         public void InitChoice(string title, IList<string> labels, IList<string> values, string value, Action<string> onValueChanged) {
+            List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData>();
+            foreach (string label in labels)
+                options.Add(new TMP_Dropdown.OptionData(label, null, Color.white));
+            InitChoice(title, options, values, value, onValueChanged);
+        }
+
+        // Options with an image (ex: the colors, UIPaletteColors.Options). The dropdown shows them if it has its
+        // Caption Image and Item Image assigned
+        public void InitChoice(string title, List<TMP_Dropdown.OptionData> options, IList<string> values, string value, Action<string> onValueChanged) {
             if (dropdown == null) {
                 Debug.LogWarning("[MinigameEditorSetting] Without a dropdown, \"" + title + "\" is typed in the field", this);
                 Init(title, value, onValueChanged);
@@ -43,7 +52,7 @@ namespace MiniGames.Editing
             dropdown.gameObject.SetActive(true);
             dropdown.onValueChanged.RemoveAllListeners();
             dropdown.ClearOptions();
-            dropdown.AddOptions(new List<string>(labels));
+            dropdown.AddOptions(options);
             dropdown.onValueChanged.AddListener(i => {
                 if (i >= 0 && i < choiceValues.Count) onValueChanged?.Invoke(choiceValues[i]);
             });

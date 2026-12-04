@@ -14,6 +14,9 @@ public class EditFieldUI : MonoBehaviour
     [SerializeField] TMP_Dropdown bgColorDropdown;
     [Tooltip("Optional: color of the text of the balloon (UIPaletteColors)")]
     [SerializeField] TMP_Dropdown fontColorDropdown;
+    [Tooltip("Optional: the image of each color in the color dropdowns, tinted with it (empty: a square). The " +
+             "dropdowns need their Caption Image and Item Image assigned to show it")]
+    [SerializeField] Sprite colorSwatch;
     [SerializeField] GameObject panel;
     [SerializeField] TMPro.TMP_InputField field;
     WordBalloon objectSignal;
@@ -64,11 +67,11 @@ public class EditFieldUI : MonoBehaviour
             });
         }
         if (bgColorDropdown != null) {
-            bgColorValues = UIPaletteColors.FillDropdown(bgColorDropdown);
+            bgColorValues = UIPaletteColors.FillDropdown(bgColorDropdown, swatch: colorSwatch);
             bgColorDropdown.onValueChanged.AddListener(_ => ColorsChanged());
         }
         if (fontColorDropdown != null) {
-            fontColorValues = UIPaletteColors.FillDropdown(fontColorDropdown);
+            fontColorValues = UIPaletteColors.FillDropdown(fontColorDropdown, swatch: colorSwatch);
             fontColorDropdown.onValueChanged.AddListener(_ => ColorsChanged());
         }
     }

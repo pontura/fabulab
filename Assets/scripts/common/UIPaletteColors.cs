@@ -46,16 +46,45 @@ public static class UIPaletteColors
 
     // --- A dropdown of the colors. Its first option is defaultLabel (the color of the prefab, saved empty) ---
 
-    // The values of the options, in order ("" for the first one)
-    public static List<string> FillDropdown(TMP_Dropdown dropdown, string defaultLabel = "Por defecto") {
-        List<string> values = new List<string> { "" };
-        List<string> labels = new List<string> { defaultLabel };
+    // The options: each color is its swatch tinted with it, without text (TMP_Dropdown tints the Item Image and the
+    // Caption Image of the dropdown with the color of the option). A transparent color shows its name instead.
+    // swatch: the sprite to tint (null: a white square). values: the value of each option ("" for the first one)
+    public static List<TMP_Dropdown.OptionData> Options(string defaultLabel, Sprite swatch, out List<string> values) {
+        if (swatch == null) swatch = WhiteSwatch;
+        values = new List<string> { "" };
+        List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData> {
+            new TMP_Dropdown.OptionData(defaultLabel, null, Color.white)
+        };
         foreach (string name in Names()) {
+            TryGet(name, out Color color);
             values.Add(name);
-            labels.Add(Label(name));
+            options.Add(color.a > 0
+                ? new TMP_Dropdown.OptionData("", swatch, color)
+                : new TMP_Dropdown.OptionData(Label(name), null, Color.white));
         }
+        return options;
+    }
+
+    // Fills the dropdown with Options. Returns the value of each option, in order
+    public static List<string> FillDropdown(TMP_Dropdown dropdown, string defaultLabel = "Por defecto", Sprite swatch = null) {
+        List<TMP_Dropdown.OptionData> options = Options(defaultLabel, swatch, out List<string> values);
         dropdown.ClearOptions();
-        dropdown.AddOptions(labels);
+        dropdown.AddOptions(options);
         return values;
+    }
+
+    static Sprite whiteSwatch;
+    static Sprite WhiteSwatch {
+        get {
+            if (whiteSwatch == null) {
+                Texture2D tex = new Texture2D(4, 4);
+                Color[] pixels = new Color[16];
+                for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
+                tex.SetPixels(pixels);
+                tex.Apply();
+                whiteSwatch = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 100);
+            }
+            return whiteSwatch;
+        }
     }
 }
