@@ -10,8 +10,8 @@ public class BordersCreator : MonoBehaviour
 
     // Handles at the corners of the border, dragged to scale (squares) or rotate (circles) the item. Size and hit
     // area in screen pixels
-    public float handleSizePx = 14f;
-    public float handleHitPx = 22f;
+    public float handleSizePx = 14f * 4f / 3f;
+    public float handleHitPx = 22f * 4f / 3f;
 
     LineRenderer top, bottom, left, right;
     SpriteRenderer[] handles;

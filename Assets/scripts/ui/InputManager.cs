@@ -114,10 +114,7 @@ namespace UI
             UpdateMouseInput();
 #endif
         }
-        Vector2 originTouch1;
-        Vector2 originTouch2;
         float originalDistanceInTouches;
-        float originalAngleInTouches;
 
         void UpdateTouch()
         {
@@ -142,25 +139,11 @@ namespace UI
                                 
                                 float currentDistance = Vector2.Distance(touch1.position, touch2.position);
                                 float distanceDifference = originalDistanceInTouches - currentDistance;
-                                if (groupOn)
-                                {
-                                    GameObject target = container != null ? container.gameObject : dragContainer;
-                                    if (target != null)
-                                    {
-                                        float scaleDiff = distanceDifference * -0.01f;
-                                        Vector3 newScale = target.transform.localScale + new Vector3(scaleDiff, scaleDiff, scaleDiff);
-                                        if (newScale.x < 0.1f) newScale = new Vector3(0.1f, 0.1f, 0.1f);
-                                        target.transform.localScale = newScale;
-                                    }
-                                }
-                                else
-                                {
-                                    // Adjust orthographic size based on pinch distance (multiplier controls zoom speed)
-                                    cam.orthographicSize += distanceDifference * 0.1f;
+                                // Multitouch only zooms: adjust orthographic size based on pinch distance (multiplier controls zoom speed)
+                                cam.orthographicSize += distanceDifference * 0.1f;
 
-                                    // Clamp the camera size so it doesn't zoom infinitely or flip upside down
-                                    cam.orthographicSize = Mathf.Clamp(cam.orthographicSize, 10f, 128f); 
-                                }
+                                // Clamp the camera size so it doesn't zoom infinitely or flip upside down
+                                cam.orthographicSize = Mathf.Clamp(cam.orthographicSize, 10f, 128f);
 
                                 originalDistanceInTouches = currentDistance;
                             }
@@ -184,30 +167,7 @@ namespace UI
                         }
                         break;
                     case states.DRAGGING:
-                        if (Input.touchCount > 1 && Input.touches[1].phase == TouchPhase.Began)
-                        {
-                            originTouch1 = Input.GetTouch(0).position;
-                            originTouch2 = Input.GetTouch(1).position;
-
-                            originalDistanceInTouches = Vector3.Distance(originTouch1, originTouch2);
-                            originalAngleInTouches = Utils.GetAngleBetween(originTouch1, originTouch2);
-                        }
-
                         Vector3 centerPos = Input.GetTouch(0).position;
-                        if (Input.touchCount > 1 && Input.touches[1].phase == TouchPhase.Moved)
-                        {
-                            Vector3 nowTouch1 = Input.GetTouch(0).position;
-                            Vector3 nowTouch2 = Input.GetTouch(1).position;
-
-                            float scaleValue = Vector3.Distance(nowTouch1, nowTouch2);
-                            float angleValue = Utils.GetAngleBetween(nowTouch1, nowTouch2);
-
-                           // UIManager.Instance.boardUI.items.Scale((originalDistanceInTouches - scaleValue) * -0.5f);
-                          //  UIManager.Instance.boardUI.items.Rotate((originalAngleInTouches - angleValue) * -2);
-
-                            originalDistanceInTouches = scaleValue;
-                            originalAngleInTouches = angleValue;
-                        }
                         if (Input.touches[0].phase == TouchPhase.Ended)
                         {
                             state = states.IDLE;
@@ -234,12 +194,6 @@ namespace UI
                         Touch handleTouch = Input.GetTouch(0);
                         UpdateHandleDrag(handleTouch.position, handleTouch.phase == TouchPhase.Ended || handleTouch.phase == TouchPhase.Canceled);
                         break;
-                        //case states.SCALING:
-                        //    UIManager.Instance.boardUI.items.Scale(lastMouseX - Input.touches[0].position.x);
-                        //    break;
-                        //case states.ROTATING:
-                        //    UIManager.Instance.boardUI.items.Rotate(lastMouseX - Input.touches[0].position.x);
-                        //    break;
                 }
                 if (Input.touchCount == 1 && Input.touches[0].phase == TouchPhase.Began)
                     OnPress();
