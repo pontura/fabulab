@@ -189,8 +189,12 @@ namespace BoardItems
         void Colorize(PalettesManager.colorNames name)
         {
             print("COLOR " + name);
-            itemSelected.SetColor(name);
-            ItemInScene mirror = itemSelected.GetMirror();
+            Colorize(itemSelected, name);
+        }
+        public void Colorize(ItemInScene item, PalettesManager.colorNames name)
+        {
+            item.SetColor(name);
+            ItemInScene mirror = item.GetMirror();
             if (mirror != null) mirror.SetColor(name);
         }
         
@@ -513,6 +517,19 @@ namespace BoardItems
         public void Rotate(float _x)
         {
             itemSelected.RotateSetValue(_x);
+            FinishEditingItem(itemSelected);
+        }
+        public void SetRotation(float angle)
+        {
+            itemSelected.SetRotationValue(angle);
+            FinishEditingItem(itemSelected);
+        }
+        // Scale and move at the same time (scaling around a point that is not the pivot)
+        public void SetScale(float value, Vector3 worldPos)
+        {
+            itemSelected.SetScaleValue(value);
+            itemSelected.transform.position = new Vector3(worldPos.x, worldPos.y, itemSelected.transform.position.z);
+            itemSelected.data.position = itemSelected.transform.localPosition;
             FinishEditingItem(itemSelected);
         }
         public void Scale(float _x)

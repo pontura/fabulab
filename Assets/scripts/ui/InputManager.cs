@@ -25,10 +25,22 @@ namespace UI
             IDLE,
             DRAGGING,
             TOOLS,
-            ROTATING,
-            SCALING,
-            CANVAS_DRAGGING
+            CANVAS_DRAGGING,
+            HANDLE_DRAGGING // dragging a corner handle of the selected item
         }
+        public enum handleModes
+        {
+            SCALE,
+            ROTATE
+        }
+        public handleModes handleMode = handleModes.SCALE;
+        const float rotateSnapAngle = 5;
+        float handleStartAngle;
+        float handleStartScale;
+        float handleStartRotation;
+        Vector3 handleAnchor; // scale: world corner opposite to the dragged one, it stays fixed
+        Vector3 handleStartDiagonal; // scale: from the anchor to the dragged corner, in world
+        Vector3 handleStartPivot;
         private void Start()
         {
             Events.OnBodyPartActive += OnBodyPartActive;
@@ -218,6 +230,10 @@ namespace UI
                                 itemDragHandler.UpdateDrag(centerPos);
                         }
                         break;
+                    case states.HANDLE_DRAGGING:
+                        Touch handleTouch = Input.GetTouch(0);
+                        UpdateHandleDrag(handleTouch.position, handleTouch.phase == TouchPhase.Ended || handleTouch.phase == TouchPhase.Canceled);
+                        break;
                         //case states.SCALING:
                         //    UIManager.Instance.boardUI.items.Scale(lastMouseX - Input.touches[0].position.x);
                         //    break;
@@ -278,11 +294,8 @@ namespace UI
                             itemDragHandler.UpdateDrag(Input.mousePosition);
                     }
                     break;
-                case states.SCALING:
-                    UIManager.Instance.boardUI.items.Scale(lastMouseX - Input.mousePosition.x);
-                    break;
-                case states.ROTATING:
-                    UIManager.Instance.boardUI.items.Rotate(lastMouseX - Input.mousePosition.x);
+                case states.HANDLE_DRAGGING:
+                    UpdateHandleDrag(Input.mousePosition, Input.GetMouseButtonUp(0));
                     break;
             }
             if (Input.GetMouseButtonDown(0))
@@ -296,12 +309,12 @@ namespace UI
             AudioManager.Instance.sfxManager.StopLoop();
             clickPosition = Input.mousePosition;
             hasDragged = false;
+            if (paintColor.HasValue && TryPaintItem(paintColor.Value))
+                return;
+            if (state == states.TOOLS && TryStartHandleDrag(Input.mousePosition))
+                return;
             switch (state)
             {
-                case states.SCALING:
-                case states.ROTATING:
-                    state = states.IDLE;
-                    break;
                 case states.TOOLS:
                     OnCloseTools(states.IDLE);
                     goto case states.IDLE;
@@ -332,6 +345,114 @@ namespace UI
                     break;
             }
         }
+        // Paint mode (see ColorizeButton): while it has a color, a click on an item paints it instead of selecting it.
+        // Null: off
+        PalettesManager.colorNames? paintColor;
+        public void SetPaintColor(PalettesManager.colorNames? color)
+        {
+            paintColor = color;
+            if (color.HasValue && state == states.TOOLS)
+                OnCloseTools(states.IDLE);
+        }
+        bool TryPaintItem(PalettesManager.colorNames color)
+        {
+            Vector3 pos = cam.ScreenToWorldPoint(Input.mousePosition);
+            RaycastHit2D hit = Physics2D.Raycast(pos, Vector3.forward);
+            if (!hit || hit.transform.gameObject.tag != "DragItem") return false;
+            ItemInScene itemInScene = hit.transform.gameObject.GetComponent<ItemInScene>();
+            if (itemInScene.IsBeingUse() && itemInScene.data.part != partActive) return true;
+            UIManager.Instance.undoManager.OnNewStep();
+            items.Colorize(itemInScene, color);
+            return true;
+        }
+        // Scale (square handles) or rotate (round handles): chosen with the buttons of the tools menu, scale when it opens
+        public void SetHandleMode(handleModes mode)
+        {
+            handleMode = mode;
+            if (itemSelected != null)
+                itemSelected.SetHandlesRound(mode == handleModes.ROTATE);
+            toolsMenu.SetHandleModeButtons(mode);
+        }
+        // Pressing a corner handle of the selected item starts scaling it (from the opposite corner) or rotating it
+        // (around its pivot)
+        bool TryStartHandleDrag(Vector2 pointer)
+        {
+            if (itemSelected == null) return false;
+            int handle = itemSelected.GetHandleAt(pointer, cam);
+            if (handle < 0) return false;
+            handleStartPivot = itemSelected.transform.position;
+            handleAnchor = itemSelected.GetHandleCorner(3 - handle);
+            handleStartDiagonal = itemSelected.GetHandleCorner(handle) - handleAnchor;
+            handleStartDiagonal.z = 0;
+            if (handleStartDiagonal.sqrMagnitude < 0.000001f) return false;
+            Vector2 fromCenter = pointer - (Vector2)cam.WorldToScreenPoint(handleStartPivot);
+            handleStartAngle = Mathf.Atan2(fromCenter.y, fromCenter.x) * Mathf.Rad2Deg;
+            handleStartScale = itemSelected.data.scale.x;
+            handleStartRotation = itemSelected.transform.localEulerAngles.z;
+            state = states.HANDLE_DRAGGING;
+            AudioManager.Instance.sfxManager.PlayLoop("mod", 0.25f);
+            return true;
+        }
+        void UpdateHandleDrag(Vector2 pointer, bool released)
+        {
+            if (released)
+            {
+                AudioManager.Instance.sfxManager.StopLoop();
+                state = states.TOOLS;
+                UIManager.Instance.undoManager.OnNewStep();
+                return;
+            }
+            if (handleMode == handleModes.SCALE)
+                UpdateHandleScale(pointer);
+            else
+                UpdateHandleRotate(pointer);
+        }
+        // The opposite corner stays fixed and the dragged corner follows the pointer (projected on the diagonal),
+        // landing on a line of the invisible grid (Settings.snapGride, the same of the drag)
+        void UpdateHandleScale(Vector2 pointer)
+        {
+            Vector3 pointerWorld = cam.ScreenToWorldPoint(pointer);
+            pointerWorld.z = 0;
+            Vector3 anchor = new Vector3(handleAnchor.x, handleAnchor.y, 0);
+            float ratio = Vector3.Dot(pointerWorld - anchor, handleStartDiagonal) / handleStartDiagonal.sqrMagnitude;
+            ratio = SnapScaleRatioToGrid(ratio);
+            float minRatio = ItemInScene.minHandleScale / Mathf.Max(Mathf.Abs(handleStartScale), 0.0001f);
+            if (ratio < minRatio) ratio = minRatio;
+            Vector3 pivot = handleAnchor + (handleStartPivot - handleAnchor) * ratio;
+            items.SetScale(handleStartScale * ratio, pivot);
+        }
+        // Of the ratios that put the dragged corner on a vertical or on a horizontal grid line, the closest one
+        float SnapScaleRatioToGrid(float ratio)
+        {
+            float grid = Data.Instance.settings.snapGride;
+            if (grid <= 0) return ratio;
+            Vector3 corner = handleAnchor + handleStartDiagonal * ratio;
+            float best = ratio;
+            float bestDiff = float.MaxValue;
+            for (int axis = 0; axis < 2; axis++)
+            {
+                float diagonal = handleStartDiagonal[axis];
+                if (Mathf.Abs(diagonal) < 0.0001f) continue;
+                float snapped = Mathf.Round(corner[axis] / grid) * grid;
+                float candidate = (snapped - handleAnchor[axis]) / diagonal;
+                if (candidate <= 0) continue; // the corner would cross the anchor
+                float diff = Mathf.Abs(candidate - ratio);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    best = candidate;
+                }
+            }
+            return best;
+        }
+        // Follows the angle of the pointer around the pivot, in steps of rotateSnapAngle degrees
+        void UpdateHandleRotate(Vector2 pointer)
+        {
+            Vector2 fromCenter = pointer - (Vector2)cam.WorldToScreenPoint(handleStartPivot);
+            float angle = Mathf.Atan2(fromCenter.y, fromCenter.x) * Mathf.Rad2Deg;
+            float rotation = handleStartRotation + Mathf.DeltaAngle(handleStartAngle, angle);
+            items.SetRotation(Mathf.Round(rotation / rotateSnapAngle) * rotateSnapAngle);
+        }
         public void OnInitDragging(ItemInScene itemInScene)
         {
             state = states.IDLE;
@@ -353,6 +474,7 @@ namespace UI
             itemSelected = items.GetItemSelected();
             toolsMenu.Init(itemSelected.data, pos, this);
             itemSelected.SetTools(true, clip);
+            SetHandleMode(handleModes.SCALE);
         }
         void OnBGColorizerOpen(bool isOn)
         {
@@ -385,16 +507,6 @@ namespace UI
         public void Delete()
         {
             UIManager.Instance.boardUI.items.Delete();
-        }
-        public void Rotate()
-        {
-            AudioManager.Instance.sfxManager.PlayLoop("mod", 0.25f);
-            state = states.ROTATING;
-        }
-        public void Scale()
-        {
-            AudioManager.Instance.sfxManager.PlayLoop("mod", 0.25f);
-            state = states.SCALING;
         }
         public static bool IsPointerOverUIObject()
         {

@@ -8,6 +8,7 @@ namespace BoardItems
     public class ToolsMenu : MonoBehaviour
     {
         [SerializeField] private ToolsSubMenu subMenu;
+        public ToolsSubMenu SubMenu => subMenu;
         ItemData itemData;
         InputManager inputManager;
         public Button rotate;
@@ -18,14 +19,6 @@ namespace BoardItems
         public Image bg;
         Vector3 pos;
 
-        private void Start() {
-#if UNITY_EDITOR
-#elif UNITY_ANDROID || UNITY_IOS           
-            rotate.gameObject.SetActive(false);
-            scale.gameObject.SetActive(false);
-#endif
-
-        }
         public void Init(ItemData itemData, Vector3 pos, InputManager inputManager) {
             this.pos = pos;
             this.itemData = itemData;
@@ -63,15 +56,16 @@ namespace BoardItems
             inputManager.Delete();
             inputManager.OnCloseTools(InputManager.states.IDLE);
         }
+        // Scale and rotate are the two modes of the corner handles: the button of the active one is disabled
         public void Rotate() {
-            Events.OnPopupTopSignalText("Rotando objeto");
-            inputManager.Rotate();
-            inputManager.OnCloseTools(InputManager.states.ROTATING);
+            inputManager.SetHandleMode(InputManager.handleModes.ROTATE);
         }
         public void Scale() {
-            Events.OnPopupTopSignalText("Escalando objeto");
-            inputManager.Scale();
-            inputManager.OnCloseTools(InputManager.states.SCALING);
+            inputManager.SetHandleMode(InputManager.handleModes.SCALE);
+        }
+        public void SetHandleModeButtons(InputManager.handleModes mode) {
+            scale.interactable = mode != InputManager.handleModes.SCALE;
+            rotate.interactable = mode != InputManager.handleModes.ROTATE;
         }
         public void Color() {
             subMenu.Init(itemData, pos, ToolsSubMenu.types.COLORS);
