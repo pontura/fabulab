@@ -1,0 +1,177 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3505085011574695011
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8596913692984401503}
+  - component: {fileID: 520026567482243665}
+  - component: {fileID: 7618750588249633285}
+  m_Layer: 0
+  m_Name: MinigameStage
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8596913692984401503
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3505085011574695011}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &520026567482243665
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3505085011574695011}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ebac68e2e81c6b47b85177cd133753e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.MiniGameStage
+  characterPrefab: {fileID: 3802274368501471826, guid: 2377548430732434381b806123e03999, type: 3}
+  objectPrefab: {fileID: 1121799942507258616, guid: 6231b59529d1fa849a0bcae56c1739ad, type: 3}
+  worldPosition: {x: 0, y: -5000, z: 0}
+  cameraSize: 5
+  backgroundColor: {r: 0.75, g: 0.9, b: 1, a: 1}
+  textureSize: 1024
+  characterScale: 1
+  effects:
+    crash: {fileID: 4069233321539347086, guid: 5b322489f524a7c42bddd2afa6166edd, type: 3}
+    grab: {fileID: 4808942726541175306, guid: e020e173ef5f9214dad4f2b9f40f2b0d, type: 3}
+    sortingOrderOffset: 1000
+--- !u!114 &7618750588249633285
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3505085011574695011}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c94612eaf0305694cb1ad64c9a413342, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Runner.RunnerMiniGame
+  id: 
+  officialName: 
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  introStoryId: -P5lxOH-9VyTxdOLWYX4
+  outroStoryId: -P5m-EPFCZV_X9okr9qa
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  lanes:
+    count: 4
+    bottomY: -3.5
+    topY: 1
+    nearScale: 1
+    farScale: 0.8
+    baseSortingOrder: 100
+    sortingOrderStep: 10
+  swipe:
+    threshold: 0.05
+  obstacles:
+    characters:
+    - characterId: -P5lvfu-fYeAPSsWDaui
+      objectId: 
+      scale: 1
+    - characterId: -P56h0vsCih_mgZJVFJp
+      objectId: 
+      scale: 1
+    - characterId: -P56fB0-DJmK4pvtGZ_4
+      objectId: 
+      scale: 1
+    - characterId: -P4y2wlN5QX3Tq80V_Ts
+      objectId: 
+      scale: 1
+    - characterId: -OzTAZlVU7tM5pBIoFup
+      objectId: 
+      scale: 1
+    - characterId: -OwTurV-CD8tw_TcLfhU
+      objectId: 
+      scale: 1
+    - characterId: -OzbUsLFIJ7grSqNiud2
+      objectId: 
+      scale: 1
+    charactersFaceLeft: 1
+    maxPoolSize: 16
+    scale: 1
+    charactersScale: 1
+    objectsScale: 1
+    offsetY: 0
+    laneOffsetX: 0.6
+    minSpacing: 4
+    maxSpacing: 8
+    maxPerWave: 2
+    firstWaveDistance: 3
+    margin: 2
+    placeholderColor: {r: 0.9, g: 0.45, b: 0.35, a: 1}
+    grabbableId: 
+    grabbableChance: 1
+    grabbableMinSpacing: 1.5
+    grabbableMaxSpacing: 3
+    grabbableClearance: 1.5
+  background:
+    backgroundId: -P07i8BsA2lT6d2hmrmc
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 1
+    y: 0
+    scale: 0.2
+    sortingOrder: -300
+    useBackgroundColor: 1
+  parallax:
+    objectIds:
+    - -P5mF6l7EUKIfXrRsLMg
+    - -P5mF9CNa1uEtOvLvKgU
+    - -P5mFE4s-lTQvyTWAZv_
+    speedFactor: 0.3
+    y: 2.5
+    scale: 0.1
+    spacing: 5
+    sortingOrder: -200
+  characterX: -2
+  playerScale: 1
+  startLane: 1
+  laneChangeDuration: 0.18
+  startSpeed: 6
+  maxSpeed: 18
+  acceleration: 0.2
+  runAfterSeconds: 2
+  levelDuration: 0
+  charactersSpeed: 2
+  preRunAnim: pre_run
+  runAnim: run_right
+  dashAnim: dash
+  crashAnim: crash
+  playerHitAnim: 
+  characterHitAnim: 
+  characterDashedAnim: 
+  othersOnCrashAnim: 
+  dashDuration: 0.6
+  dashSpeed: 25
+  dashForwardX: 1.2
+  hitDistance: 0.8
+  pointsHeight: 2.5
+  showLaneGuides: 1
+  guideOffsetY: 0
+  guideColorA: {r: 1, g: 1, b: 1, a: 0.14117648}
+  guideColorB: {r: 1, g: 1, b: 1, a: 0.0627451}

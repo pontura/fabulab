@@ -20,6 +20,8 @@ namespace MiniGames
         [SerializeField] Color backgroundColor = new Color(0.75f, 0.9f, 1f);
         [SerializeField] int textureSize = 1024;
         [SerializeField] float characterScale = 1;
+        [Header("Particle effects (the same for every minigame)")]
+        [SerializeField] MiniGameEffects effects = new MiniGameEffects();
 
         Camera cam;
         RenderTexture renderTexture;
@@ -120,6 +122,14 @@ namespace MiniGames
             if (Content == null) return;
             foreach (Transform child in Content)
                 Destroy(child.gameObject);
+        }
+
+        // A burst of particles at that world position (ex: where the character crashed). scale: of the effect (ex: the
+        // scale of the character). Removed with the rest of the stage when it is cleared
+        public void PlayEffect(MiniGameEffect effect, Vector3 worldPosition, float scale = 1)
+        {
+            if (Content == null) return;
+            effects.Play(effect, Content, worldPosition, scale);
         }
 
         // Instantiates a character and loads its parts (same flow used by the story avatars)

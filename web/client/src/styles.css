@@ -1,4 +1,4 @@
-/* Look of the login of the app (Assets/prefabs/ui/LoginScreen.prefab) */
+/* Light look: white page and header, orange as the main color, dark texts */
 
 @font-face {
   font-family: 'Futura PT';
@@ -26,17 +26,26 @@
 }
 
 :root {
-  --bg: #076096;
-  --primary: #24aeff;
-  --primary-text: #333333;
-  --nav-bg: rgba(2, 40, 62, 0.5);
-  --nav-text: #dcdcdc;
-  --title: #d3e0e8;
+  --bg: #ffffff;
+  --primary: #f2682a;
+  --primary-hover: #e05a1e;
+  --primary-text: #ffffff;
+  /* Secondary buttons and boxes: light gray with dark text */
+  --nav-bg: #f1f1f1;
+  --nav-bg-hover: #e4e4e4;
+  --nav-text: #3a3a3a;
+  --title: #3a3a3a;
+  --text: #333333;
+  --muted: #8a8a8a;
+  --border: #e2e2e2;
+  --placeholder: #ececec;
+  --shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
   --field-text: #323232;
-  --radius: 18px;
+  --radius: 12px;
+  --heart: #e8456b;
 
   font-family: 'Futura PT', system-ui, sans-serif;
-  color: var(--title);
+  color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
@@ -93,7 +102,7 @@ body {
   width: 100%;
   height: 56px;
   padding: 0 20px;
-  border: none;
+  border: 2px solid var(--border);
   border-radius: var(--radius);
   background: #ffffff;
   color: var(--field-text);
@@ -106,7 +115,7 @@ body {
 }
 
 .field:focus-visible {
-  box-shadow: 0 0 0 3px var(--primary);
+  border-color: var(--primary);
 }
 
 .password-field {
@@ -167,9 +176,17 @@ body {
   color: var(--primary-text);
 }
 
+.button-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
 .button-nav {
   background: var(--nav-bg);
   color: var(--nav-text);
+}
+
+.button-nav:hover:not(:disabled) {
+  background: var(--nav-bg-hover);
 }
 
 .button:focus-visible {
@@ -202,8 +219,8 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 4px solid rgba(211, 224, 232, 0.25);
-  border-top-color: var(--title);
+  border: 4px solid rgba(0, 0, 0, 0.08);
+  border-top-color: var(--primary);
   animation: spin 0.8s linear infinite;
 }
 
@@ -237,14 +254,13 @@ body {
   display: flex;
   align-items: center;
   gap: 24px;
-  padding: 12px max(24px, env(safe-area-inset-right)) 12px max(24px, env(safe-area-inset-left));
-  background: rgba(2, 40, 62, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  padding: 14px max(28px, env(safe-area-inset-right)) 14px max(28px, env(safe-area-inset-left));
+  background: #ffffff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 .header-logo {
-  height: 34px;
+  height: 30px;
   width: auto;
   flex-shrink: 0;
 }
@@ -264,21 +280,21 @@ body {
 
 .tab {
   flex-shrink: 0;
-  height: 44px;
-  padding: 0 22px;
+  height: 38px;
+  padding: 0 14px;
   border: none;
-  border-radius: 14px;
-  background: rgba(211, 224, 232, 0.12);
-  color: var(--nav-text);
-  font: 500 17px 'Futura PT', system-ui, sans-serif;
-  letter-spacing: 0.06em;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--title);
+  font: 600 17px 'Futura PT', system-ui, sans-serif;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .tab:hover {
-  background: rgba(211, 224, 232, 0.22);
+  color: var(--primary);
 }
 
 .tab.is-active {
@@ -311,7 +327,7 @@ body {
 }
 
 .user-button:hover {
-  background: rgba(211, 224, 232, 0.12);
+  background: var(--nav-bg);
 }
 
 .user-name {
@@ -352,7 +368,8 @@ body {
   padding: 6px;
   border-radius: 14px;
   background: #ffffff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
 }
 
 .user-dropdown button {
@@ -369,7 +386,7 @@ body {
 
 .user-dropdown button:hover,
 .user-dropdown button:focus-visible {
-  background: #e8f1f7;
+  background: #fdeee6;
   outline: none;
 }
 
@@ -379,6 +396,10 @@ body {
   max-width: 1280px;
   margin: 0 auto;
   padding: 28px 24px max(48px, env(safe-area-inset-bottom));
+}
+
+.section + .section {
+  margin-top: 36px;
 }
 
 /* The title of a section and, at its right, its buttons (ex: "Ver más") */
@@ -392,9 +413,9 @@ body {
 
 .section-title {
   margin: 0;
-  font-weight: 600;
-  font-size: 24px;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--title);
 }
@@ -402,8 +423,7 @@ body {
 .section-message {
   margin: 0;
   font-size: 18px;
-  color: var(--title);
-  opacity: 0.85;
+  color: var(--muted);
 }
 
 .section-more {
@@ -414,8 +434,8 @@ body {
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 24px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 24px 22px;
 }
 
 .story-card {
@@ -425,31 +445,32 @@ body {
 .story-thumb {
   position: relative;
   aspect-ratio: 1;
-  border-radius: 16px;
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--nav-bg);
-  box-shadow: 0 4px 14px rgba(2, 40, 62, 0.25);
+  background: var(--placeholder);
+  box-shadow: var(--shadow);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .story-card:not(.is-placeholder):hover .story-thumb {
   transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(2, 40, 62, 0.35);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
 }
 
 .story-likes {
   position: absolute;
   bottom: 10px;
-  right: 10px;
+  left: 10px;
   display: flex;
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--field-text);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--text);
   font-weight: 600;
   font-size: 15px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   /* A button over the picture (bottom right): likes the work */
   z-index: 1;
   border: none;
@@ -459,7 +480,7 @@ body {
 }
 
 .story-likes svg {
-  color: #e8456b;
+  color: var(--heart);
 }
 
 .story-likes:hover {
@@ -491,14 +512,14 @@ body {
   top: 8px;
   right: 8px;
   z-index: 1;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 2px solid #ffffff;
   border-radius: 50%;
   overflow: hidden;
   background: var(--primary);
-  box-shadow: 0 2px 8px rgba(2, 40, 62, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   cursor: pointer;
   transition: transform 0.15s ease;
 }
@@ -509,7 +530,7 @@ body {
 }
 
 .work-creator:hover {
-  box-shadow: 0 0 0 3px var(--primary), 0 2px 8px rgba(2, 40, 62, 0.3);
+  box-shadow: 0 0 0 3px var(--primary), 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .work-creator:focus-visible {
@@ -584,7 +605,7 @@ body {
 .creators-name {
   font-weight: 600;
   font-size: 18px;
-  color: #ffffff;
+  color: var(--title);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -592,15 +613,15 @@ body {
 
 .creators-role {
   font-size: 15px;
-  color: var(--nav-text);
+  color: var(--muted);
 }
 
 .story-title {
   margin: 10px 2px 0;
   font-weight: 500;
-  font-size: 18px;
-  line-height: 1.2;
-  color: #ffffff;
+  font-size: 17px;
+  line-height: 1.15;
+  color: var(--text);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -609,19 +630,20 @@ body {
 
 /* Second action of a card (ex: edit a minigame) */
 .card-secondary {
-  margin: 6px 2px 0;
+  margin: 4px 2px 0;
   padding: 0;
   border: none;
   background: none;
-  color: #d3e0e8;
+  color: var(--muted);
   font: inherit;
   font-size: 15px;
+  font-style: italic;
   text-decoration: underline;
   cursor: pointer;
 }
 
 .card-secondary:hover {
-  color: #ffffff;
+  color: var(--primary);
 }
 
 .story-card.is-placeholder .story-thumb,
@@ -634,7 +656,7 @@ body {
   width: 70%;
   margin: 12px 2px 0;
   border-radius: 8px;
-  background: var(--nav-bg);
+  background: var(--placeholder);
 }
 
 @keyframes pulse {
@@ -728,16 +750,16 @@ button.story-thumb:focus-visible {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 58px;
-  height: 58px;
-  margin: -29px 0 0 -29px;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   padding-left: 3px;
   background: var(--primary);
   color: var(--primary-text);
-  box-shadow: 0 6px 18px rgba(2, 40, 62, 0.35);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   opacity: 0;
   transform: scale(0.8);
   transition: opacity 0.15s ease, transform 0.15s ease;
@@ -816,15 +838,16 @@ button.story-thumb:focus-visible {
   height: 52px;
   border: none;
   border-radius: 50%;
-  background: var(--nav-bg);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--title);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
   display: grid;
   place-items: center;
   cursor: pointer;
 }
 
 .player-close:hover {
-  background: rgba(2, 40, 62, 0.75);
+  background: var(--nav-bg);
 }
 
 .player-close:focus-visible {
@@ -874,18 +897,19 @@ button.story-thumb:focus-visible {
   justify-content: center;
   gap: 10px;
   background: transparent;
-  border: 3px dashed rgba(211, 224, 232, 0.45);
+  border: 3px dashed #d0d0d0;
   box-shadow: none;
   color: var(--title);
 }
 
 button.story-thumb.create-thumb {
-  border: 3px dashed rgba(211, 224, 232, 0.45);
+  border: 3px dashed #d0d0d0;
 }
 
-.create-thumb:hover {
+.create-thumb:hover,
+button.story-thumb.create-thumb:hover {
   border-color: var(--primary);
-  color: #ffffff;
+  color: var(--primary);
 }
 
 .create-plus {
@@ -909,8 +933,8 @@ button.story-thumb.create-thumb {
   top: 10px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(2, 40, 62, 0.75);
-  color: var(--nav-text);
+  background: rgba(0, 0, 0, 0.6);
+  color: #ffffff;
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -939,8 +963,8 @@ button.story-thumb.create-thumb {
   margin: 0 0 4px;
   padding: 12px 16px;
   border-radius: 14px;
-  background: var(--nav-bg);
-  color: #ffffff;
+  background: #fdeee6;
+  color: var(--title);
   text-align: center;
   font-weight: 600;
   font-size: 18px;
@@ -973,7 +997,7 @@ button.story-thumb.create-thumb {
   place-items: center;
   padding: 24px 16px;
   overflow-y: auto;
-  background: rgba(2, 30, 48, 0.7);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .work-dialog {
@@ -981,9 +1005,9 @@ button.story-thumb.create-thumb {
   width: 100%;
   max-width: 440px;
   padding: 24px;
-  border-radius: 24px;
-  background: var(--bg);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
   outline: none;
 }
 
@@ -996,15 +1020,16 @@ button.story-thumb.create-thumb {
   height: 42px;
   border: none;
   border-radius: 50%;
-  background: var(--nav-bg);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--title);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
   display: grid;
   place-items: center;
   cursor: pointer;
 }
 
 .work-dialog-close:hover {
-  background: rgba(2, 40, 62, 0.75);
+  background: var(--nav-bg);
 }
 
 .work-dialog-close:focus-visible {
@@ -1016,9 +1041,9 @@ button.story-thumb.create-thumb {
   width: 160px;
   aspect-ratio: 1;
   margin: 0 auto 18px;
-  border-radius: 16px;
+  border-radius: 8px;
   overflow: hidden;
-  background: var(--nav-bg);
+  background: var(--placeholder);
 }
 
 .work-dialog-form,
@@ -1034,7 +1059,7 @@ button.story-thumb.create-thumb {
   font-size: 15px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--nav-text);
+  color: var(--muted);
 }
 
 .work-dialog-form .field {
@@ -1052,10 +1077,10 @@ button.story-thumb.create-thumb {
 .chip {
   min-height: 38px;
   padding: 0 16px;
-  border: 2px solid rgba(211, 224, 232, 0.35);
+  border: 2px solid var(--border);
   border-radius: 999px;
   background: transparent;
-  color: var(--title);
+  color: var(--text);
   font: 500 16px 'Futura PT', system-ui, sans-serif;
   cursor: pointer;
 }
@@ -1096,7 +1121,7 @@ button.story-thumb.create-thumb {
 }
 
 .button-danger {
-  background: #e8456b;
+  background: var(--heart);
   color: #ffffff;
 }
 
@@ -1106,22 +1131,22 @@ button.story-thumb.create-thumb {
   font-weight: 600;
   font-size: 22px;
   line-height: 1.25;
-  color: #ffffff;
+  color: var(--title);
 }
 
 .work-dialog-text {
   margin: 0;
   text-align: center;
   font-size: 17px;
-  color: var(--title);
+  color: var(--text);
 }
 
 .work-dialog-error {
   margin: 4px 0 0;
   padding: 8px 12px;
   border-radius: 12px;
-  background: rgba(232, 69, 107, 0.2);
-  color: #ffffff;
+  background: rgba(232, 69, 107, 0.12);
+  color: #b3213f;
   font-size: 16px;
   text-align: center;
 }
@@ -1147,7 +1172,7 @@ button.story-thumb.create-thumb {
   margin: 10px 0 0;
   text-align: center;
   font-size: 14px;
-  color: var(--nav-text);
+  color: var(--muted);
 }
 
 /* ---------- Info of the story being played (StoryInfoPanel) ---------- */
@@ -1163,9 +1188,9 @@ button.story-thumb.create-thumb {
   overflow-y: auto;
   padding: 14px 16px;
   border-radius: 18px;
-  background: rgba(2, 30, 48, 0.86);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-  color: var(--title);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  color: var(--text);
 }
 
 .story-info-head {
@@ -1181,7 +1206,7 @@ button.story-thumb.create-thumb {
   font-weight: 600;
   font-size: 20px;
   line-height: 1.2;
-  color: #ffffff;
+  color: var(--title);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1196,19 +1221,19 @@ button.story-thumb.create-thumb {
   padding: 6px 12px;
   border: none;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--field-text);
+  background: var(--nav-bg);
+  color: var(--text);
   font: 600 16px 'Futura PT', system-ui, sans-serif;
   cursor: pointer;
   transition: transform 0.15s ease;
 }
 
 .story-info-likes svg {
-  color: #e8456b;
+  color: var(--heart);
 }
 
 .story-info-likes:hover {
-  background: #ffffff;
+  background: var(--nav-bg-hover);
 }
 
 .story-info-likes:active {
@@ -1227,8 +1252,9 @@ button.story-thumb.create-thumb {
   height: 36px;
   border: none;
   border-radius: 50%;
-  background: var(--nav-bg);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--title);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1256,7 +1282,7 @@ button.story-thumb.create-thumb {
   font-size: 15px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--nav-text);
+  color: var(--muted);
 }
 
 .story-info .creators-list {
@@ -1321,9 +1347,9 @@ button.story-thumb.create-thumb {
   width: 52px;
   height: 52px;
   flex-shrink: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   overflow: hidden;
-  background: var(--nav-bg);
+  background: var(--placeholder);
 }
 
 /* ---------- The works of the user ("Mis ...") ---------- */
@@ -1331,8 +1357,8 @@ button.story-thumb.create-thumb {
 /* In a box of another color, with cards 1/4 smaller */
 .section-own {
   padding: 18px 20px 20px;
-  border-radius: 22px;
-  background: rgba(2, 40, 62, 0.35);
+  border-radius: 16px;
+  background: #f6f6f6;
 }
 
 /* Two boxes in a row (ex: "Mis objetos" and "Mis fondos") are kept apart */

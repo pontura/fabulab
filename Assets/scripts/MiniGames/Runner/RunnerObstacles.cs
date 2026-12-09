@@ -266,16 +266,25 @@ namespace MiniGames.Runner
         }
 
         // Collects the grabbables touched now (in that lane, closer than hitDistance): they disappear.
-        // Returns how many
-        public int Collect(int lane, float x, float hitDistance)
+        // onCollected: the world position of each one (the center of what it shows), before it disappears
+        public void Collect(int lane, float x, float hitDistance, Action<Vector3> onCollected)
         {
-            int collected = 0;
             foreach (Obstacle o in pool) {
                 if (!o.grabbable || !IsTouching(o, lane, x, hitDistance)) continue;
+                Vector3 center = GetCenter(o.transform);
                 SetActive(o, false);
-                collected++;
+                onCollected(center);
             }
-            return collected;
+        }
+
+        static Vector3 GetCenter(Transform t)
+        {
+            Renderer[] renderers = t.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return t.position;
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+                bounds.Encapsulate(renderers[i].bounds);
+            return new Vector3(bounds.center.x, bounds.center.y, t.position.z);
         }
 
         static bool IsTouching(Obstacle o, int lane, float x, float hitDistance)

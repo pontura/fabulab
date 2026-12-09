@@ -110,6 +110,8 @@ namespace MiniGames.Runner
 
         // The whole dash: it goes through the characters
         bool IsDashing => dashTime >= 0 && dashTime < dashDuration;
+        // Scale of the particle effects: the one of the main character (playerScale and the depth of its lane)
+        float EffectScale => (baseScale > 0 ? player.localScale.x / baseScale : 1) * (playerScale > 0 ? playerScale : 1);
         // X of the character now (forward during the dash)
         float CharacterX => characterX + dashForwardX * dashForward;
 
@@ -300,9 +302,10 @@ namespace MiniGames.Runner
                         c.SetAnim(characterDashedAnim);
                 });
             // The grabbables it goes through are collected
-            int collected = obstacles.Collect(currentLane, CharacterX, hitDistance);
-            for (int i = 0; i < collected; i++)
+            obstacles.Collect(currentLane, CharacterX, hitDistance, position => {
                 AddPoints(MiniGameScoring.Grabbable);
+                stage.PlayEffect(MiniGameEffect.Grab, position, EffectScale);
+            });
             UpdateScore();
 
             // The time of the level is over: no more obstacles, and the end background comes in
@@ -414,6 +417,7 @@ namespace MiniGames.Runner
         // hitCharacter: the character of the obstacles it hit (null: an object)
         void OnHit(CharacterManager hitCharacter)
         {
+            stage.PlayEffect(MiniGameEffect.Crash, player.position, EffectScale);
             string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
             if (!string.IsNullOrEmpty(playerHitAnim) && character != null)
                 character.SetAnim(playerHitAnim);

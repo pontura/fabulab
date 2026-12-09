@@ -178,7 +178,7 @@ export function HomeScreen({ session }: Props) {
     <LikesProvider uid={uid} onSignInNeeded={askSignInToLike} dataVersion={dataVersion}>
     <div className="app">
       <header className="app-header">
-        <img className="header-logo" src={asset('images/logo.png')} alt="Fabulab" />
+        <img className="header-logo" src={asset('images/logo-orange.png')} alt="Fabulab" />
 
         <nav className="tabs" aria-label="Secciones">
           {tabs.map((t) => (
