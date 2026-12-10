@@ -21,8 +21,19 @@ namespace MiniGames.Shooter
         public static readonly string[] Labels = { "Mezclados", "Rectos", "Zigzag", "En picada" };
     }
 
+    // The power-ups of the shooter (ShooterDesign): what each one does is in ShooterMiniGame
+    public static class ShooterPowerUps
+    {
+        // Destroys every enemy in the view
+        public const string Bomb = "bomb";
+        // The ship goes up a whole background very fast, without losing lives
+        public const string Teleport = "teleport";
+        // The next ship (1 -> 2 -> 3), that shoots more
+        public const string Strong = "strong";
+    }
+
     // The enemies of the shooter: they come down from the top, from the same list as the obstacles of the runner
-    // (characters or objects; empty: placeholders), and the grabbable. Loaded the first time they are needed and then
+    // (characters or objects; empty: placeholders), and the power-ups. Loaded the first time they are needed and then
     // reused, like the obstacles of the runner. Each one is centered on its pivot: its position is its center
     [Serializable]
     public class ShooterEnemies
@@ -40,8 +51,8 @@ namespace MiniGames.Shooter
         [SerializeField] float sideMargin = 0.8f;
         [Tooltip("Extra distance outside the view to spawn and remove them")]
         [SerializeField] float margin = 1.5f;
-        [Tooltip("Fraction of their size that counts as a hit (1 = the whole drawing)")]
-        [SerializeField] float hitFactor = 0.7f;
+        [Tooltip("Part of each of their pieces that counts as a hit (1 = the whole piece; less forgives the edges)")]
+        [SerializeField] float pieceHitFactor = 0.85f;
         [SerializeField] Color placeholderColor = new Color(0.9f, 0.45f, 0.35f);
         [SerializeField] int sortingOrder = 10;
 
@@ -52,11 +63,11 @@ namespace MiniGames.Shooter
         [Tooltip("How fast the ones in dive go towards the ship in X (world units per second)")]
         [SerializeField] float diveSideSpeed = 2f;
 
-        [Header("Grabbable (the object to collect)")]
-        [Tooltip("Chance of each spawn to bring one")]
+        [Header("Power-ups (collected by the ship)")]
+        [Tooltip("Chance of each spawn to bring one (one of the power-ups of the config, at random)")]
         [Range(0, 1)]
         [SerializeField] float grabbableChance = 0.25f;
-        [Tooltip("Its speed, relative to the speed of the enemies")]
+        [Tooltip("Their speed, relative to the speed of the enemies")]
         [SerializeField] float grabbableSpeedFactor = 0.7f;
 
         struct Source
@@ -64,8 +75,9 @@ namespace MiniGames.Shooter
             public string characterId;
             public string objectId;
             public float scale;
-            public bool grabbable;
-            public string Key => grabbable ? "grabbable_" + objectId
+            public string powerUp; // ShooterPowerUps; null: an enemy
+            public bool grabbable => powerUp != null;
+            public string Key => grabbable ? "powerup_" + powerUp + "_" + objectId
                 : characterId != null ? "character_" + characterId : "object_" + objectId + "_" + scale;
         }
 
@@ -77,16 +89,17 @@ namespace MiniGames.Shooter
             public CharacterManager character; // null when it is an object or a placeholder
             public float baseScale;
             public bool active;
-            public bool grabbable;
+            public string powerUp; // ShooterPowerUps; null: an enemy
+            public bool grabbable => powerUp != null;
             public bool centered; // characters: centered once (their animations move their parts)
             public SpriteRenderer[] renderers;
             public string pattern;
             public float baseX;
             public float time;
             public int life;
-            // Measured every frame: where it is drawn
-            public Vector3 center;
-            public float radius;
+            // Measured every frame: its pieces
+            public readonly HitShape shape = new HitShape();
+            public Vector3 Center => shape.IsEmpty ? transform.position : shape.Center;
         }
 
         readonly List<Enemy> pool = new List<Enemy>();
@@ -100,7 +113,9 @@ namespace MiniGames.Shooter
         public List<ObstacleCharacter> Characters { get; set; } = new List<ObstacleCharacter>();
         public float CharactersScale { get; set; } = 1;
         public float ObjectsScale { get; set; } = 1;
-        public string GrabbableId { get; set; }
+        // The power-ups that come down (ShooterPowerUps -> id of its object). Empty: none
+        public Dictionary<string, string> PowerUps { get; set; } = new Dictionary<string, string>();
+        readonly List<string> powerUpKinds = new List<string>();
         // Animation the characters play while they come (a state of their animator). Empty = walk
         public string CharactersAnim { get; set; }
         public string Pattern { get; set; } = ShooterPatterns.Mixed;
@@ -129,6 +144,10 @@ namespace MiniGames.Shooter
                 else if (!string.IsNullOrEmpty(c.characterId))
                     sources.Add(new Source { characterId = c.characterId, scale = 1 });
             }
+            powerUpKinds.Clear();
+            if (PowerUps != null)
+                foreach (KeyValuePair<string, string> p in PowerUps)
+                    if (!string.IsNullOrEmpty(p.Value)) powerUpKinds.Add(p.Key);
         }
 
         public void Clear()
@@ -136,12 +155,15 @@ namespace MiniGames.Shooter
             pool.Clear(); // the stage destroys the GameObjects
         }
 
-        // targetX: the X of the ship (the dive ones go towards it)
-        public void Tick(float deltaTime, float targetX)
+        // targetX: the X of the ship (the dive ones go towards it). extraFall: what they go down besides their own
+        // movement (ex: the teleport makes the world go by faster)
+        public void Tick(float deltaTime, float targetX, float extraFall = 0)
         {
             foreach (Enemy e in pool) {
                 if (!e.active) continue;
                 Move(e, deltaTime, targetX);
+                if (extraFall != 0)
+                    e.transform.localPosition += Vector3.down * extraFall;
                 Measure(e);
                 if (e.transform.localPosition.y < despawnY)
                     SetActive(e, false);
@@ -174,7 +196,7 @@ namespace MiniGames.Shooter
             e.transform.localPosition = pos;
         }
 
-        // Centers it on its pivot (objects every frame: their items load later) and measures where it is drawn
+        // Centers it on its pivot (objects every frame: their items load later) and measures its pieces
         void Measure(Enemy e)
         {
             bool isObject = e.character == null;
@@ -182,37 +204,33 @@ namespace MiniGames.Shooter
                 e.renderers = BottomPivot.GetRenderers(e.content, itemsOnly: isObject);
             if (!e.centered || isObject)
                 e.centered = CenterPivot.Align(e.transform, e.content, e.renderers, moveChildren: isObject) && !isObject;
-            if (CenterPivot.GetBounds(e.renderers, out Bounds bounds)) {
-                e.center = bounds.center;
-                e.radius = Mathf.Min(bounds.extents.x, bounds.extents.y) * hitFactor;
-            } else {
-                e.center = e.transform.position;
-                e.radius = 0.3f * e.baseScale;
-            }
+            e.shape.Measure(e.renderers, pieceHitFactor);
         }
 
-        // A shot at that world position, with that radius: the first enemy it touches takes it (true). onDestroyed:
-        // the center of the enemy and its character (null: an object), when it had no life left
-        public bool Shoot(Vector3 position, float radius, Action<Vector3, CharacterManager> onDestroyed)
+        // A shot (its box in world space): the first enemy one of whose pieces it touches takes it (true).
+        // onDestroyed: the center of the enemy and its character (null: an object), when it had no life left
+        public bool Shoot(Rect shot, Action<Vector3, CharacterManager> onDestroyed)
         {
             foreach (Enemy e in pool) {
-                if (!e.active || e.grabbable || !Touches(e, position, radius)) continue;
+                if (!e.active || e.grabbable || !e.shape.Overlaps(shot)) continue;
                 e.life--;
                 if (e.life <= 0) {
+                    Vector3 center = e.Center;
                     SetActive(e, false);
-                    onDestroyed(e.center, e.character);
+                    onDestroyed(center, e.character);
                 }
                 return true;
             }
             return false;
         }
 
-        // An enemy touches the ship (it is destroyed). character: the one touched (null: an object)
-        public bool HitsShip(Vector3 position, float radius, out Vector3 center, out CharacterManager character)
+        // A piece of an enemy touches a piece of the ship (the enemy is destroyed). character: the one touched
+        // (null: an object)
+        public bool HitsShip(HitShape ship, out Vector3 center, out CharacterManager character)
         {
             foreach (Enemy e in pool) {
-                if (!e.active || e.grabbable || !Touches(e, position, radius)) continue;
-                center = e.center;
+                if (!e.active || e.grabbable || !e.shape.Overlaps(ship)) continue;
+                center = e.Center;
                 character = e.character;
                 SetActive(e, false);
                 return true;
@@ -222,13 +240,29 @@ namespace MiniGames.Shooter
             return false;
         }
 
-        // Collects the grabbables the ship touches now. onCollected: the center of each one
-        public void Collect(Vector3 position, float radius, Action<Vector3> onCollected)
+        // Collects the power-ups the ship touches now. onCollected: the center of each one and its kind
+        // (ShooterPowerUps)
+        public void Collect(HitShape ship, Action<Vector3, string> onCollected)
         {
             foreach (Enemy e in pool) {
-                if (!e.active || !e.grabbable || !Touches(e, position, radius)) continue;
+                if (!e.active || !e.grabbable || !e.shape.Overlaps(ship)) continue;
+                Vector3 center = e.Center;
+                string powerUp = e.powerUp;
                 SetActive(e, false);
-                onCollected(e.center);
+                onCollected(center, powerUp);
+            }
+        }
+
+        // The bomb: every enemy in the view is destroyed (not the power-ups). onDestroyed: as Shoot
+        public void DestroyAllInView(Action<Vector3, CharacterManager> onDestroyed)
+        {
+            foreach (Enemy e in pool) {
+                if (!e.active || e.grabbable || e.shape.IsEmpty) continue;
+                // Still above the view: not seen yet
+                if (e.transform.localPosition.y - e.shape.Bounds.height * 0.5f > halfWidth) continue;
+                Vector3 center = e.Center;
+                SetActive(e, false);
+                onDestroyed(center, e.character);
             }
         }
 
@@ -240,32 +274,31 @@ namespace MiniGames.Shooter
                     e.character.SetAnim(anim);
         }
 
-        static bool Touches(Enemy e, Vector3 position, float radius)
-        {
-            Vector2 d = (Vector2)(e.center - position);
-            float r = e.radius + radius;
-            return d.sqrMagnitude < r * r;
-        }
-
         void Spawn()
         {
             int count = UnityEngine.Random.Range(Mathf.Max(1, minPerSpawn), Mathf.Max(1, maxPerSpawn) + 1);
             float width = (halfWidth - sideMargin) * 2;
             // Side by side, each one in its own part of the width
             float slot = width / count;
-            int grabbableSlot = !string.IsNullOrEmpty(GrabbableId) && UnityEngine.Random.value < grabbableChance
+            int grabbableSlot = powerUpKinds.Count > 0 && UnityEngine.Random.value < grabbableChance
                 ? UnityEngine.Random.Range(0, count + 1) : -1;
             for (int i = 0; i < count; i++) {
                 float x = -halfWidth + sideMargin + slot * (i + UnityEngine.Random.Range(0.25f, 0.75f));
                 if (i == grabbableSlot) {
-                    Place(GetFree(new Source { objectId = GrabbableId, scale = ObjectsScale, grabbable = true }), x);
+                    Place(GetFree(PickPowerUp()), x);
                     continue;
                 }
                 Place(GetFree(PickSource()), x);
             }
             if (grabbableSlot == count)
-                Place(GetFree(new Source { objectId = GrabbableId, scale = ObjectsScale, grabbable = true }),
-                    UnityEngine.Random.Range(-halfWidth + sideMargin, halfWidth - sideMargin));
+                Place(GetFree(PickPowerUp()), UnityEngine.Random.Range(-halfWidth + sideMargin, halfWidth - sideMargin));
+        }
+
+        // One of the power-ups of the config, at random
+        Source PickPowerUp()
+        {
+            string kind = powerUpKinds[UnityEngine.Random.Range(0, powerUpKinds.Count)];
+            return new Source { objectId = PowerUps[kind], scale = ObjectsScale, powerUp = kind };
         }
 
         Source PickSource()
@@ -301,7 +334,7 @@ namespace MiniGames.Shooter
                 name = "Enemy_character_" + source.characterId;
             } else if (!string.IsNullOrEmpty(source.objectId)) {
                 content = stage.SpawnObject(source.objectId, Vector3.zero).transform;
-                name = (source.grabbable ? "Grabbable_" : "Enemy_object_") + source.objectId;
+                name = (source.grabbable ? "PowerUp_" + source.powerUp + "_" : "Enemy_object_") + source.objectId;
             } else {
                 content = stage.CreatePlaceholder("Placeholder", placeholderColor, Vector3.zero, Vector3.one).transform;
                 name = "Enemy_placeholder";
@@ -315,7 +348,7 @@ namespace MiniGames.Shooter
                 transform = pivot,
                 content = content,
                 character = character,
-                grabbable = source.grabbable,
+                powerUp = source.powerUp,
                 baseScale = scale * (character != null ? CharactersScale : source.scale)
             };
             SetActive(e, false);
@@ -343,6 +376,8 @@ namespace MiniGames.Shooter
         static void SetActive(Enemy e, bool active)
         {
             e.active = active;
+            if (!active)
+                e.shape.Clear();
             e.transform.gameObject.SetActive(active);
         }
     }

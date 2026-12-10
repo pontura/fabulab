@@ -51,6 +51,8 @@ namespace MiniGames.Runner
         [SerializeField] float firstWaveDistance = 3;
         [Tooltip("Extra distance outside the view to spawn and remove obstacles")]
         [SerializeField] float margin = 2;
+        [Tooltip("Part of each of their pieces that counts as a hit (1 = the whole piece; less forgives the edges)")]
+        [SerializeField] float pieceHitFactor = 0.85f;
         [Tooltip("Shown when there are no characters nor objects")]
         [SerializeField] Color placeholderColor = new Color(0.9f, 0.45f, 0.35f);
 
@@ -91,6 +93,8 @@ namespace MiniGames.Runner
             public SpriteRenderer[] renderers; // the ones measured to put it on the floor (objects: its items)
             public bool dashed; // a dash already went through it (since it was placed)
             public bool grabbable; // collected instead of hit
+            public readonly HitShape shape = new HitShape(); // its pieces, measured every frame
+            public SpriteRenderer[] pieces; // what it is made of (objects: its items; characters: all their sprites)
         }
 
         public List<ObstacleCharacter> Characters {
@@ -182,6 +186,8 @@ namespace MiniGames.Runner
                 o.transform.localPosition = pos;
                 if (pos.x < despawnX)
                     SetActive(o, false);
+                else
+                    MeasurePieces(o);
             }
 
             if (!Spawning)
@@ -239,15 +245,15 @@ namespace MiniGames.Runner
             return true;
         }
 
-        // True if an obstacle in that lane is closer than hitDistance (on X) to the given position.
+        // True if a piece of an obstacle in that lane touches a piece of the player.
         // ignoreCharacters: only the objects hit (ex: during a dash the player goes through the characters).
         // hitCharacter: the character hit (null when it is an object)
-        public bool Hits(int lane, float x, float hitDistance, bool ignoreCharacters, out CharacterManager hitCharacter)
+        public bool Hits(int lane, HitShape player, bool ignoreCharacters, out CharacterManager hitCharacter)
         {
             hitCharacter = null;
             foreach (Obstacle o in pool) {
                 if (o.grabbable || (ignoreCharacters && o.character != null)) continue;
-                if (IsTouching(o, lane, x, hitDistance)) {
+                if (IsTouching(o, lane, player)) {
                     hitCharacter = o.character;
                     return true;
                 }
@@ -255,41 +261,45 @@ namespace MiniGames.Runner
             return false;
         }
 
-        // The characters a dash goes through now (in that lane, closer than hitDistance), each one once
-        public void Dash(int lane, float x, float hitDistance, Action<CharacterManager> onDashed)
+        // The characters a dash goes through now (in that lane, touching the player), each one once
+        public void Dash(int lane, HitShape player, Action<CharacterManager> onDashed)
         {
             foreach (Obstacle o in pool) {
-                if (o.character == null || o.dashed || !IsTouching(o, lane, x, hitDistance)) continue;
+                if (o.character == null || o.dashed || !IsTouching(o, lane, player)) continue;
                 o.dashed = true;
                 onDashed(o.character);
             }
         }
 
-        // Collects the grabbables touched now (in that lane, closer than hitDistance): they disappear.
+        // Collects the grabbables the player touches now (in that lane): they disappear.
         // onCollected: the world position of each one (the center of what it shows), before it disappears
-        public void Collect(int lane, float x, float hitDistance, Action<Vector3> onCollected)
+        public void Collect(int lane, HitShape player, Action<Vector3> onCollected)
         {
             foreach (Obstacle o in pool) {
-                if (!o.grabbable || !IsTouching(o, lane, x, hitDistance)) continue;
-                Vector3 center = GetCenter(o.transform);
+                if (!o.grabbable || !IsTouching(o, lane, player)) continue;
+                Rect box = o.shape.Bounds;
+                Vector3 center = o.shape.IsEmpty ? o.transform.position
+                    : new Vector3(box.center.x, box.center.y, o.transform.position.z);
                 SetActive(o, false);
                 onCollected(center);
             }
         }
 
-        static Vector3 GetCenter(Transform t)
+        // The lanes are the depth: only the ones of the same lane can touch, piece against piece
+        static bool IsTouching(Obstacle o, int lane, HitShape player)
         {
-            Renderer[] renderers = t.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return t.position;
-            Bounds bounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++)
-                bounds.Encapsulate(renderers[i].bounds);
-            return new Vector3(bounds.center.x, bounds.center.y, t.position.z);
+            return o.active && o.lane == lane && o.shape.Overlaps(player);
         }
 
-        static bool IsTouching(Obstacle o, int lane, float x, float hitDistance)
+        // Its pieces where they are drawn now. Objects: their items (looked for every frame: the ones of other users
+        // load later); characters: all their sprites, looked for once
+        void MeasurePieces(Obstacle o)
         {
-            return o.active && o.lane == lane && Mathf.Abs(o.transform.localPosition.x - x) < hitDistance;
+            bool isObject = o.character == null;
+            if (isObject || o.pieces == null || o.pieces.Length == 0)
+                o.pieces = isObject && o.renderers != null && o.renderers.Length > 0
+                    ? o.renderers : BottomPivot.GetRenderers(o.content, itemsOnly: isObject);
+            o.shape.Measure(o.pieces, pieceHitFactor);
         }
 
         void SpawnWave()
@@ -417,6 +427,8 @@ namespace MiniGames.Runner
         static void SetActive(Obstacle o, bool active)
         {
             o.active = active;
+            if (!active)
+                o.shape.Clear();
             o.transform.gameObject.SetActive(active);
         }
     }

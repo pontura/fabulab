@@ -16,6 +16,16 @@ namespace MiniGames
         void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set);
     }
 
+    // What a mechanic lets edit in the tab "Juego" of the minigame editor (MiniGame.DescribeParts): the editor shows
+    // one part (a title + a slot, or a title + a list) per call, in this order, and nothing else
+    public interface IMiniGameParts
+    {
+        // A character (picked or edited). clearable: it can be left empty (set(null))
+        void Character(string title, Func<string> get, Action<string> set, bool clearable = false);
+        // An object (picked or edited). clearable: it can be left empty (set(null))
+        void Object(string title, Func<string> get, Action<string> set, bool clearable = true);
+    }
+
     // Base class for every minigame. The screen gives it the stage and the character to play with
     public abstract class MiniGame : MonoBehaviour
     {
@@ -93,6 +103,30 @@ namespace MiniGames
         // has, like the colors or the length of the level, are added by the editor). config already went through
         // FillDefaults
         public virtual void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings) { }
+
+        // What the tab "Juego" of the minigame editor shows for this mechanic, in order (config already went through
+        // FillDefaults). Nothing: the tab is empty
+        public virtual void DescribeParts(MiniGameConfig config, IMiniGameParts parts) { }
+
+        // The obstacles (the enemies of the shooter) as a fixed number of slots of characters and of objects, each one
+        // can be left empty (not used). name: ex "Obstáculo" -> "Obstáculo personaje 1", "Obstáculo objeto 1"
+        protected static void DescribeObstacles(MiniGameConfig config, IMiniGameParts parts, string name,
+            int characters, int objects)
+        {
+            for (int i = 0; i < characters; i++) {
+                int index = i;
+                parts.Character(name + " personaje " + (i + 1), () => config.GetObstacleId(false, index),
+                    id => config.SetObstacleId(false, index, id), clearable: true);
+            }
+            for (int i = 0; i < objects; i++) {
+                int index = i;
+                parts.Object(name + " objeto " + (i + 1), () => config.GetObstacleId(true, index),
+                    id => config.SetObstacleId(true, index, id));
+            }
+        }
+
+        // The objects of the background (parallax, in the tab of the backgrounds): shown only if the mechanic uses them
+        public virtual bool UsesParallax => false;
 
         // What it shows now: the inspector values, or the last config applied. A new minigame starts from it
         public virtual MiniGameConfig GetConfig()

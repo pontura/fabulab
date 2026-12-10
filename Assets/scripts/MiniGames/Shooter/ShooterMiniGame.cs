@@ -15,6 +15,22 @@ namespace MiniGames.Shooter
     {
         [SerializeField] RunnerBackground background = new RunnerBackground(vertical: true, speedFactor: 1);
         [SerializeField] ShooterEnemies enemies = new ShooterEnemies();
+        [Tooltip("Minigame editor: slots of objects for the enemies (each one can be left empty). The enemies are " +
+                 "never characters")]
+        [SerializeField] int enemyObjectSlots = 4;
+
+        // The tab "Juego": the 3 ships (objects, never a character), the enemies and the 3 power-ups
+        public override void DescribeParts(MiniGameConfig config, IMiniGameParts parts)
+        {
+            ShooterDesign d = Design(config);
+            parts.Object("Nave 1", () => config.playerObjectId, id => config.playerObjectId = id, clearable: false);
+            parts.Object("Nave 2", () => d.ship2ObjectId, id => d.ship2ObjectId = id);
+            parts.Object("Nave 3", () => d.ship3ObjectId, id => d.ship3ObjectId = id);
+            DescribeObstacles(config, parts, "Enemigo", 0, enemyObjectSlots);
+            parts.Object("Power-up bomba", () => d.bombObjectId, id => d.bombObjectId = id);
+            parts.Object("Power-up teletransporte", () => d.teleportObjectId, id => d.teleportObjectId = id);
+            parts.Object("Power-up strong", () => d.strongObjectId, id => d.strongObjectId = id);
+        }
 
         [Header("Ship")]
         [Tooltip("Y where the ship starts (the bottom of the view is -Camera Size)")]
@@ -25,8 +41,8 @@ namespace MiniGames.Shooter
         [SerializeField] float shipMargin = 0.6f;
         [Tooltip("How much the ship moves per distance dragged (1 = the same as the finger)")]
         [SerializeField] float dragSensitivity = 1;
-        [Tooltip("Fraction of its size that counts as a hit (1 = the whole drawing)")]
-        [SerializeField] float shipHitFactor = 0.5f;
+        [Tooltip("Part of each of its pieces that counts as a hit (1 = the whole piece; less forgives the edges)")]
+        [SerializeField] float shipPieceHitFactor = 0.85f;
         [Tooltip("Seconds it can't be hit after losing a life (it blinks)")]
         [SerializeField] float invulnerableTime = 1.5f;
         [Tooltip("State of the animator of the character while it flies. Empty or missing: idle")]
@@ -37,7 +53,27 @@ namespace MiniGames.Shooter
         [SerializeField] Color bulletColor = new Color(1f, 0.85f, 0.2f);
         [SerializeField] Vector2 bulletSize = new Vector2(0.12f, 0.4f);
         [Tooltip("Shots in the view at most")]
-        [SerializeField] int maxBullets = 40;
+        [SerializeField] int maxBullets = 60;
+        [Tooltip("Ship 2: distance between its 2 parallel shots")]
+        [SerializeField] float doubleShotSpacing = 0.35f;
+        [Tooltip("Ship 3: angle of its 2 diagonal shots (one to each side of the straight one)")]
+        [SerializeField] float spreadAngle = 15;
+
+        [Header("Upgrades and power-ups (ids of objects: a config replaces them)")]
+        [Tooltip("The ship after the first power-up strong. Empty: it keeps the one it had")]
+        [SerializeField] string ship2ObjectId;
+        [Tooltip("The ship after the second power-up strong. Empty: it keeps the one it had")]
+        [SerializeField] string ship3ObjectId;
+        [Tooltip("Power-up bomb: destroys every enemy in the view. Empty: it doesn't come")]
+        [SerializeField] string bombObjectId;
+        [Tooltip("Power-up teleport: the ship goes up a whole background very fast, without losing lives. Empty: it doesn't come")]
+        [SerializeField] string teleportObjectId;
+        [Tooltip("Power-up strong: the next ship (1 -> 2 -> 3), that shoots more. Empty: it doesn't come")]
+        [SerializeField] string strongObjectId;
+        [Tooltip("How fast the world goes by during the teleport (world units per second)")]
+        [SerializeField] float teleportSpeed = 30;
+        [Tooltip("Seconds it still can't be hit after the teleport")]
+        [SerializeField] float afterTeleportInvulnerableTime = 0.5f;
 
         [Header("Game design (defaults: a config with 0 uses these)")]
         [SerializeField] float scrollSpeed = 3;
@@ -134,6 +170,11 @@ namespace MiniGames.Shooter
             enemyPattern = !string.IsNullOrEmpty(d.enemyPattern) ? d.enemyPattern : defaults.enemyPattern;
             enemyLife = d.enemyLife > 0 ? d.enemyLife : defaults.enemyLife;
             lives = d.lives > 0 ? d.lives : defaults.lives;
+            ship2ObjectId = d.ship2ObjectId;
+            ship3ObjectId = d.ship3ObjectId;
+            bombObjectId = d.bombObjectId;
+            teleportObjectId = d.teleportObjectId;
+            strongObjectId = d.strongObjectId;
 
             levelDuration = Mathf.Max(0, config.levelDuration);
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
@@ -146,16 +187,20 @@ namespace MiniGames.Shooter
             enemies.CharactersScale = config.charactersScale > 0 ? config.charactersScale : 1;
             enemies.ObjectsScale = config.ObjectsScale;
             enemies.CharactersAnim = config.charactersAnim;
-            enemies.GrabbableId = config.grabbableObjectId;
+            // Not used by the shooter (the power-ups instead): kept to be saved again
+            grabbableObjectId = config.grabbableObjectId;
             List<ObstacleCharacter> list = new List<ObstacleCharacter>();
+            // The enemies are objects only (a config may have characters, ex: copied from a runner: they don't come)
             foreach (MiniGameObstacle o in config.obstacles)
-                list.Add(new ObstacleCharacter { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
+                if (o.IsObject)
+                    list.Add(new ObstacleCharacter { objectId = o.objectId, scale = o.scale });
             enemies.Characters = list;
             parallaxObjectIds = new List<string>(config.parallaxObjectIds ?? new List<string>());
         }
 
-        // Kept to be saved again (the shooter does not show them yet)
+        // Kept to be saved again (the shooter does not use them)
         List<string> parallaxObjectIds = new List<string>();
+        string grabbableObjectId;
 
         public override MiniGameConfig GetConfig()
         {
@@ -163,7 +208,7 @@ namespace MiniGames.Shooter
             config.backgroundId = background.BackgroundId;
             config.startBackgroundId = background.StartBackgroundId;
             config.endBackgroundId = background.EndBackgroundId;
-            config.grabbableObjectId = enemies.GrabbableId;
+            config.grabbableObjectId = grabbableObjectId;
             config.levelDuration = levelDuration;
             config.playerScale = playerScale;
             config.charactersScale = enemies.CharactersScale;
@@ -182,7 +227,12 @@ namespace MiniGames.Shooter
                 enemySpeed = enemySpeed,
                 enemyPattern = enemyPattern,
                 enemyLife = enemyLife,
-                lives = lives
+                lives = lives,
+                ship2ObjectId = ship2ObjectId,
+                ship3ObjectId = ship3ObjectId,
+                bombObjectId = bombObjectId,
+                teleportObjectId = teleportObjectId,
+                strongObjectId = strongObjectId
             };
             foreach (ObstacleCharacter o in enemies.Characters)
                 config.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
@@ -195,17 +245,26 @@ namespace MiniGames.Shooter
         class Bullet
         {
             public Transform transform;
+            public SpriteRenderer renderer;
+            public Vector3 direction; // in the space of the stage, normalized
             public bool active;
         }
 
         Transform ship;              // pivot at the center of what it draws
         Transform shipContent;
         CharacterManager character;  // null when the main one is an object
+        // 0, 1, 2: ship 1, 2, 3 (the power-up strong goes to the next one). Each one shoots more
+        int shipLevel;
+        string shipObjectId;         // the object it shows now (null: the character)
+        // Distance the world still goes by fast (the teleport). > 0: it can't be hit
+        float teleportLeft;
+        bool Teleporting => teleportLeft > 0;
         SpriteRenderer[] shipRenderers;
         bool shipCentered;
         Vector3 shipTarget;
-        Vector3 shipCenter;
-        float shipRadius;
+        // Its pieces, measured every frame
+        readonly HitShape shipShape = new HitShape();
+        Vector3 ShipCenter => shipShape.IsEmpty ? ship.position : shipShape.Center;
 
         readonly List<Bullet> bullets = new List<Bullet>();
         float fireTime;
@@ -235,8 +294,15 @@ namespace MiniGames.Shooter
             enemies.Speed = enemySpeed;
             enemies.SpawnInterval = spawnInterval;
             enemies.Life = enemyLife;
+            enemies.PowerUps = new Dictionary<string, string> {
+                { ShooterPowerUps.Bomb, bombObjectId },
+                { ShooterPowerUps.Teleport, teleportObjectId },
+                { ShooterPowerUps.Strong, strongObjectId }
+            };
             enemies.Init(stage);
 
+            shipLevel = 0;
+            teleportLeft = 0;
             SpawnShip();
 
             fireTime = 0;
@@ -253,9 +319,10 @@ namespace MiniGames.Shooter
         void SpawnShip()
         {
             float s = shipScale * (playerScale > 0 ? playerScale : 1);
-            if (!string.IsNullOrEmpty(PlayerObjectId)) {
+            shipObjectId = ShipObjectId(0);
+            if (!string.IsNullOrEmpty(shipObjectId)) {
                 character = null;
-                shipContent = stage.SpawnObject(PlayerObjectId, Vector3.zero).transform;
+                shipContent = stage.SpawnObject(shipObjectId, Vector3.zero).transform;
             } else {
                 character = stage.SpawnCharacter(characterId, Vector3.zero);
                 shipContent = character.transform;
@@ -267,6 +334,34 @@ namespace MiniGames.Shooter
             SortingGroup sorting = DepthSortedGroup.AddTo(ship.gameObject);
             sorting.sortingOrder = shipSortingOrder;
             shipTarget = ship.localPosition;
+            shipRenderers = null;
+            shipCentered = false;
+            MeasureShip();
+        }
+
+        // The object of that ship (0, 1, 2): the main object, ship 2, ship 3. Empty ones keep the one before
+        // (null: the main one is the character)
+        string ShipObjectId(int level)
+        {
+            string[] ids = { PlayerObjectId, ship2ObjectId, ship3ObjectId };
+            for (int i = Mathf.Clamp(level, 0, ids.Length - 1); i >= 0; i--)
+                if (!string.IsNullOrEmpty(ids[i])) return ids[i];
+            return null;
+        }
+
+        // The power-up strong: the next ship (it changes the object it shows when that ship has its own)
+        void UpgradeShip()
+        {
+            if (shipLevel >= 2) return;
+            shipLevel++;
+            string id = ShipObjectId(shipLevel);
+            if (string.IsNullOrEmpty(id) || id == shipObjectId) return;
+            if (shipContent != null) Destroy(shipContent.gameObject);
+            character = null;
+            shipObjectId = id;
+            shipContent = stage.SpawnObject(id, Vector3.zero).transform;
+            shipContent.SetParent(ship, false);
+            shipContent.localPosition = Vector3.zero;
             shipRenderers = null;
             shipCentered = false;
             MeasureShip();
@@ -292,22 +387,27 @@ namespace MiniGames.Shooter
             UpdateBlink();
 
             float step = scrollSpeed * dt;
+            // The teleport: the world goes by much faster (the enemies too) until a whole background went by
+            if (Teleporting) {
+                float fast = Mathf.Min(Mathf.Max(teleportSpeed, scrollSpeed) * dt, teleportLeft);
+                teleportLeft -= fast;
+                step = Mathf.Max(step, fast);
+                if (!Teleporting)
+                    invulnerableUntil = Mathf.Max(invulnerableUntil, Time.time + afterTeleportInvulnerableTime);
+            }
             distance += step;
             background.Tick(step);
-            enemies.Tick(dt, ship.localPosition.x);
+            enemies.Tick(dt, ship.localPosition.x, step - scrollSpeed * dt);
 
             Fire(dt);
             MoveBullets(dt);
 
-            if (Time.time >= invulnerableUntil
-                && enemies.HitsShip(shipCenter, shipRadius, out Vector3 hitAt, out CharacterManager hitCharacter)) {
+            if (!Teleporting && Time.time >= invulnerableUntil
+                && enemies.HitsShip(shipShape, out Vector3 hitAt, out CharacterManager hitCharacter)) {
                 OnShipHit(hitAt, hitCharacter);
                 if (!IsPlaying) return;
             }
-            enemies.Collect(shipCenter, shipRadius, position => {
-                AddPoints(MiniGameScoring.Grabbable, position);
-                stage.PlayEffect(MiniGameEffect.Grab, position, ship.localScale.x);
-            });
+            enemies.Collect(shipShape, OnPowerUp);
             UpdateScore();
 
             // The time of the level is over: no more enemies, and the end background comes down
@@ -317,6 +417,26 @@ namespace MiniGames.Shooter
             }
             if (background.IsEnding && background.ReachedEnd(ship.localPosition.y))
                 OnLevelEnd();
+        }
+
+        // --- Power-ups (ShooterPowerUps) ---
+
+        void OnPowerUp(Vector3 position, string powerUp)
+        {
+            AddPoints(MiniGameScoring.Grabbable, position);
+            stage.PlayEffect(MiniGameEffect.Grab, position, ship.localScale.x);
+            switch (powerUp) {
+                case ShooterPowerUps.Bomb:
+                    enemies.DestroyAllInView(OnEnemyDestroyed);
+                    break;
+                case ShooterPowerUps.Teleport:
+                    // A whole background (at the speed of the backgrounds)
+                    teleportLeft = background.TileSize / Mathf.Max(0.01f, background.SpeedFactor);
+                    break;
+                case ShooterPowerUps.Strong:
+                    UpgradeShip();
+                    break;
+            }
         }
 
         // --- Ship ---
@@ -351,7 +471,7 @@ namespace MiniGames.Shooter
             ship.localPosition = Vector3.MoveTowards(ship.localPosition, shipTarget, shipSpeed * dt);
         }
 
-        // Centered on its pivot (an object every frame: its items load later) and measured for the hits
+        // Centered on its pivot (an object every frame: its items load later) and its pieces measured for the hits
         void MeasureShip()
         {
             bool isObject = character == null;
@@ -359,13 +479,7 @@ namespace MiniGames.Shooter
                 shipRenderers = BottomPivot.GetRenderers(shipContent, itemsOnly: isObject);
             if (!shipCentered || isObject)
                 shipCentered = CenterPivot.Align(ship, shipContent, shipRenderers, moveChildren: isObject) && !isObject;
-            if (CenterPivot.GetBounds(shipRenderers, out Bounds bounds)) {
-                shipCenter = bounds.center;
-                shipRadius = Mathf.Min(bounds.extents.x, bounds.extents.y) * shipHitFactor;
-            } else {
-                shipCenter = ship.position;
-                shipRadius = 0.3f * ship.localScale.x;
-            }
+            shipShape.Measure(shipRenderers, shipPieceHitFactor);
         }
 
         void UpdateBlink()
@@ -377,7 +491,7 @@ namespace MiniGames.Shooter
 
         void OnShipHit(Vector3 enemyCenter, CharacterManager hitCharacter)
         {
-            stage.PlayEffect(MiniGameEffect.Crash, shipCenter, ship.localScale.x);
+            stage.PlayEffect(MiniGameEffect.Crash, ShipCenter, ship.localScale.x);
             livesLeft--;
             if (livesLeft > 0) {
                 invulnerableUntil = Time.time + invulnerableTime;
@@ -423,29 +537,52 @@ namespace MiniGames.Shooter
             float interval = 1 / Mathf.Max(0.1f, fireRate);
             while (fireTime >= interval) {
                 fireTime -= interval;
-                Bullet b = GetFreeBullet();
-                if (b == null) return;
-                // From the top of the ship
-                Vector3 from = stage.Content.InverseTransformPoint(shipCenter + Vector3.up * shipRadius);
-                b.transform.localPosition = new Vector3(from.x, from.y, -0.1f);
-                SetActive(b, true);
+                // From the top of the ship (of what it draws)
+                Vector3 top = shipShape.IsEmpty ? ship.position
+                    : new Vector3(shipShape.Bounds.center.x, shipShape.Bounds.yMax, ship.position.z);
+                Vector3 from = stage.Content.InverseTransformPoint(top);
+                from.z = -0.1f;
+                switch (shipLevel) {
+                    case 0: // ship 1: one shot
+                        Shoot(from, 0);
+                        break;
+                    case 1: // ship 2: 2 parallel shots, side by side
+                        Shoot(from + Vector3.left * doubleShotSpacing * 0.5f, 0);
+                        Shoot(from + Vector3.right * doubleShotSpacing * 0.5f, 0);
+                        break;
+                    default: // ship 3: one straight up and 2 in diagonal, one to each side
+                        Shoot(from, 0);
+                        Shoot(from, -spreadAngle);
+                        Shoot(from, spreadAngle);
+                        break;
+                }
             }
+        }
+
+        // A shot from that position of the stage. angle: degrees from straight up (positive: to the left)
+        void Shoot(Vector3 from, float angle)
+        {
+            Bullet b = GetFreeBullet();
+            if (b == null) return;
+            Quaternion rotation = Quaternion.Euler(0, 0, angle);
+            b.direction = rotation * Vector3.up;
+            b.transform.localPosition = from;
+            b.transform.localRotation = rotation;
+            SetActive(b, true);
         }
 
         void MoveBullets(float dt)
         {
-            float top = halfSize + 1;
-            float radius = Mathf.Max(bulletSize.x, bulletSize.y) * 0.5f;
+            float limit = halfSize + 1;
             foreach (Bullet b in bullets) {
                 if (!b.active) continue;
-                Vector3 pos = b.transform.localPosition;
-                pos.y += bulletSpeed * dt;
+                Vector3 pos = b.transform.localPosition + b.direction * bulletSpeed * dt;
                 b.transform.localPosition = pos;
-                if (pos.y > top) {
+                if (pos.y > limit || Mathf.Abs(pos.x) > limit) {
                     SetActive(b, false);
                     continue;
                 }
-                if (enemies.Shoot(b.transform.position, radius, OnEnemyDestroyed))
+                if (enemies.Shoot(HitShape.ToRect(b.renderer.bounds), OnEnemyDestroyed))
                     SetActive(b, false);
             }
         }
@@ -463,7 +600,7 @@ namespace MiniGames.Shooter
                 return free;
             SpriteRenderer sr = stage.CreatePlaceholder("Bullet", bulletColor, Vector3.zero, new Vector3(bulletSize.x, bulletSize.y, 1));
             sr.sortingOrder = shipSortingOrder - 1;
-            Bullet b = new Bullet { transform = sr.transform };
+            Bullet b = new Bullet { transform = sr.transform, renderer = sr };
             bullets.Add(b);
             return b;
         }

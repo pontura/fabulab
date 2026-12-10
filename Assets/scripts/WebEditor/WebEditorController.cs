@@ -49,10 +49,14 @@ namespace WebEditor
                 PlayMiniGame(game);
                 return;
             }
+#if UNITY_EDITOR
+            // Only to test in the Unity editor: a build never plays a minigame unless the page asks for it
             if (string.IsNullOrEmpty(typeParam) && defaultType == WorkType.playminigame) {
                 PlayMiniGame(defaultId ?? "");
                 return;
             }
+#endif
+            Debug.Log("[WebEditor] Start type=" + (typeParam ?? "(none)") + " url=" + Application.absoluteURL);
             if (string.IsNullOrEmpty(typeParam)) {
                 type = defaultType;
                 id = defaultId;
@@ -75,6 +79,7 @@ namespace WebEditor
 
         // Not an editor: the minigames take over (their own messages to the page, WebMiniGamesBridge)
         void PlayMiniGame(string game) {
+            Debug.Log("[WebEditor] Playing minigame: " + game);
             Events.ShowScreen -= OnShowScreen;
             WebMiniGames.WebMiniGamesController player = gameObject.AddComponent<WebMiniGames.WebMiniGamesController>();
             player.Asked = game;
