@@ -6,8 +6,9 @@ namespace MiniGames
     // The particle effects of the minigames (the same for all of them)
     public enum MiniGameEffect
     {
-        Crash, // the main character hits something and loses
-        Grab   // the main character collects a grabbable
+        Crash,    // the main character hits something and loses
+        Grab,     // the main character collects a grabbable
+        Explosion // an enemy is destroyed (ex: shot in the shooter)
     }
 
     // Particle effects shown in the stage (MiniGameStage.PlayEffect): prefabs with particle systems
@@ -19,6 +20,8 @@ namespace MiniGames
         [SerializeField] GameObject crash;
         [Tooltip("Ex: prefabs/eyecandy/rewardItemFX_1")]
         [SerializeField] GameObject grab;
+        [Tooltip("Ex: prefabs/eyecandy/explosionFX_1. Empty: the crash one")]
+        [SerializeField] GameObject explosion;
         [Tooltip("Size of every effect (1 = the size of the prefab)")]
         [SerializeField] float size = 0.5f;
         [Tooltip("Added to the drawing order of the particles, so they are over the characters and objects")]
@@ -28,7 +31,11 @@ namespace MiniGames
         // effect (ex: the scale of the character)
         public void Play(MiniGameEffect effect, Transform parent, Vector3 worldPosition, float scale)
         {
-            GameObject prefab = effect == MiniGameEffect.Crash ? crash : grab;
+            GameObject prefab = effect switch {
+                MiniGameEffect.Grab => grab,
+                MiniGameEffect.Explosion => explosion != null ? explosion : crash,
+                _ => crash
+            };
             if (prefab == null) return;
 
             GameObject go = UnityEngine.Object.Instantiate(prefab, parent);

@@ -589,7 +589,7 @@ namespace MiniGames.Shooter
 
         void OnEnemyDestroyed(Vector3 center, CharacterManager enemyCharacter)
         {
-            stage.PlayEffect(MiniGameEffect.Crash, center, ship.localScale.x);
+            stage.PlayEffect(MiniGameEffect.Explosion, center, ship.localScale.x);
             AddPoints(MiniGameScoring.EnemyDestroyed, center);
         }
 
