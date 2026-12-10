@@ -86,10 +86,9 @@ namespace MiniGames.Shooter
         [SerializeField] float enemySpeed = 2.5f;
         [SerializeField] string enemyPattern = ShooterPatterns.Mixed;
         [SerializeField] int enemyLife = 1;
-        [SerializeField] int lives = 3;
 
         [Header("Level")]
-        [Tooltip("Seconds of the level. 0 = endless (it only ends when the ship loses its lives)")]
+        [Tooltip("Seconds of the level. 0 = endless (it only ends when the ship 1 is hit)")]
         [SerializeField] float levelDuration = 0;
 
         [Header("Animations (clip names of CharacterAnimsManager.all, empty = default)")]
@@ -115,8 +114,7 @@ namespace MiniGames.Shooter
                 spawnInterval = spawnInterval,
                 enemySpeed = enemySpeed,
                 enemyPattern = enemyPattern,
-                enemyLife = enemyLife,
-                lives = lives
+                enemyLife = enemyLife
             };
         }
 
@@ -138,13 +136,11 @@ namespace MiniGames.Shooter
             if (d.enemySpeed <= 0) d.enemySpeed = defaults.enemySpeed;
             if (string.IsNullOrEmpty(d.enemyPattern)) d.enemyPattern = defaults.enemyPattern;
             if (d.enemyLife <= 0) d.enemyLife = defaults.enemyLife;
-            if (d.lives <= 0) d.lives = defaults.lives;
         }
 
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             ShooterDesign d = Design(config);
-            settings.Number("Vidas", () => d.lives, v => d.lives = Mathf.Max(1, Mathf.RoundToInt(v)));
             settings.Number("Velocidad del escenario", () => d.scrollSpeed, v => { if (v > 0) d.scrollSpeed = v; });
             settings.Number("Velocidad de la nave", () => d.shipSpeed, v => { if (v > 0) d.shipSpeed = v; });
             settings.Number("Disparos por segundo", () => d.fireRate, v => { if (v > 0) d.fireRate = v; });
@@ -169,7 +165,6 @@ namespace MiniGames.Shooter
             enemySpeed = d.enemySpeed > 0 ? d.enemySpeed : defaults.enemySpeed;
             enemyPattern = !string.IsNullOrEmpty(d.enemyPattern) ? d.enemyPattern : defaults.enemyPattern;
             enemyLife = d.enemyLife > 0 ? d.enemyLife : defaults.enemyLife;
-            lives = d.lives > 0 ? d.lives : defaults.lives;
             ship2ObjectId = d.ship2ObjectId;
             ship3ObjectId = d.ship3ObjectId;
             bombObjectId = d.bombObjectId;
@@ -227,7 +222,6 @@ namespace MiniGames.Shooter
                 enemySpeed = enemySpeed,
                 enemyPattern = enemyPattern,
                 enemyLife = enemyLife,
-                lives = lives,
                 ship2ObjectId = ship2ObjectId,
                 ship3ObjectId = ship3ObjectId,
                 bombObjectId = bombObjectId,
@@ -271,13 +265,14 @@ namespace MiniGames.Shooter
         float distance;
         int bonus;
         float playTime;
-        int livesLeft;
         float invulnerableUntil;
         bool dragging;
         Vector2 lastPointer;
         float halfSize;
 
-        public int LivesLeft => livesLeft;
+        // The lives are the ships: ship 1 has one (a hit ends the game), ship 2 two, ship 3 three. Each hit goes
+        // back one ship
+        public int LivesLeft => shipLevel + 1;
 
         public override void Play()
         {
@@ -309,7 +304,6 @@ namespace MiniGames.Shooter
             distance = 0;
             bonus = 0;
             playTime = 0;
-            livesLeft = Mathf.Max(1, lives);
             invulnerableUntil = 0;
             dragging = false;
             ResetScore();
@@ -349,11 +343,17 @@ namespace MiniGames.Shooter
             return null;
         }
 
-        // The power-up strong: the next ship (it changes the object it shows when that ship has its own)
+        // The power-up strong: the next ship
         void UpgradeShip()
         {
-            if (shipLevel >= 2) return;
-            shipLevel++;
+            if (shipLevel < 2)
+                SetShipLevel(shipLevel + 1);
+        }
+
+        // Ship 1, 2 or 3 (0, 1, 2): it changes the object it shows when that ship has its own
+        void SetShipLevel(int level)
+        {
+            shipLevel = Mathf.Clamp(level, 0, 2);
             string id = ShipObjectId(shipLevel);
             if (string.IsNullOrEmpty(id) || id == shipObjectId) return;
             if (shipContent != null) Destroy(shipContent.gameObject);
@@ -492,17 +492,14 @@ namespace MiniGames.Shooter
         void OnShipHit(Vector3 enemyCenter, CharacterManager hitCharacter)
         {
             stage.PlayEffect(MiniGameEffect.Crash, ShipCenter, ship.localScale.x);
-            livesLeft--;
-            if (livesLeft > 0) {
+            // Ship 2 or 3: back to the one before (it blinks a while). Ship 1: the game is over
+            if (shipLevel > 0) {
+                SetShipLevel(shipLevel - 1);
                 invulnerableUntil = Time.time + invulnerableTime;
                 return;
             }
-            // No lives left: the game is over
-            foreach (SpriteRenderer sr in shipRenderers ?? new SpriteRenderer[0])
-                if (sr != null) sr.forceRenderingOff = false;
-            string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
-            if (character != null)
-                character.SetAnim(string.IsNullOrEmpty(playerHitAnim) ? idle : playerHitAnim);
+            // The ship is destroyed: only the particles of the crash are seen until the game over
+            ship.gameObject.SetActive(false);
             if (!string.IsNullOrEmpty(othersOnCrashAnim))
                 enemies.PlayOnCharacters(othersOnCrashAnim);
             Finish();

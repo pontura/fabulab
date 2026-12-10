@@ -18,6 +18,9 @@ namespace MiniGames.Editing
         [SerializeField] Button clearButton;
         [Tooltip("Opens the work in its editor (shown when there is one)")]
         [SerializeField] Button editButton;
+        [Tooltip("Optional: edits a copy of the work (saved as a new work of the user, the original is kept). Shown " +
+                 "when there is one and the slot can duplicate it")]
+        [SerializeField] Button duplicateButton;
         [SerializeField] string emptyText = "Elegir";
         [SerializeField] string createText = "CREAR";
 
@@ -29,10 +32,13 @@ namespace MiniGames.Editing
         public event Action OnClear;
         public event Action OnCreate;
         public event Action OnEdit;
+        // Without listeners (ex: the stories) the duplicate button is not shown
+        public event Action OnDuplicate;
 
         void Awake() {
             if (pickButton != null) pickButton.onClick.AddListener(() => OnPick?.Invoke());
             if (editButton != null) editButton.onClick.AddListener(() => OnEdit?.Invoke());
+            if (duplicateButton != null) duplicateButton.onClick.AddListener(() => OnDuplicate?.Invoke());
             if (clearButton != null) clearButton.onClick.AddListener(() => {
                 if (createMode) OnCreate?.Invoke();
                 else OnClear?.Invoke();
@@ -75,6 +81,8 @@ namespace MiniGames.Editing
                     : !noClear && option != null);
             if (editButton != null)
                 editButton.gameObject.SetActive(option != null);
+            if (duplicateButton != null)
+                duplicateButton.gameObject.SetActive(option != null && OnDuplicate != null);
         }
     }
 }

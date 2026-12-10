@@ -167,6 +167,7 @@ namespace MiniGames.Editing
             slot.UseCreateWhenEmpty();
             slot.OnPick += () => Pick(MiniGameOptionKind.Background, title, o => { set(o.id); Changed(true); });
             slot.OnEdit += () => Edit(MiniGameOptionKind.Background, get(), id => { set(id); return true; });
+            slot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Background, get(), id => { set(id); return true; });
             slot.OnCreate += () => {
                 if (string.IsNullOrEmpty(get()))
                     Create(MiniGameOptionKind.Background, id => { set(id); return true; });
@@ -276,6 +277,7 @@ namespace MiniGames.Editing
             // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
             // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
             slot.OnEdit += () => Edit(kind, get(), id => { set(id); return true; });
+            slot.OnDuplicate += () => Duplicate(kind, get(), id => { set(id); return true; });
         }
 
         // What the mechanics use to describe the tab (MiniGame.DescribeParts)
@@ -383,12 +385,25 @@ namespace MiniGames.Editing
         // minigame uses the saved one. An own work keeps its id; one of another user is saved as a new work of the
         // user (CharacterEdition, ObjectsEdition and StoryEditorScreen save as new what is not of the user)
         void Edit(MiniGameOptionKind kind, string id, Func<string, bool> assign) {
+            OpenWork(kind, id, assign, duplicate: false);
+        }
+
+        // Like Edit, but it edits a copy: the work opens as a new one (like "Duplicar" in the detail of a work,
+        // InfoDataScreen.DuplicateWork), so saving it makes a new work of the user that keeps the creators of the
+        // original, and the original is never changed. Once saved, the minigame uses the copy. Characters, objects
+        // and backgrounds only
+        void Duplicate(MiniGameOptionKind kind, string id, Func<string, bool> assign) {
+            if (kind == MiniGameOptionKind.Story) return;
+            OpenWork(kind, id, assign, duplicate: true);
+        }
+
+        void OpenWork(MiniGameOptionKind kind, string id, Func<string, bool> assign, bool duplicate) {
             if (creating != null || string.IsNullOrEmpty(id)) return;
             Events.OnLoading(true);
             MiniGameCreation.GetTagId(tagId => {
                 Events.OnLoading(false);
                 if (string.IsNullOrEmpty(tagId)) {
-                    Events.OnPopupTopSignalText("No se pudo editar");
+                    Events.OnPopupTopSignalText(duplicate ? "No se pudo duplicar" : "No se pudo editar");
                     return;
                 }
                 creating = savedId => {
@@ -404,6 +419,17 @@ namespace MiniGames.Editing
                     creating = null;
                     MiniGameCreation.End();
                     Events.OnPopupTopSignalText("No se pudo abrir");
+                    return;
+                }
+                // Opened as a new work (after LoadWork, that clears these)
+                if (duplicate) {
+                    if (kind == MiniGameOptionKind.Character) {
+                        Data.Instance.charactersData.SetCurrentID("");
+                        Data.Instance.charactersData.CopySourceId = id;
+                    } else {
+                        Data.Instance.sObjectsData.SetCurrentID("");
+                        Data.Instance.sObjectsData.CopySourceId = id;
+                    }
                 }
             });
         }

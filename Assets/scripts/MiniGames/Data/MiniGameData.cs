@@ -66,9 +66,6 @@ namespace MiniGames
         public string enemyPattern;
         // Shots an enemy takes before it is destroyed
         public int enemyLife;
-        // Hits the ship takes before the game is over
-        public int lives;
-
         // The ships of the upgrades (power-up strong): the first one is the main object of the config (playerObjectId).
         // Empty: it keeps the one it had
         public string ship2ObjectId;
