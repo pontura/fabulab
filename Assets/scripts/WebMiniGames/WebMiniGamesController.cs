@@ -8,7 +8,7 @@ using Yaguar.Auth;
 
 namespace WebMiniGames
 {
-    // Entry point of the scene MiniGames (Unity WebGL opened by web/client in /minigames). Instead of the home of
+    // Plays the minigames in the build of the editor (WebEditorController adds it when the URL has ?game=). Instead of the home of
     // the app it opens the minigame screen (MiniGameScreen), with the characters and stories of the user signed in
     // in the web page (FirebaseRestHostSession). When the app goes back to its home (back button) the minigames
     // are over and the page is told so.
@@ -19,6 +19,10 @@ namespace WebMiniGames
         [Tooltip("Unity editor only (there is no URL there): what ?game=<id> would ask, ex: shooter, or the id of a saved " +
                  "minigame. Empty: the default game of the MiniGameScreen")]
         [SerializeField] string gameInEditor;
+
+        // What to play, when whoever adds this component already knows it (WebEditorController: the build of the
+        // editor also plays the minigames). Null: the ?game= of the URL
+        public string Asked { get; set; }
 
         bool opened;
         bool closed;
@@ -80,7 +84,7 @@ namespace WebMiniGames
                 Fail("The scene has no minigame");
                 yield break;
             }
-            string asked = GetUrlParameter("game");
+            string asked = Asked ?? GetUrlParameter("game");
 #if UNITY_EDITOR
             if (string.IsNullOrEmpty(asked))
                 asked = gameInEditor;

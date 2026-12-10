@@ -6,8 +6,9 @@ import { auth } from '../firebase'
 import { WorkInfoPanel } from '../player/WorkInfoPanel'
 import { MiniGameRanking } from './MiniGameRanking'
 
-// The Unity WebGL build of the scene MiniGames. By default it is served by this site from public/minigames
-const MINIGAMES_URL = import.meta.env.VITE_MINIGAMES_URL || asset('minigames/index.html')
+// The minigames are played in the Unity WebGL build of the editor (scene Editor: ?game= makes it play instead of
+// edit, WebEditorController). By default it is served by this site from public/editor
+const MINIGAMES_URL = import.meta.env.VITE_MINIGAMES_URL || asset('editor/index.html')
 
 // Seconds the message of the last game stays under the best score
 const RESULT_SECONDS = 8

@@ -16,14 +16,18 @@ namespace WebEditor
     //   ?type=story|character|object|background        what to edit
     //   &id=<id>                                         edit that work of the user; without id, create a new one
     //   ?type=storygame&id=<game id>                     play a story game (games/{id}, ex: como_termina)
+    //   ?game=<minigame id or mechanic>                  play a minigame: WebMiniGamesController takes over (the
+    //                                                    minigames are played in this same build)
     // The user is the one signed in in the web page (FirebaseRestHostSession). When the app goes back to its home
     // (back button, or after saving) the editor is over and the page is told so.
     // Messages to the page (WebEditorBridge): loading, opened, closed, error
     public class WebEditorController : MonoBehaviour
     {
-        public enum WorkType { story, character, @object, background, minigame, storygame }
+        // playminigame: only to test in the Unity editor (the web asks for it with ?game=)
+        public enum WorkType { story, character, @object, background, minigame, storygame, playminigame }
 
-        [Tooltip("Used when the URL has no type (to test in the Unity editor)")]
+        [Tooltip("Used when the URL has no type (to test in the Unity editor). Play Minigame: plays Default Id " +
+                 "(ex: shooter, or the id of a saved minigame) as the web does with ?game=")]
         [SerializeField] WorkType defaultType = WorkType.character;
         [Tooltip("Used when the URL has no type (to test in the Unity editor). Empty: create a new one")]
         [SerializeField] string defaultId;
@@ -39,6 +43,16 @@ namespace WebEditor
 
         void Start() {
             string typeParam = GetUrlParameter("type");
+            // The minigames are played in this build too
+            string game = GetUrlParameter("game");
+            if (game != null) {
+                PlayMiniGame(game);
+                return;
+            }
+            if (string.IsNullOrEmpty(typeParam) && defaultType == WorkType.playminigame) {
+                PlayMiniGame(defaultId ?? "");
+                return;
+            }
             if (string.IsNullOrEmpty(typeParam)) {
                 type = defaultType;
                 id = defaultId;
@@ -48,11 +62,23 @@ namespace WebEditor
                     return;
                 }
                 id = GetUrlParameter("id");
+                if (type == WorkType.playminigame) {
+                    PlayMiniGame(id ?? "");
+                    return;
+                }
             }
 
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
             WebEditorBridge.Notify("loading", Payload());
+        }
+
+        // Not an editor: the minigames take over (their own messages to the page, WebMiniGamesBridge)
+        void PlayMiniGame(string game) {
+            Events.ShowScreen -= OnShowScreen;
+            WebMiniGames.WebMiniGamesController player = gameObject.AddComponent<WebMiniGames.WebMiniGamesController>();
+            player.Asked = game;
+            enabled = false;
         }
 
         void OnDestroy() {

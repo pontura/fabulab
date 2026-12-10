@@ -4,7 +4,7 @@ import type { Connect, Plugin } from 'vite'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// The Unity WebGL builds (public/player, editor, minigames) are compressed (Brotli: *.wasm.br, *.data.br...). The
+// The Unity WebGL builds (public/player, and public/editor, that also plays the minigames) are compressed (Brotli: *.wasm.br, *.data.br...). The
 // browser only decompresses them if they come with Content-Encoding, as public/.htaccess does on the server: this
 // does the same in the dev server and in vite preview
 const contentTypes: Record<string, string> = {
