@@ -69,6 +69,23 @@ namespace MiniGames
         // Hits the ship takes before the game is over
         public int lives;
 
+        // The ships of the upgrades (power-up strong): the first one is the main object of the config (playerObjectId).
+        // Empty: it keeps the one it had
+        public string ship2ObjectId;
+        public string ship3ObjectId;
+        // The power-ups that come down with the enemies (empty: that one doesn't come). ShooterPowerUps
+        // Bomb: destroys every enemy in the view
+        public string bombObjectId;
+        // Teleport: the ship goes up a whole background very fast, without losing lives
+        public string teleportObjectId;
+        // Strong: the next ship (ship 1 -> 2 -> 3), that shoots more
+        public string strongObjectId;
+
+        public IEnumerable<string> ObjectIds() {
+            foreach (string id in new[] { ship2ObjectId, ship3ObjectId, bombObjectId, teleportObjectId, strongObjectId })
+                if (!string.IsNullOrEmpty(id)) yield return id;
+        }
+
         public ShooterDesign Clone() => (ShooterDesign)MemberwiseClone();
     }
 
@@ -161,6 +178,27 @@ namespace MiniGames
         // Made when it is saved (MiniGamesData.Save); a copy, once made, is kept
         public BoardItems.BoardData.StoryAssetsData works;
 
+        // The editor shows the obstacles as a fixed number of slots of characters and of objects: the index-th one of
+        // each kind (null: that slot is empty)
+        public string GetObstacleId(bool isObject, int index) {
+            List<MiniGameObstacle> ofKind = obstacles.FindAll(o => o != null && o.IsObject == isObject);
+            if (index < 0 || index >= ofKind.Count) return null;
+            return isObject ? ofKind[index].objectId : ofKind[index].characterId;
+        }
+
+        // Sets the index-th one of that kind (an object keeps its scale). Empty id: removed (the next ones move up)
+        public void SetObstacleId(bool isObject, int index, string id) {
+            List<MiniGameObstacle> ofKind = obstacles.FindAll(o => o != null && o.IsObject == isObject);
+            bool empty = string.IsNullOrEmpty(id);
+            if (index >= 0 && index < ofKind.Count) {
+                if (empty) obstacles.Remove(ofKind[index]);
+                else if (isObject) ofKind[index].objectId = id;
+                else ofKind[index].characterId = id;
+            } else if (!empty) {
+                obstacles.Add(isObject ? new MiniGameObstacle { objectId = id } : new MiniGameObstacle { characterId = id });
+            }
+        }
+
         // The ids of the characters and objects it shows (the ones with a copy in works)
         public IEnumerable<string> CharacterIds() {
             if (!string.IsNullOrEmpty(playerCharacterId)) yield return playerCharacterId;
@@ -178,6 +216,9 @@ namespace MiniGames
                 if (!string.IsNullOrEmpty(id)) yield return id;
             foreach (MiniGameObstacle o in obstacles)
                 if (o.IsObject) yield return o.objectId;
+            if (shooter != null)
+                foreach (string id in shooter.ObjectIds())
+                    yield return id;
         }
 
         public MiniGameConfig Clone() {

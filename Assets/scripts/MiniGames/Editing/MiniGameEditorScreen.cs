@@ -46,14 +46,10 @@ namespace MiniGames.Editing
         [SerializeField] MiniGameEditorSlot startBackgroundSlot;
         [Tooltip("Background shown at the end of the level: reaching its center ends the game (optional)")]
         [SerializeField] MiniGameEditorSlot endBackgroundSlot;
-        [SerializeField] MiniGameEditorSlot playerSlot;
-        [Tooltip("Optional: an object as the main one instead of the character (no animations). One or the other: " +
-                 "picking one empties the other")]
-        [SerializeField] MiniGameEditorSlot playerObjectSlot;
-        [SerializeField] MiniGameEditorList obstaclesList;
-        [Tooltip("The object to collect in the lanes (optional): going through it gives points")]
-        [SerializeField] MiniGameEditorSlot grabbableSlot;
+        [Tooltip("The objects of the background (tab of the backgrounds), shown only for the mechanics that use them")]
         [SerializeField] MiniGameEditorList parallaxList;
+        [Tooltip("What is hidden with the parallax list when the mechanic doesn't use it (ex: its title line)")]
+        [SerializeField] GameObject[] parallaxExtras = new GameObject[0];
         [SerializeField] MiniGameEditorSlot introSlot;
         [Tooltip("Story played after losing")]
         [SerializeField] MiniGameEditorSlot outroSlot;
@@ -61,6 +57,12 @@ namespace MiniGames.Editing
         [SerializeField] MiniGameEditorSlot winSlot;
         [Tooltip("Required if there are slots or lists")]
         [SerializeField] MiniGameEditorPicker picker;
+
+        [Header("Tab \"Juego\": made from the parts the mechanic describes (MiniGame.DescribeParts)")]
+        [Tooltip("Template of a part with one character or object: a title (a TMP text outside the slot) and a " +
+                 "MiniGameEditorSlot (its second button leaves it empty). The copies go in its same parent, in the " +
+                 "order of the mechanic. It is hidden")]
+        [SerializeField] GameObject slotPartTemplate;
 
         [Header("Settings")]
         [Tooltip("Template of a setting (title + field): one copy of it per setting (ex: the length of the level), " +
@@ -112,30 +114,6 @@ namespace MiniGames.Editing
             SetUpBackgroundSlot(startBackgroundSlot, "Fondo de inicio", () => config.startBackgroundId, id => config.startBackgroundId = id);
             SetUpBackgroundSlot(endBackgroundSlot, "Fondo de final", () => config.endBackgroundId, id => config.endBackgroundId = id);
             CreateSettings();
-            // The object to collect: optional, its second button leaves it empty
-            if (grabbableSlot != null) {
-                grabbableSlot.OnPick += () => Pick(MiniGameOptionKind.Object, "Objeto para juntar", o => { config.grabbableObjectId = o.id; Changed(true); });
-                grabbableSlot.OnClear += () => { config.grabbableObjectId = null; Changed(true); };
-                grabbableSlot.OnEdit += () => Edit(MiniGameOptionKind.Object, config.grabbableObjectId, id => { config.grabbableObjectId = id; return true; });
-            }
-            // The main character cannot be left empty either: only changed for another one
-            if (playerSlot != null) {
-                playerSlot.UseNoClear();
-                playerSlot.OnPick += () => Pick(MiniGameOptionKind.Character, "Personaje principal", o => {
-                    config.playerCharacterId = o.id;
-                    config.playerObjectId = null; // plays with the character
-                    Changed(true);
-                });
-            }
-            // Or an object as the main one: its second button empties it (back to the character)
-            if (playerObjectSlot != null) {
-                playerObjectSlot.OnPick += () => Pick(MiniGameOptionKind.Object, "Objeto principal", o => {
-                    config.playerObjectId = o.id;
-                    Changed(true);
-                });
-                playerObjectSlot.OnClear += () => { config.playerObjectId = null; Changed(true); };
-                playerObjectSlot.OnEdit += () => Edit(MiniGameOptionKind.Object, config.playerObjectId, id => { config.playerObjectId = id; return true; });
-            }
             if (introSlot != null) {
                 introSlot.UseCreate();
                 introSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de intro", o => { config.introStoryId = o.id; Changed(false); });
@@ -154,24 +132,12 @@ namespace MiniGames.Editing
             }
             // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
             // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
-            if (playerSlot != null)
-                playerSlot.OnEdit += () => Edit(MiniGameOptionKind.Character, config.playerCharacterId, id => { config.playerCharacterId = id; return true; });
             if (introSlot != null)
                 introSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.introStoryId, id => { config.introStoryId = id; return false; });
             if (outroSlot != null)
                 outroSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.outroStoryId, id => { config.outroStoryId = id; return false; });
 
-            // The obstacles of the lanes: characters doing an action, or objects
-            if (obstaclesList != null) {
-                obstaclesList.OnAdd += () => Pick(MiniGameOptionKind.Character, "Obstáculo", o => {
-                    config.obstacles.Add(new MiniGameObstacle { characterId = o.id });
-                    Changed(true);
-                });
-                obstaclesList.OnAddObject += () => Pick(MiniGameOptionKind.Object, "Obstáculo", o => {
-                    config.obstacles.Add(new MiniGameObstacle { objectId = o.id });
-                    Changed(true);
-                });
-            }
+            if (slotPartTemplate != null) slotPartTemplate.SetActive(false);
             if (parallaxList != null)
                 parallaxList.OnAdd += () => Pick(MiniGameOptionKind.Object, "Objeto del fondo", o => {
                     config.parallaxObjectIds.Add(o.id);
@@ -240,6 +206,7 @@ namespace MiniGames.Editing
             if (Game != null)
                 Game.FillDefaults(config);
             CreateMechanicSettings();
+            CreateParts();
             newThumb = null;
             if (nameField != null) nameField.SetTextWithoutNotify(meta != null && !string.IsNullOrEmpty(meta.name) ? meta.name : defaultName);
             if (publicToggle != null) publicToggle.SetIsOnWithoutNotify(meta == null || meta.isPublic);
@@ -247,6 +214,86 @@ namespace MiniGames.Editing
             UIManager.Instance.boardUI.SetEditingType(BoardUI.editingTypes.NONE);
             Events.ShowScreen(UIManager.screenType.MiniGameEditor);
             UIManager.Instance.hasUnsavedChanges = false;
+        }
+
+        // --- The tab "Juego" of the mechanic ---
+
+        // One part of the tab: its copy of a template, and how it shows the config now
+        class Part
+        {
+            public GameObject root;
+            public Action refresh;
+        }
+
+        readonly List<Part> parts = new List<Part>();
+
+        // Made again on each opening, from what the mechanic describes (they read and write that config)
+        void CreateParts() {
+            foreach (Part part in parts)
+                Destroy(part.root);
+            parts.Clear();
+            bool parallax = Game != null && Game.UsesParallax;
+            if (parallaxList != null) parallaxList.gameObject.SetActive(parallax);
+            foreach (GameObject go in parallaxExtras)
+                if (go != null) go.SetActive(parallax);
+            if (Game != null && config != null)
+                Game.DescribeParts(config, new MechanicParts(this));
+        }
+
+        void RefreshParts() {
+            foreach (Part part in parts)
+                part.refresh?.Invoke();
+        }
+
+        // A copy of the template, after the parts already made (in the content of the tab), with its title
+        GameObject NewPart(string title, out MiniGameEditorSlot slot) {
+            slot = null;
+            if (slotPartTemplate == null) {
+                Debug.LogWarning("[MiniGameEditor] No Slot Part Template: \"" + title + "\" can't be edited");
+                return null;
+            }
+            GameObject root = Instantiate(slotPartTemplate, slotPartTemplate.transform.parent);
+            root.name = "Part_" + title;
+            root.transform.SetAsLastSibling();
+            root.SetActive(true);
+            slot = root.GetComponentInChildren<MiniGameEditorSlot>(true);
+            foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true))
+                if (slot == null || !text.transform.IsChildOf(slot.transform)) {
+                    text.text = title;
+                    break;
+                }
+            return root;
+        }
+
+        void AddSlotPart(MiniGameOptionKind kind, string title, Func<string> get, Action<string> set, bool clearable) {
+            GameObject root = NewPart(title, out MiniGameEditorSlot slot);
+            if (root == null) return;
+            parts.Add(new Part { root = root, refresh = () => slot?.Show(MiniGameEditorOptions.Find(kind, get())) });
+            if (slot == null) return;
+            slot.SetClearable(clearable);
+            slot.OnPick += () => Pick(kind, title, o => { set(o.id); Changed(true); });
+            slot.OnClear += () => { set(null); Changed(true); };
+            // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
+            // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
+            slot.OnEdit += () => Edit(kind, get(), id => { set(id); return true; });
+        }
+
+        // What the mechanics use to describe the tab (MiniGame.DescribeParts)
+        class MechanicParts : IMiniGameParts
+        {
+            readonly MiniGameEditorScreen editor;
+
+            public MechanicParts(MiniGameEditorScreen editor) {
+                this.editor = editor;
+            }
+
+            public void Character(string title, Func<string> get, Action<string> set, bool clearable = false) {
+                editor.AddSlotPart(MiniGameOptionKind.Character, title, get, set, clearable);
+            }
+
+            public void Object(string title, Func<string> get, Action<string> set, bool clearable = true) {
+                editor.AddSlotPart(MiniGameOptionKind.Object, title, get, set, clearable);
+            }
         }
 
         protected override void ShowScreen(UIManager.screenType type) {
@@ -419,30 +466,10 @@ namespace MiniGames.Editing
             if (startBackgroundSlot != null) startBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.startBackgroundId));
             if (endBackgroundSlot != null) endBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.endBackgroundId));
             ShowSettings();
-            // Only the one it plays with is shown (the character is kept: emptying the object goes back to it)
-            if (playerSlot != null) playerSlot.Show(config.PlayerIsObject ? null : MiniGameEditorOptions.Find(MiniGameOptionKind.Character, config.playerCharacterId));
-            if (playerObjectSlot != null) playerObjectSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.playerObjectId));
             if (introSlot != null) introSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.introStoryId));
             if (outroSlot != null) outroSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.outroStoryId));
             if (winSlot != null) winSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.winStoryId));
-            if (grabbableSlot != null) grabbableSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.grabbableObjectId));
-
-            if (obstaclesList != null)
-                obstaclesList.Show(config.obstacles.Count, (item, i) => {
-                    MiniGameObstacle obstacle = config.obstacles[i];
-                    if (obstacle.IsObject) {
-                        // The scale it uses: its own, or the general one of the objects
-                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, obstacle.objectId),
-                            obstacle.GetScale(config.ObjectsScale), obstacle.HasOwnScale);
-                        item.OnEdit += () => Edit(MiniGameOptionKind.Object, obstacle.objectId, id => { obstacle.objectId = id; return true; });
-                        // 0: back to the general one
-                        item.OnScaleChanged += value => { obstacle.scale = value; Changed(true); };
-                    } else {
-                        item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Character, obstacle.characterId));
-                        item.OnEdit += () => Edit(MiniGameOptionKind.Character, obstacle.characterId, id => { obstacle.characterId = id; return true; });
-                    }
-                    item.OnRemove += () => { config.obstacles.RemoveAt(i); Changed(true); };
-                });
+            RefreshParts();
             if (parallaxList != null)
                 parallaxList.Show(config.parallaxObjectIds.Count, (item, i) => {
                     item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.parallaxObjectIds[i]));

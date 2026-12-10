@@ -16,8 +16,8 @@ namespace MiniGames.Runner
     [Serializable]
     public class RunnerBackground
     {
-        [Tooltip("Stacked in Y and scrolling down (the next one comes from the top), each one at least as wide as the " +
-                 "view. Off: side by side in X, scrolling to the left")]
+        [Tooltip("Stacked in Y and scrolling down (the next one comes from the top), each one fitted to the width of " +
+                 "the view (times Scale). Off: side by side in X, scrolling to the left")]
         [SerializeField] bool vertical;
         [Tooltip("Id of the background that loops during the level. Empty = no background")]
         [SerializeField] string backgroundId;
@@ -42,6 +42,9 @@ namespace MiniGames.Runner
             this.vertical = vertical;
             this.speedFactor = speedFactor;
         }
+
+        // How much the backgrounds move per distance of the game
+        public float SpeedFactor => speedFactor;
 
         public bool Vertical {
             get => vertical;
@@ -98,6 +101,16 @@ namespace MiniGames.Runner
 
         // The end background was shown (ShowEnd)
         public bool IsEnding => ending;
+
+        // Size of one background along the scroll (the loop one; else the view): ex: the teleport of the shooter goes
+        // up a whole background
+        public float TileSize {
+            get {
+                foreach (Tile t in tiles)
+                    if (t.loops && t.width > 0) return t.width;
+                return halfWidth * 2;
+            }
+        }
 
         // Where the loop backgrounds are now, in X of the stage: from the right edge of the start background (while it
         // is there) to the left edge of the end background (once it is there)
@@ -208,9 +221,10 @@ namespace MiniGames.Runner
 
             Tile tile = new Tile { transform = root, loops = loops, vertical = vertical };
             bool hasBounds = GetBounds(root, out Bounds bounds);
-            // Vertical: as wide as the view at least (scaled up, centered in X)
-            if (vertical && hasBounds && bounds.size.x > 0.01f && bounds.size.x < halfWidth * 2) {
-                root.localScale *= halfWidth * 2 / bounds.size.x;
+            // Vertical: fitted to the width of the view (the backgrounds are wider than it: scaled down, or up when
+            // narrower), times its scale, centered in X. Its sides are never scrolled into the view as in the runner
+            if (vertical && hasBounds && bounds.size.x > 0.01f) {
+                root.localScale *= halfWidth * 2 * Mathf.Max(scale, 0.01f) / bounds.size.x;
                 hasBounds = GetBounds(root, out bounds);
             }
             if (vertical && hasBounds)

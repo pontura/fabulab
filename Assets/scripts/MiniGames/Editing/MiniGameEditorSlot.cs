@@ -61,6 +61,12 @@ namespace MiniGames.Editing
             if (clearButton != null) clearButton.gameObject.SetActive(false);
         }
 
+        // Whether the second button can leave it empty (it changes with the mechanic: ex: the ship of the shooter is
+        // the main one, it can't be left empty). Applied on the next Show
+        public void SetClearable(bool clearable) {
+            noClear = !clearable;
+        }
+
         public void Show(MiniGameOption option) {
             view.Show(option, emptyText);
             if (clearButton != null)

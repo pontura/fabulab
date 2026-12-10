@@ -13,6 +13,24 @@ namespace MiniGames.Runner
         [SerializeField] RunnerLanes lanes = new RunnerLanes();
         [SerializeField] SwipeDetector swipe = new SwipeDetector();
         [SerializeField] RunnerObstacles obstacles = new RunnerObstacles();
+        [Tooltip("Minigame editor: slots of characters and of objects for the obstacles (each one can be left empty)")]
+        [SerializeField] int obstacleCharacterSlots = 4;
+        [SerializeField] int obstacleObjectSlots = 4;
+
+        public override bool UsesParallax => true;
+
+        // The tab "Juego": the main character or object, the obstacles and the object to collect
+        public override void DescribeParts(MiniGameConfig config, IMiniGameParts parts)
+        {
+            // One or the other: picking a character empties the object; emptying the object goes back to the character
+            parts.Character("Personaje principal", () => config.PlayerIsObject ? null : config.playerCharacterId, id => {
+                config.playerCharacterId = id;
+                config.playerObjectId = null;
+            });
+            parts.Object("Objeto principal", () => config.playerObjectId, id => config.playerObjectId = id);
+            DescribeObstacles(config, parts, "Obstáculo", obstacleCharacterSlots, obstacleObjectSlots);
+            parts.Object("Objeto agarrable", () => config.grabbableObjectId, id => config.grabbableObjectId = id);
+        }
         [SerializeField] RunnerBackground background = new RunnerBackground();
         [SerializeField] RunnerParallax parallax = new RunnerParallax();
         [SerializeField] float characterX = -2;
@@ -66,8 +84,9 @@ namespace MiniGames.Runner
         [SerializeField] float dashForwardX = 1.2f;
 
         [Header("Collision and score")]
-        [Tooltip("Horizontal distance between the character and an obstacle of the same lane that counts as a hit")]
-        [SerializeField] float hitDistance = 0.8f;
+        [Tooltip("Part of each piece of the main character or object that counts as a hit (1 = the whole piece; less " +
+                 "forgives the edges). It touches an obstacle of its lane when a piece of it touches a piece of the obstacle")]
+        [SerializeField] float pieceHitFactor = 0.85f;
         [Tooltip("Height over the feet of the main character where the points won are shown (\"+50\"), at its scale")]
         [SerializeField] float pointsHeight = 2.5f;
         // The points are the same for every minigame: MiniGameScoring
@@ -86,6 +105,9 @@ namespace MiniGames.Runner
         Transform playerObject;     // the object inside its pivot (null when it is a character)
         SortingGroup playerSorting;
         float baseScale;
+        // The pieces of the main one (objects: its items; characters: all their sprites), measured every frame
+        SpriteRenderer[] playerPieces;
+        readonly HitShape playerShape = new HitShape();
 
         int lane;
         float fromY, toY;
@@ -256,6 +278,8 @@ namespace MiniGames.Runner
                 baseScale = player.localScale.x * scaleFactor;
             }
             playerSorting = DepthSortedGroup.AddTo(player.gameObject);
+            playerPieces = null;
+            playerShape.Clear();
 
             obstacles.Init(stage, lanes, GetObstacleIds());
 
@@ -313,20 +337,21 @@ namespace MiniGames.Runner
             parallax.Tick(step, background.LoopLeft, background.LoopRight);
 
             // During the dash it goes through the characters, but an object kills it anyway
+            MeasurePlayer();
             int currentLane = GetCurrentLane();
-            if (obstacles.Hits(currentLane, CharacterX, hitDistance, IsDashing, out CharacterManager hitCharacter)) {
+            if (obstacles.Hits(currentLane, playerShape, IsDashing, out CharacterManager hitCharacter)) {
                 OnHit(hitCharacter);
                 return;
             }
             // Going through characters with the dash: points (and their animation, if it has one)
             if (IsDashing)
-                obstacles.Dash(currentLane, CharacterX, hitDistance, c => {
+                obstacles.Dash(currentLane, playerShape, c => {
                     AddPoints(MiniGameScoring.DashHit);
                     if (!string.IsNullOrEmpty(characterDashedAnim))
                         c.SetAnim(characterDashedAnim);
                 });
             // The grabbables it goes through are collected
-            obstacles.Collect(currentLane, CharacterX, hitDistance, position => {
+            obstacles.Collect(currentLane, playerShape, position => {
                 AddPoints(MiniGameScoring.Grabbable);
                 stage.PlayEffect(MiniGameEffect.Grab, position, EffectScale);
             });
@@ -339,6 +364,16 @@ namespace MiniGames.Runner
             }
             if (background.ReachedEnd(CharacterX))
                 OnLevelEnd();
+        }
+
+        // Where the pieces of the main one are drawn now. An object looks for its items every frame (they load later)
+        void MeasurePlayer()
+        {
+            if (playerObject != null || playerPieces == null || playerPieces.Length == 0)
+                playerPieces = playerObject != null
+                    ? BottomPivot.GetRenderers(playerObject, itemsOnly: true)
+                    : BottomPivot.GetRenderers(player, itemsOnly: false);
+            playerShape.Measure(playerPieces, pieceHitFactor);
         }
 
         // --- Score (MiniGameScoring): the distance traveled + the bonus points ---
