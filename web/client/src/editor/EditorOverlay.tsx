@@ -6,8 +6,9 @@ import { UnityAppOverlay } from '../common/UnityAppOverlay'
 const EDITOR_URL = import.meta.env.VITE_EDITOR_URL || asset('editor/index.html')
 
 // What the editor opens (WebEditorController.WorkType). Without id it creates a new one.
-// minigame: always with id; editing one of another user saves a copy (the originals are made in the Unity editor)
-export type EditorWorkType = 'story' | 'character' | 'object' | 'background' | 'minigame'
+// minigame: always with id; editing one of another user saves a copy (the originals are made in the Unity editor).
+// storygame: plays a story game (games/{id}, ex: como_termina), with its id
+export type EditorWorkType = 'story' | 'character' | 'object' | 'background' | 'minigame' | 'storygame'
 
 export interface EditorRequest {
   type: EditorWorkType

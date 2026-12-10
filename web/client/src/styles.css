@@ -855,6 +855,176 @@ button.story-thumb:focus-visible {
   outline-offset: 2px;
 }
 
+/* ---------- Best score and ranking of the minigame being played (MiniGameRanking) ---------- */
+
+/* Over the game, under the close button, folded by default (windows without room next to the player) */
+.minigame-ranking {
+  position: absolute;
+  top: calc(max(16px, env(safe-area-inset-top)) + 64px);
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 2;
+  width: min(300px, calc(100vw - 32px));
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  color: var(--text);
+}
+
+.minigame-ranking-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.minigame-hiscore {
+  flex: 1;
+  min-width: 0;
+}
+
+.minigame-hiscore-label {
+  display: block;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.minigame-hiscore-value {
+  display: inline-block;
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--title);
+}
+
+.minigame-hiscore-result {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.minigame-hiscore-result:empty {
+  display: none;
+}
+
+.minigame-ranking.is-new .minigame-hiscore-value,
+.minigame-ranking.is-new .minigame-hiscore-result {
+  color: var(--primary);
+}
+
+.minigame-ranking.is-new .minigame-hiscore-value {
+  animation: minigame-hiscore-pop 0.5s ease-out;
+}
+
+@keyframes minigame-hiscore-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.2); }
+  100% { transform: scale(1); }
+}
+
+.minigame-ranking.is-expanded .minigame-ranking-toggle svg {
+  transform: rotate(180deg);
+}
+
+.minigame-ranking-body {
+  margin-top: 14px;
+}
+
+.minigame-ranking:not(.is-expanded) .minigame-ranking-body {
+  display: none;
+}
+
+.minigame-ranking-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.minigame-ranking-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+
+.minigame-ranking-row.is-me {
+  background: rgba(242, 104, 42, 0.12);
+}
+
+.minigame-ranking-position {
+  width: 22px;
+  flex-shrink: 0;
+  text-align: right;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.minigame-ranking-avatar {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.minigame-ranking-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--title);
+}
+
+.minigame-ranking-row.is-me .minigame-ranking-name,
+.minigame-ranking-score {
+  font-weight: 700;
+}
+
+.minigame-ranking-score {
+  flex-shrink: 0;
+  color: var(--title);
+}
+
+.minigame-ranking-note {
+  margin: 10px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Wide windows: the column at the right of the player, always open, under the close button */
+@media (min-aspect-ratio: 17/10) {
+  .minigame-ranking {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: calc((100vw - 100vh) / 2);
+    max-height: none;
+    padding: calc(max(16px, env(safe-area-inset-top)) + 76px) 28px 32px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .minigame-ranking-toggle {
+    display: none;
+  }
+
+  .minigame-ranking:not(.is-expanded) .minigame-ranking-body {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minigame-ranking.is-new .minigame-hiscore-value {
+    animation: none;
+  }
+}
+
 @media (hover: none) {
   .story-play {
     opacity: 0.9;
@@ -1415,3 +1585,166 @@ button.story-thumb.create-thumb:hover {
   }
 }
 
+
+/* ---------- Search of a tab (name and tags) ---------- */
+
+.search {
+  margin-bottom: 32px;
+}
+
+.search-field {
+  position: relative;
+  max-width: 560px;
+}
+
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search-input {
+  height: 50px;
+  padding: 0 48px 0 48px;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+/* Our own clear button instead of the one of the browser */
+.search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.search-clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  transform: translateY(-50%);
+  border: none;
+  border-radius: 50%;
+  background: var(--nav-bg);
+  color: var(--title);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: var(--nav-bg-hover);
+}
+
+.search-clear:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.search-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.search-tags .chip {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+@media (max-width: 760px) {
+  .search {
+    margin-bottom: 24px;
+  }
+  .search-input {
+    height: 46px;
+    font-size: 17px;
+  }
+}
+
+/* What a story game is about, under its name */
+.card-description {
+  margin: 4px 2px 0;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* ---------- Page of a user (?user=<uid>) ---------- */
+
+.user-page-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 36px;
+}
+
+.user-page-avatar {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border: 4px solid #ffffff;
+  box-shadow: var(--shadow);
+}
+
+.user-page-avatar .user-avatar-initial {
+  font-size: 40px;
+}
+
+.user-page-name {
+  margin: 0;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 32px;
+  color: var(--title);
+  overflow-wrap: anywhere;
+}
+
+/* A creator of the popup that opens its page */
+.creators-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  margin: -6px;
+  padding: 6px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.creators-link:hover {
+  background: var(--nav-bg);
+}
+
+.creators-link:hover .creators-name {
+  color: var(--primary);
+}
+
+.creators-link:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 0;
+}
+
+@media (max-width: 760px) {
+  .user-page-avatar {
+    width: 72px;
+    height: 72px;
+  }
+  .user-page-name {
+    font-size: 26px;
+  }
+}

@@ -1,9 +1,16 @@
+import { useCallback, useEffect, useState } from 'react'
 import { asset } from '../common/asset'
 import { UnityAppOverlay } from '../common/UnityAppOverlay'
+import { loadHiScore, type HiScoreResult } from '../data/minigameScores'
+import { auth } from '../firebase'
 import { WorkInfoPanel } from '../player/WorkInfoPanel'
+import { MiniGameRanking } from './MiniGameRanking'
 
 // The Unity WebGL build of the scene MiniGames. By default it is served by this site from public/minigames
 const MINIGAMES_URL = import.meta.env.VITE_MINIGAMES_URL || asset('minigames/index.html')
+
+// Seconds the message of the last game stays under the best score
+const RESULT_SECONDS = 8
 
 const texts = {
   missing: 'Los juegos todavía no están publicados.',
@@ -19,6 +26,52 @@ interface Props {
 
 // The minigames play with the characters and stories of the signed in user. Each opening loads Unity again
 export function MiniGamesOverlay({ gameId, onClose }: Props) {
+  // The id the best scores are kept with, told by Unity when the game opens (a mechanic opens its original)
+  const [scoreGame, setScoreGame] = useState<string | null>(null)
+  // The best score of the user. undefined: not known yet
+  const [best, setBest] = useState<number | null | undefined>(undefined)
+  // The last game, while its message is shown
+  const [result, setResult] = useState<HiScoreResult | null>(null)
+  // Read the ranking again: the user beat their best score
+  const [rankingVersion, setRankingVersion] = useState(0)
+
+  useEffect(() => {
+    setScoreGame(null)
+    setBest(undefined)
+    setResult(null)
+  }, [gameId])
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid
+    if (!scoreGame || !uid) return
+    let current = true
+    loadHiScore(scoreGame, uid)
+      .then((value) => current && setBest((known) => (known === undefined ? value : known)))
+      .catch((e) => console.error('Could not load the best score', e))
+    return () => {
+      current = false
+    }
+  }, [scoreGame])
+
+  useEffect(() => {
+    if (!result) return
+    const timer = window.setTimeout(() => setResult(null), RESULT_SECONDS * 1000)
+    return () => window.clearTimeout(timer)
+  }, [result])
+
+  const onMessage = useCallback((event: string, payload: unknown) => {
+    if (event === 'opened') {
+      const game = (payload as { game?: string } | null)?.game
+      if (game) setScoreGame(game)
+    } else if (event === 'hiscore') {
+      const r = payload as HiScoreResult
+      setBest(r.best)
+      setResult(r)
+      // Unity tells it once the new best score is saved
+      if (r.improved) setRankingVersion((v) => v + 1)
+    }
+  }, [])
+
   return (
     <UnityAppOverlay
       url={gameId ? `${MINIGAMES_URL}?game=${encodeURIComponent(gameId)}` : null}
@@ -26,8 +79,16 @@ export function MiniGamesOverlay({ gameId, onClose }: Props) {
       label="Juegos"
       texts={texts}
       onClose={onClose}
+      onMessage={onMessage}
       layout="player"
-      info={gameId && <WorkInfoPanel kind="minigame" workId={gameId} onCloseForEditor={onClose} />}
+      info={
+        gameId && (
+          <>
+            <WorkInfoPanel kind="minigame" workId={gameId} onCloseForEditor={onClose} />
+            {scoreGame && <MiniGameRanking gameId={scoreGame} best={best} result={result} version={rankingVersion} />}
+          </>
+        )
+      }
     />
   )
 }

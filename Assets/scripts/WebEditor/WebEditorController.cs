@@ -15,12 +15,13 @@ namespace WebEditor
     // app it opens one editor, given by the page URL:
     //   ?type=story|character|object|background        what to edit
     //   &id=<id>                                         edit that work of the user; without id, create a new one
+    //   ?type=storygame&id=<game id>                     play a story game (games/{id}, ex: como_termina)
     // The user is the one signed in in the web page (FirebaseRestHostSession). When the app goes back to its home
     // (back button, or after saving) the editor is over and the page is told so.
     // Messages to the page (WebEditorBridge): loading, opened, closed, error
     public class WebEditorController : MonoBehaviour
     {
-        public enum WorkType { story, character, @object, background, minigame }
+        public enum WorkType { story, character, @object, background, minigame, storygame }
 
         [Tooltip("Used when the URL has no type (to test in the Unity editor)")]
         [SerializeField] WorkType defaultType = WorkType.character;
@@ -109,6 +110,10 @@ namespace WebEditor
                 OpenMiniGame();
                 yield break;
             }
+            if (type == WorkType.storygame) {
+                yield return OpenStoryGame();
+                yield break;
+            }
             // The home does not wait for the objects of the users: an object or background to edit needs them
             if (!string.IsNullOrEmpty(id) && (type == WorkType.@object || type == WorkType.background))
                 yield return new WaitUntil(() => Data.Instance.sObjectsData.MetadataLoaded);
@@ -185,6 +190,49 @@ namespace WebEditor
                 else
                     Fail("Minigame not found: " + id);
             });
+        }
+
+        // Seconds the games and the stories are waited for, at most
+        const float MaxDataWait = 30;
+
+        // ?type=storygame&id=<game id>: the same as pressing the game in the home of the app
+        // (AllStoriesScreen.OnGameClicked): the game is set as the active one and its first template story is opened.
+        // The StoryMaker then shows the game (GameSelector) and its flow goes on as in the app
+        IEnumerator OpenStoryGame() {
+            GamesManager games = Data.Instance.gamesManager;
+            float waited = 0;
+            while (!games.done && waited < MaxDataWait) {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            GameData game = games.GetGame(id);
+            if (game == null || game.ids == null || game.ids.Count == 0) {
+                Fail("Story game not found: " + id);
+                yield break;
+            }
+            string storyId = game.ids[0].id;
+            // The template stories are public stories: their metadata may still be loading
+            while (!Data.Instance.scenesData.filmsData.Exists(x => x.id == storyId) && waited < MaxDataWait) {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            if (!Data.Instance.scenesData.filmsData.Exists(x => x.id == storyId)) {
+                Fail("Story of the game not found: " + storyId);
+                yield break;
+            }
+
+            games.OnSetActiveGame(game.id);
+            // As AllStoriesScreen.LoadingDone
+            Events.OnLoading(true);
+            UIManager.Instance.boardUI.SetEditingType(BoardUI.editingTypes.NONE);
+            Events.ShowScreen(UIManager.screenType.StoryMaker);
+            UIManager.Instance.AddBackTo(UIManager.screenType.StoryMaker, true);
+            Data.Instance.scenesData.LoadFilm(storyId);
+            yield return null;
+            yield return null;
+            StoryMakerEvents.EnableStoryEdition(games.IsEditing());
+            StoryMakerEvents.EnableInputManager(games.IsEditing());
+            WebEditorBridge.Notify("opened", Payload());
         }
 
         IEnumerator EditStory(bool own) {

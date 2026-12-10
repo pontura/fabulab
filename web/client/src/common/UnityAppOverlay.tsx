@@ -28,9 +28,11 @@ interface Props {
   layout?: 'full' | 'player'
   // player only: shown next to the frame (ex: the name and creators of the minigame)
   info?: ReactNode
+  // Every message of the build (also the ones handled here), with its payload
+  onMessage?: (event: string, payload: unknown) => void
 }
 
-export function UnityAppOverlay({ url, source, label, texts, onClose, layout = 'full', info }: Props) {
+export function UnityAppOverlay({ url, source, label, texts, onClose, layout = 'full', info, onMessage: onAppMessage }: Props) {
   const isPlayer = layout === 'player'
   const iframe = useRef<HTMLIFrameElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -94,6 +96,7 @@ export function UnityAppOverlay({ url, source, label, texts, onClose, layout = '
         return
       }
       if (data.source !== source) return
+      if (data.event) onAppMessage?.(data.event, data.payload)
       switch (data.event) {
         case 'loading':
           if (data.payload?.message) {
@@ -115,7 +118,7 @@ export function UnityAppOverlay({ url, source, label, texts, onClose, layout = '
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [url, source, label, onClose])
+  }, [url, source, label, onClose, onAppMessage])
 
   useEffect(() => {
     if (!open) return

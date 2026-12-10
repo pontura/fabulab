@@ -12,11 +12,13 @@ namespace WebMiniGames
     // the app it opens the minigame screen (MiniGameScreen), with the characters and stories of the user signed in
     // in the web page (FirebaseRestHostSession). When the app goes back to its home (back button) the minigames
     // are over and the page is told so.
-    // Messages to the page (WebMiniGamesBridge): loading, opened, closed, error
+    // Messages to the page (WebMiniGamesBridge): loading, opened ({ game }: the id its best scores are saved with),
+    // hiscore (HiScoreResult, after each game), closed, error
     public class WebMiniGamesController : MonoBehaviour
     {
         bool opened;
         bool closed;
+        MiniGameScreen screen;
 
         void Awake() {
             Events.ShowScreen += OnShowScreen;
@@ -37,6 +39,12 @@ namespace WebMiniGames
             Events.ShowScreen -= OnShowScreen;
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
+            if (screen != null)
+                screen.OnHiScoreChecked -= OnHiScoreChecked;
+        }
+
+        static void OnHiScoreChecked(HiScoreResult result) {
+            WebMiniGamesBridge.Notify("hiscore", JsonConvert.SerializeObject(result));
         }
 
         // The app shows its home once the user data is loaded (UIManager.Init), and again when the minigames are left
@@ -62,7 +70,7 @@ namespace WebMiniGames
         // (MiniGame.Id, ex: runner) to play its original of Fabulab. Without it, the one of the game of the screen
         IEnumerator OpenNextFrame() {
             yield return null;
-            MiniGameScreen screen = FindFirstObjectByType<MiniGameScreen>(FindObjectsInactive.Include);
+            screen = FindFirstObjectByType<MiniGameScreen>(FindObjectsInactive.Include);
             MiniGame game = screen != null ? screen.Game : null;
             if (game == null) {
                 Fail("The scene has no minigame");
@@ -100,6 +108,11 @@ namespace WebMiniGames
         }
 
         void Play(string gameId) {
+            // The best scores are kept by the id played: the saved minigame (also the original of a mechanic), or the
+            // mechanic while it has no original
+            screen.ScoreId = gameId;
+            screen.OnHiScoreChecked -= OnHiScoreChecked;
+            screen.OnHiScoreChecked += OnHiScoreChecked;
             // Same as the minigames button of the app
             UIManager.Instance.MiniGames();
             WebMiniGamesBridge.Notify("opened", JsonConvert.SerializeObject(new { game = gameId }));

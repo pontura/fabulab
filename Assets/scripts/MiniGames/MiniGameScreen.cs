@@ -58,6 +58,25 @@ namespace MiniGames
         [Tooltip("Seconds after losing before the final cutscene starts")]
         [SerializeField] float gameOverDelay = 1.5f;
 
+        [Header("Hi-score")]
+        [Tooltip("Optional: shown after each game, saying whether the score beat the best one of the user")]
+        [SerializeField] MinigameUIContainer hiScore;
+        [Tooltip("{0}: the new best score")]
+        [SerializeField] string newHiScoreText = "NEW HI-SCORE! {0}";
+        [Tooltip("{0}: the best score, not beaten")]
+        [SerializeField] string hiScoreText = "HI-SCORE: {0}";
+
+        // The id the best scores of this minigame are saved with (the saved minigame, or the mechanic). Null: the
+        // scores are not saved (ex: the app, the minigame editor)
+        public string ScoreId { get; set; }
+
+        // Called after each game once the best score was checked (and saved, if it was beaten)
+        public event System.Action<HiScoreResult> OnHiScoreChecked;
+
+        string hiScoreMessage;
+        // Each check: an answer of an older one is ignored
+        int hiScoreRequest;
+
         // Used when the user has no characters (same template used to create a new character)
         [SerializeField] string defaultCharacterId = "-On3wQ6Vy9jnpMtTTgWb";
 
@@ -132,6 +151,8 @@ namespace MiniGames
         void Close()
         {
             step = Step.Closed;
+            hiScoreRequest++;
+            hiScoreMessage = null;
             CancelInvoke();
             StopAllCoroutines();
             miniGame.OnScoreChanged -= OnScoreChanged;
@@ -178,9 +199,8 @@ namespace MiniGames
 
             string storyId = miniGame.IntroStoryId;
             if (MiniGameCutscene.Exists(storyId)) {
-                stage.SetRendering(false);
-                ShowMovieView(true);
-                cutscene.Load(storyId, view);
+                // What was shown stays until the story is ready (no loading panel between the steps)
+                cutscene.Load(storyId, view, ShowCutsceneView);
             } else {
                 // Without an intro story, PLAY is shown over the empty stage and starts the game
                 if (!string.IsNullOrEmpty(storyId))
@@ -216,6 +236,8 @@ namespace MiniGames
         // 3. Game
         void StartGame()
         {
+            hiScoreRequest++;
+            hiScoreMessage = null;
             SetStep(Step.Playing);
             stage.Clear();
             stage.ResetBackgroundColor();
@@ -230,7 +252,55 @@ namespace MiniGames
             // Lost: the score is hidden at once (reaching the end of the level keeps it)
             if (!miniGame.Won && score != null)
                 score.gameObject.SetActive(false);
+            CheckHiScore(_score);
             Invoke(nameof(StartOutro), gameOverDelay);
+        }
+
+        // Compares the score with the best one saved of the user (read again: it could have changed elsewhere),
+        // saves it if it is better and says so
+        void CheckHiScore(int newScore)
+        {
+            string gameId = ScoreId;
+            if (string.IsNullOrEmpty(gameId)) return;
+            int request = ++hiScoreRequest;
+            MiniGamesData.LoadHiScore(gameId, (ok, previous) => {
+                if (request != hiScoreRequest) return;
+                if (!ok) {
+                    Debug.LogWarning("MiniGameScreen: the best score could not be read, the new one is not saved");
+                    return;
+                }
+                if (previous.HasValue && newScore <= previous.Value) {
+                    ShowHiScore(new HiScoreResult(gameId, newScore, previous, false));
+                    return;
+                }
+                MiniGamesData.SaveHiScore(gameId, newScore, saved => {
+                    if (request != hiScoreRequest) return;
+                    if (!saved) {
+                        // Not saved: the best one is still the previous one (if any)
+                        if (previous.HasValue)
+                            ShowHiScore(new HiScoreResult(gameId, newScore, previous, false));
+                        return;
+                    }
+                    ShowHiScore(new HiScoreResult(gameId, newScore, previous, true));
+                });
+            });
+        }
+
+        void ShowHiScore(HiScoreResult result)
+        {
+            hiScoreMessage = string.Format(result.improved ? newHiScoreText : hiScoreText, result.best);
+            UpdateHiScoreView();
+            OnHiScoreChecked?.Invoke(result);
+        }
+
+        // Shown at the end of the game and in its final cutscene
+        void UpdateHiScoreView()
+        {
+            if (hiScore == null) return;
+            bool show = hiScoreMessage != null && (step == Step.Playing || step == Step.Outro);
+            hiScore.gameObject.SetActive(show);
+            if (show && hiScore.fieldTitle != null)
+                hiScore.fieldTitle.text = hiScoreMessage;
         }
 
         // 4. Final cutscene
@@ -247,10 +317,9 @@ namespace MiniGames
                     Debug.LogWarning("MiniGameScreen: final story not found: " + storyId);
                 return;
             }
-            stage.SetRendering(false);
-            ShowMovieView(true);
-            // When it ends, back to the poster with PLAY (GAME OVER skips it)
-            cutscene.Play(storyId, view, EndOutro);
+            // The game stays shown until the story is ready. When it ends, back to the poster with PLAY
+            // (GAME OVER skips it)
+            cutscene.Play(storyId, view, EndOutro, ShowCutsceneView);
         }
 
         void EndOutro()
@@ -267,6 +336,14 @@ namespace MiniGames
             // The cutscenes add the StoryMaker screen to the back history: back from here goes home
             UIManager.Instance.AddBackTo(UIManager.screenType.Home, true);
             UIManager.Instance.AddBackTo(UIManager.screenType.MiniGame);
+        }
+
+        // The loaded cutscene has its first frame ready: it replaces the game
+        void ShowCutsceneView()
+        {
+            if (step == Step.Closed) return;
+            stage.SetRendering(false);
+            ShowMovieView(true);
         }
 
         // Shows the stories RawImage or the game RawImage
@@ -290,6 +367,7 @@ namespace MiniGames
                 actionLabel.text = text;
             if (score != null)
                 score.gameObject.SetActive(step == Step.Playing || (step == Step.Outro && miniGame.Won));
+            UpdateHiScoreView();
         }
 
         void OnPointsWon(int points, Vector3 worldPosition)
@@ -329,6 +407,28 @@ namespace MiniGames
         {
             if (step != Step.Closed && stage != null)
                 stage.Close();
+        }
+    }
+
+    // How a game went against the best score of the user
+    public class HiScoreResult
+    {
+        public string game;
+        public int score;
+        // The best one before this game (null: there was none)
+        public int? previous;
+        // The score is the new best one (saved)
+        public bool improved;
+        // The best one now
+        public int best;
+
+        public HiScoreResult(string game, int score, int? previous, bool improved)
+        {
+            this.game = game;
+            this.score = score;
+            this.previous = previous;
+            this.improved = improved;
+            best = improved || !previous.HasValue ? score : previous.Value;
         }
     }
 }

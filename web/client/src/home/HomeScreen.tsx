@@ -26,23 +26,37 @@ import { LikesProvider } from './LikesContext'
 import type { ManagedKind } from '../data/workActions'
 import { CreateCard, WorkCard } from './WorkCard'
 import { WorkInfoDialog, type ManagedWork } from './WorkInfoDialog'
+import { SearchBar } from './SearchBar'
+import { StoryGameCard } from './StoryGameCard'
+import { UserPage } from './UserPage'
+import { loadStoryGames, type StoryGameMeta } from '../data/storyGames'
+import { makeSearchFilter, useTags } from './search'
 
 type Tab = 'home' | 'stories' | 'characters' | 'objects' | 'games'
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'home', label: 'Home' },
+  { id: 'games', label: 'Juegos' },
   { id: 'stories', label: 'Historias' },
   { id: 'characters', label: 'Personajes' },
   { id: 'objects', label: 'Objetos' },
-  { id: 'games', label: 'Juegos' },
 ]
+
+// The tags the search of each tab offers (null: no search, or works without tags)
+const tabTags: Record<Tab, ManagedKind | null> = {
+  home: null,
+  stories: 'stories',
+  characters: 'characters',
+  objects: 'so',
+  games: null,
+}
 
 // Stable loaders: CardSection loads again when its loader changes
 const loadCharacters = () => loadPublicWorks('characters')
 const loadObjects = () => loadPublicWorks('so').then((all) => all.filter((o) => o.type === ObjectType.generic))
 const loadBackgrounds = () =>
   loadPublicWorks('so').then((all) => all.filter((o) => o.type === ObjectType.background))
-const itemKey = (item: StoryMeta | WorkMeta | MiniGameMeta) => item.id
+const itemKey = (item: StoryMeta | WorkMeta | MiniGameMeta | StoryGameMeta) => item.id
 
 // Why a guest must sign in, by what it tried to do
 const signInReasons: Record<EditorRequest['type'], string> = {
@@ -51,6 +65,7 @@ const signInReasons: Record<EditorRequest['type'], string> = {
   object: 'Ingresá o registrate para crear tus objetos',
   background: 'Ingresá o registrate para crear tus fondos',
   minigame: 'Ingresá o registrate para hacer tus juegos',
+  storygame: 'Ingresá o registrate para jugar',
 }
 
 // The popup of a work of the user: what it is, how the editor opens it and the work
@@ -82,9 +97,22 @@ export function HomeScreen({ session }: Props) {
   const [managed, setManaged] = useState<ManagedRequest | null>(null)
   // The game being played lives in the URL (?minigame=<id>), so it can be shared by copying the link
   const { value: miniGameId, open: openMiniGame, close: closeMiniGames } = useUrlParam('minigame')
+  // The page of a user (?user=<uid>), shown instead of the tabs: it can be shared by copying the link
+  const { value: userPageId, open: openUser, close: closeUserPage } = useUrlParam('user')
   // Changes when the editor closes or the user changes: the sections load again
   const [dataVersion, setDataVersion] = useState(0)
   const name = profile?.username || user?.email || ''
+  // The search of the tab (all but the home): it filters all its sections by name and tags
+  const [searchText, setSearchText] = useState('')
+  const [searchTags, setSearchTags] = useState<string[]>([])
+  const tags = useTags(tabTags[tab])
+  const filter = useMemo(() => makeSearchFilter(searchText, searchTags, tags), [searchText, searchTags, tags])
+
+  // Another tab: a new search
+  useEffect(() => {
+    setSearchText('')
+    setSearchTags([])
+  }, [tab])
 
   // Creating or editing needs an account: guests are asked to sign in first
   const openEditor = useCallback(
@@ -129,7 +157,7 @@ export function HomeScreen({ session }: Props) {
     setDataVersion((v) => v + 1)
   }, [])
 
-  const homeActions = useMemo(() => ({ uid, openEditor }), [uid, openEditor])
+  const homeActions = useMemo(() => ({ uid, openEditor, openUser }), [uid, openEditor, openUser])
 
   // A guest that tries to like something
   const askSignInToLike = useCallback(() => setSignInPrompt({ reason: 'Ingresá o registrate para dar me gusta' }), [])
@@ -169,6 +197,11 @@ export function HomeScreen({ session }: Props) {
     />
   )
 
+  // A story game (ex: "¿Cómo termina?") is played in the editor: the user finishes its stories
+  const renderStoryGame = (game: StoryGameMeta) => (
+    <StoryGameCard game={game} onPlay={() => openEditor({ type: 'storygame', id: game.id })} />
+  )
+
   const playStory = (story: StoryMeta) => (
     <WorkCard {...story} folder="stories" action="play" onOpen={() => openStory(story.id)} />
   )
@@ -185,9 +218,12 @@ export function HomeScreen({ session }: Props) {
             <button
               key={t.id}
               type="button"
-              className={`tab ${tab === t.id ? 'is-active' : ''}`}
-              aria-current={tab === t.id ? 'page' : undefined}
-              onClick={() => setTab(t.id)}
+              className={`tab ${!userPageId && tab === t.id ? 'is-active' : ''}`}
+              aria-current={!userPageId && tab === t.id ? 'page' : undefined}
+              onClick={() => {
+                if (userPageId) closeUserPage()
+                setTab(t.id)
+              }}
             >
               {t.label}
             </button>
@@ -195,7 +231,7 @@ export function HomeScreen({ session }: Props) {
         </nav>
 
         {uid ? (
-          <UserMenu uid={uid} name={name} />
+          <UserMenu uid={uid} name={name} onOpenPage={() => openUser(uid)} />
         ) : (
           <button type="button" className="button button-primary header-login" onClick={() => setSignInPrompt({})}>
             Ingresar
@@ -204,6 +240,20 @@ export function HomeScreen({ session }: Props) {
       </header>
 
       <main className="app-content" key={dataVersion}>
+        {userPageId ? (
+          <UserPage uid={userPageId} renderMiniGame={renderPublicMiniGame} renderStory={playStory} />
+        ) : (
+        <>
+        {tab !== 'home' && (
+          <SearchBar
+            text={searchText}
+            onTextChange={setSearchText}
+            tags={tags}
+            chosenTags={searchTags}
+            onChosenTagsChange={setSearchTags}
+          />
+        )}
+
         {tab === 'home' && (
           <>
             <CardSection
@@ -212,6 +262,13 @@ export function HomeScreen({ session }: Props) {
               getKey={itemKey}
               renderCard={renderPublicMiniGame}
               emptyMessage="Todavía no hay juegos publicados."
+            />
+            <CardSection
+              title="Juegos de historias"
+              load={loadStoryGames}
+              getKey={itemKey}
+              renderCard={renderStoryGame}
+              emptyMessage="Todavía no hay juegos de historias."
             />
             <CardSection
               title="Juegos de la comunidad"
@@ -233,6 +290,7 @@ export function HomeScreen({ session }: Props) {
         {tab === 'stories' && (
           <>
             <CardSection
+              filter={filter}
               title="Mis historias"
               own
               load={userLoaders.stories}
@@ -250,6 +308,7 @@ export function HomeScreen({ session }: Props) {
               emptyMessage=""
             />
             <CardSection
+              filter={filter}
               title="Historias"
               load={loadFeaturedStories}
               getKey={itemKey}
@@ -262,6 +321,7 @@ export function HomeScreen({ session }: Props) {
         {tab === 'characters' && (
           <>
             <CardSection
+              filter={filter}
               title="Mis personajes"
               own
               load={userLoaders.characters}
@@ -281,6 +341,7 @@ export function HomeScreen({ session }: Props) {
               emptyMessage=""
             />
             <CardSection
+              filter={filter}
               title="Personajes"
               load={loadCharacters}
               getKey={itemKey}
@@ -293,6 +354,7 @@ export function HomeScreen({ session }: Props) {
         {tab === 'objects' && (
           <>
             <CardSection
+              filter={filter}
               title="Mis objetos"
               own
               load={userLoaders.objects}
@@ -310,6 +372,7 @@ export function HomeScreen({ session }: Props) {
               emptyMessage=""
             />
             <CardSection
+              filter={filter}
               title="Mis fondos"
               own
               load={userLoaders.backgrounds}
@@ -329,6 +392,7 @@ export function HomeScreen({ session }: Props) {
               emptyMessage=""
             />
             <CardSection
+              filter={filter}
               title="Objetos"
               load={loadObjects}
               getKey={itemKey}
@@ -336,6 +400,7 @@ export function HomeScreen({ session }: Props) {
               emptyMessage="Todavía no hay objetos publicados."
             />
             <CardSection
+              filter={filter}
               title="Fondos"
               load={loadBackgrounds}
               getKey={itemKey}
@@ -348,6 +413,7 @@ export function HomeScreen({ session }: Props) {
         {tab === 'games' && (
           <>
             <CardSection
+              filter={filter}
               title="Mis juegos"
               own
               load={userLoaders.minigames}
@@ -366,6 +432,7 @@ export function HomeScreen({ session }: Props) {
               emptyMessage="Todavía no hiciste juegos. Elegí uno de abajo y hacé tu versión."
             />
             <CardSection
+              filter={filter}
               title="Juegos de Fabulab"
               load={loadOfficialMiniGames}
               getKey={itemKey}
@@ -373,6 +440,15 @@ export function HomeScreen({ session }: Props) {
               emptyMessage="Todavía no hay juegos publicados."
             />
             <CardSection
+              filter={filter}
+              title="Juegos de historias"
+              load={loadStoryGames}
+              getKey={itemKey}
+              renderCard={renderStoryGame}
+              emptyMessage="Todavía no hay juegos de historias."
+            />
+            <CardSection
+              filter={filter}
               title="Juegos de la comunidad"
               load={loadCommunityMiniGames}
               getKey={itemKey}
@@ -380,6 +456,8 @@ export function HomeScreen({ session }: Props) {
               emptyMessage="Todavía nadie publicó su versión de un juego."
             />
           </>
+        )}
+        </>
         )}
       </main>
 
@@ -419,7 +497,7 @@ export function HomeScreen({ session }: Props) {
   )
 }
 
-function UserMenu({ uid, name }: { uid: string; name: string }) {
+function UserMenu({ uid, name, onOpenPage }: { uid: string; name: string; onOpenPage: () => void }) {
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
   const loadPicture = useCallback(() => imageUrl(uid, 'profile', uid), [uid])
@@ -457,6 +535,16 @@ function UserMenu({ uid, name }: { uid: string; name: string }) {
       </button>
       {open && (
         <div className="user-dropdown" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onOpenPage()
+            }}
+          >
+            Mi página
+          </button>
           <button type="button" role="menuitem" onClick={() => signOut()}>
             Cerrar sesión
           </button>
