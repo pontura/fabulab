@@ -34,7 +34,7 @@ namespace MiniGames
             GameObject go = UnityEngine.Object.Instantiate(prefab, parent);
             go.name = "Effect_" + effect;
             go.transform.position = worldPosition;
-            go.transform.localScale = prefab.transform.localScale * Mathf.Max(scale * size, 0.01f);
+            //go.transform.localScale = prefab.transform.localScale * Mathf.Max(scale * size, 0.01f);
 
             // Once only (some loop), scaled with the effect, and gone when the last particle dies
             float end = 0;

@@ -9670,6 +9670,11 @@ MonoBehaviour:
   backgroundColor: {r: 0.75, g: 0.9, b: 1, a: 1}
   textureSize: 1024
   characterScale: 1
+  effects:
+    crash: {fileID: 0}
+    grab: {fileID: 0}
+    size: 0.5
+    sortingOrderOffset: 1000
 --- !u!114 &1475814894
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -18316,17 +18321,13 @@ PrefabInstance:
       propertyPath: m_Name
       value: ToolsSubMenu
       objectReference: {fileID: 0}
-    - target: {fileID: 817349423574844057, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
-      propertyPath: m_IsActive
+    - target: {fileID: 4436831635216844266, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
+      propertyPath: m_AnchorMax.x
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4436831635216844266, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
-      propertyPath: m_AnchorMax.x
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4436831635216844266, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6237688465455931549, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
       propertyPath: inputManager
@@ -18414,19 +18415,19 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6579464944608422181, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
       propertyPath: m_AnchorMax.x
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6579464944608422181, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 6579464944608422181, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 3
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7992887629772516870, guid: 49c434bec151e05408d4a1344ac74aaf, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 6
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
