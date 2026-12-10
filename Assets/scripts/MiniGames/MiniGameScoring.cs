@@ -11,5 +11,7 @@ namespace MiniGames
         public const int Dash = 10;
         // Going through a character with the dash
         public const int DashHit = 25;
+        // Destroying an enemy (shooter)
+        public const int EnemyDestroyed = 30;
     }
 }

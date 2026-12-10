@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &3505085011574695011
+--- !u!1 &1936015254558655467
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -8,61 +8,37 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 8596913692984401503}
-  - component: {fileID: 520026567482243665}
-  - component: {fileID: 7618750588249633285}
+  - component: {fileID: 6970262164957526243}
+  - component: {fileID: 2867526571496944816}
   m_Layer: 0
-  m_Name: MinigameStage
+  m_Name: runner
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!4 &8596913692984401503
+--- !u!4 &6970262164957526243
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3505085011574695011}
+  m_GameObject: {fileID: 1936015254558655467}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 8596913692984401503}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &520026567482243665
+--- !u!114 &2867526571496944816
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3505085011574695011}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0ebac68e2e81c6b47b85177cd133753e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.MiniGameStage
-  characterPrefab: {fileID: 3802274368501471826, guid: 2377548430732434381b806123e03999, type: 3}
-  objectPrefab: {fileID: 1121799942507258616, guid: 6231b59529d1fa849a0bcae56c1739ad, type: 3}
-  worldPosition: {x: 0, y: -5000, z: 0}
-  cameraSize: 5
-  backgroundColor: {r: 0.75, g: 0.9, b: 1, a: 1}
-  textureSize: 1024
-  characterScale: 1
-  effects:
-    crash: {fileID: 4069233321539347086, guid: 5b322489f524a7c42bddd2afa6166edd, type: 3}
-    grab: {fileID: 4808942726541175306, guid: e020e173ef5f9214dad4f2b9f40f2b0d, type: 3}
-    sortingOrderOffset: 1000
---- !u!114 &7618750588249633285
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3505085011574695011}
+  m_GameObject: {fileID: 1936015254558655467}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c94612eaf0305694cb1ad64c9a413342, type: 3}
@@ -130,6 +106,7 @@ MonoBehaviour:
     grabbableMaxSpacing: 3
     grabbableClearance: 1.5
   background:
+    vertical: 0
     backgroundId: -P07i8BsA2lT6d2hmrmc
     startBackgroundId: 
     endBackgroundId: 
@@ -175,3 +152,166 @@ MonoBehaviour:
   guideOffsetY: 0
   guideColorA: {r: 1, g: 1, b: 1, a: 0.14117648}
   guideColorB: {r: 1, g: 1, b: 1, a: 0.0627451}
+--- !u!1 &3505085011574695011
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8596913692984401503}
+  - component: {fileID: 520026567482243665}
+  m_Layer: 0
+  m_Name: MinigameStage
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8596913692984401503
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3505085011574695011}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 6970262164957526243}
+  - {fileID: 4744266833907453234}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &520026567482243665
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3505085011574695011}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ebac68e2e81c6b47b85177cd133753e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.MiniGameStage
+  characterPrefab: {fileID: 3802274368501471826, guid: 2377548430732434381b806123e03999, type: 3}
+  objectPrefab: {fileID: 1121799942507258616, guid: 6231b59529d1fa849a0bcae56c1739ad, type: 3}
+  worldPosition: {x: 0, y: -5000, z: 0}
+  cameraSize: 5
+  backgroundColor: {r: 0.75, g: 0.9, b: 1, a: 1}
+  textureSize: 1024
+  characterScale: 1
+  effects:
+    crash: {fileID: 4069233321539347086, guid: 5b322489f524a7c42bddd2afa6166edd, type: 3}
+    grab: {fileID: 4808942726541175306, guid: e020e173ef5f9214dad4f2b9f40f2b0d, type: 3}
+    size: 0.5
+    sortingOrderOffset: 1000
+--- !u!1 &7806015478486696113
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4744266833907453234}
+  - component: {fileID: 2667883643812831878}
+  m_Layer: 0
+  m_Name: shooter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4744266833907453234
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7806015478486696113}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8596913692984401503}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2667883643812831878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7806015478486696113}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91c8fb304b435a41bb9bd16978db1aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Shooter.ShooterMiniGame
+  id: 
+  officialName: 
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  introStoryId: 
+  outroStoryId: 
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  background:
+    vertical: 1
+    backgroundId: 
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 1
+    y: 0
+    scale: 1
+    sortingOrder: -300
+    useBackgroundColor: 1
+  enemies:
+    maxPoolSize: 24
+    scale: 0.5
+    minPerSpawn: 1
+    maxPerSpawn: 3
+    firstSpawnDelay: 1.5
+    sideMargin: 0.8
+    margin: 1.5
+    hitFactor: 0.7
+    placeholderColor: {r: 0.9, g: 0.45, b: 0.35, a: 1}
+    sortingOrder: 10
+    zigzagAmplitude: 1.5
+    zigzagFrequency: 0.6
+    diveSideSpeed: 2
+    grabbableChance: 0.25
+    grabbableSpeedFactor: 0.7
+  shipStartY: -3.2
+  shipScale: 0.5
+  shipMargin: 0.6
+  dragSensitivity: 1
+  shipHitFactor: 0.5
+  invulnerableTime: 1.5
+  flyAnim: 
+  shipSortingOrder: 20
+  bulletColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  bulletSize: {x: 0.12, y: 0.4}
+  maxBullets: 40
+  scrollSpeed: 3
+  shipSpeed: 12
+  fireRate: 4
+  bulletSpeed: 12
+  spawnInterval: 1.2
+  enemySpeed: 2.5
+  enemyPattern: mixed
+  enemyLife: 1
+  lives: 3
+  levelDuration: 0
+  playerHitAnim: 
+  characterHitAnim: 
+  othersOnCrashAnim: 
+  playerScale: 1

@@ -130,27 +130,52 @@ namespace MiniGames.Runner
             defaultDashSpeed = dashSpeed;
         }
 
+        // The design of the runner in a config (created if it has none: the defaults of the game)
+        static RunnerDesign Design(MiniGameConfig config)
+        {
+            return config.runner ??= new RunnerDesign();
+        }
+
         public override void FillDefaults(MiniGameConfig config)
         {
             KeepDefaults();
-            if (config.laneCount <= 0) config.laneCount = defaultLaneCount;
-            if (config.startSpeed <= 0) config.startSpeed = defaultStartSpeed;
-            if (config.maxSpeed <= 0) config.maxSpeed = defaultMaxSpeed;
-            if (config.dashSpeed <= 0) config.dashSpeed = defaultDashSpeed;
-            if (config.playerScale <= 0) config.playerScale = 1;
-            if (config.charactersScale <= 0) config.charactersScale = 1;
-            if (config.objectsScale <= 0) config.objectsScale = 1;
-            // The objects without a scale of their own keep 0: they use the general one
+            base.FillDefaults(config);
+            RunnerDesign design = Design(config);
+            if (design.laneCount <= 0) design.laneCount = defaultLaneCount;
+            if (design.startSpeed <= 0) design.startSpeed = defaultStartSpeed;
+            if (design.maxSpeed <= 0) design.maxSpeed = defaultMaxSpeed;
+            if (design.dashSpeed <= 0) design.dashSpeed = defaultDashSpeed;
+        }
+
+        public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
+        {
+            RunnerDesign design = Design(config);
+            settings.Number("Cantidad de carriles (" + RunnerLanes.MinCount + " a " + RunnerLanes.MaxCount + ")",
+                () => design.laneCount,
+                v => design.laneCount = Mathf.Clamp(Mathf.RoundToInt(v), RunnerLanes.MinCount, RunnerLanes.MaxCount));
+            settings.Number("Velocidad inicial", () => design.startSpeed, v => { if (v > 0) design.startSpeed = v; });
+            settings.Number("Velocidad máxima", () => design.maxSpeed, v => { if (v > 0) design.maxSpeed = v; });
+            settings.Number("Duración del dash (segundos, 0 = sin dash)",
+                () => design.dashDuration, v => design.dashDuration = Mathf.Max(0, v));
+            settings.Number("Velocidad máxima del dash", () => design.dashSpeed, v => { if (v > 0) design.dashSpeed = v; });
+            settings.Number("Velocidad de los personajes (0 = caminan en el lugar)",
+                () => design.charactersSpeed, v => design.charactersSpeed = Mathf.Max(0, v));
+            settings.Animation("Animación de los personajes atravesados por el dash", "Siguen caminando",
+                () => design.characterDashedAnim, v => design.characterDashedAnim = v);
         }
 
         public override void Apply(MiniGameConfig config)
         {
             KeepDefaults();
             base.Apply(config);
-            lanes.Count = config.laneCount > 0 ? config.laneCount : defaultLaneCount;
-            startSpeed = config.startSpeed > 0 ? config.startSpeed : defaultStartSpeed;
-            maxSpeed = config.maxSpeed > 0 ? config.maxSpeed : defaultMaxSpeed;
-            dashSpeed = config.dashSpeed > 0 ? config.dashSpeed : defaultDashSpeed;
+            RunnerDesign design = config.runner ?? new RunnerDesign();
+            lanes.Count = design.laneCount > 0 ? design.laneCount : defaultLaneCount;
+            startSpeed = design.startSpeed > 0 ? design.startSpeed : defaultStartSpeed;
+            maxSpeed = design.maxSpeed > 0 ? design.maxSpeed : defaultMaxSpeed;
+            dashSpeed = design.dashSpeed > 0 ? design.dashSpeed : defaultDashSpeed;
+            dashDuration = Mathf.Max(0, design.dashDuration);
+            charactersSpeed = Mathf.Max(0, design.charactersSpeed);
+            characterDashedAnim = design.characterDashedAnim;
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
             obstacles.CharactersScale = config.charactersScale;
             obstacles.ObjectsScale = config.objectsScale;
@@ -158,11 +183,8 @@ namespace MiniGames.Runner
             background.StartBackgroundId = config.startBackgroundId;
             background.EndBackgroundId = config.endBackgroundId;
             levelDuration = Mathf.Max(0, config.levelDuration);
-            dashDuration = Mathf.Max(0, config.dashDuration);
-            charactersSpeed = Mathf.Max(0, config.charactersSpeed);
             playerHitAnim = config.playerHitAnim;
             characterHitAnim = config.characterHitAnim;
-            characterDashedAnim = config.characterDashedAnim;
             obstacles.CharactersAnim = config.charactersAnim;
             othersOnCrashAnim = config.othersOnCrashAnim;
             parallax.ObjectIds = config.parallaxObjectIds;
@@ -181,18 +203,20 @@ namespace MiniGames.Runner
             config.startBackgroundId = background.StartBackgroundId;
             config.endBackgroundId = background.EndBackgroundId;
             config.levelDuration = levelDuration;
-            config.dashDuration = dashDuration;
-            config.dashSpeed = dashSpeed;
             config.playerScale = playerScale;
             config.charactersScale = obstacles.CharactersScale;
             config.objectsScale = obstacles.ObjectsScale;
-            config.charactersSpeed = charactersSpeed;
-            config.laneCount = lanes.Count;
-            config.startSpeed = startSpeed;
-            config.maxSpeed = maxSpeed;
+            config.runner = new RunnerDesign {
+                laneCount = lanes.Count,
+                startSpeed = startSpeed,
+                maxSpeed = maxSpeed,
+                dashDuration = dashDuration,
+                dashSpeed = dashSpeed,
+                charactersSpeed = charactersSpeed,
+                characterDashedAnim = characterDashedAnim
+            };
             config.playerHitAnim = playerHitAnim;
             config.characterHitAnim = characterHitAnim;
-            config.characterDashedAnim = characterDashedAnim;
             config.charactersAnim = obstacles.CharactersAnim;
             config.othersOnCrashAnim = othersOnCrashAnim;
             config.parallaxObjectIds = new List<string>(parallax.ObjectIds);

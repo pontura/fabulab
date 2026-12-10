@@ -16,6 +16,10 @@ namespace WebMiniGames
     // hiscore (HiScoreResult, after each game), closed, error
     public class WebMiniGamesController : MonoBehaviour
     {
+        [Tooltip("Unity editor only (there is no URL there): what ?game=<id> would ask, ex: shooter, or the id of a saved " +
+                 "minigame. Empty: the default game of the MiniGameScreen")]
+        [SerializeField] string gameInEditor;
+
         bool opened;
         bool closed;
         MiniGameScreen screen;
@@ -67,42 +71,49 @@ namespace WebMiniGames
         }
 
         // The game asked by the page (?game=<id>): a minigame saved by a user (MiniGamesData), or the id of a mechanic
-        // (MiniGame.Id, ex: runner) to play its original of Fabulab. Without it, the one of the game of the screen
+        // (MiniGame.Id, ex: runner) to play its original of Fabulab. Without it, the default game of the screen.
+        // The build has every mechanic: the screen plays the one of the minigame
         IEnumerator OpenNextFrame() {
             yield return null;
             screen = FindFirstObjectByType<MiniGameScreen>(FindObjectsInactive.Include);
-            MiniGame game = screen != null ? screen.Game : null;
-            if (game == null) {
+            if (screen == null || screen.Game == null) {
                 Fail("The scene has no minigame");
                 yield break;
             }
             string asked = GetUrlParameter("game");
+#if UNITY_EDITOR
+            if (string.IsNullOrEmpty(asked))
+                asked = gameInEditor;
+#endif
             Step("Cargando el juego…");
-            if (string.IsNullOrEmpty(asked) || asked == game.Id) {
-                // The id of the mechanic: its original of Fabulab. Until there is one, what the inspector sets
-                MiniGamesData.FindOfficial(game.Id, official => {
+            string mechanic = string.IsNullOrEmpty(asked) ? screen.Game.Id : asked;
+            if (screen.SelectGame(mechanic)) {
+                // The id of a mechanic: its original of Fabulab. Until there is one, what the inspector sets
+                MiniGamesData.FindOfficial(mechanic, official => {
                     if (official == null) {
-                        Play(game.Id);
+                        Play(mechanic);
                         return;
                     }
-                    LoadAndPlay(game, official.id);
+                    LoadAndPlay(official.id);
                 });
                 yield break;
             }
-            LoadAndPlay(game, asked);
+            LoadAndPlay(asked);
         }
 
-        void LoadAndPlay(MiniGame game, string asked) {
+        void LoadAndPlay(string asked) {
             MiniGamesData.Load(asked, (meta, config) => {
                 if (meta == null || config == null) {
                     Fail("Minigame not found: " + asked);
                     return;
                 }
-                if (!string.IsNullOrEmpty(config.mechanic) && config.mechanic != game.Id) {
-                    Fail("The minigame " + asked + " is a " + config.mechanic + ", this build plays " + game.Id);
+                // Saved before there were several mechanics: the default one
+                string mechanic = string.IsNullOrEmpty(config.mechanic) ? screen.Game.Id : config.mechanic;
+                if (!screen.SelectGame(mechanic)) {
+                    Fail("The minigame " + asked + " is a " + mechanic + ", this build has no such mechanic");
                     return;
                 }
-                game.Apply(config);
+                screen.Game.Apply(config);
                 Play(asked);
             });
         }

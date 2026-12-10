@@ -21,10 +21,49 @@ namespace MiniGames
         [SerializeField] RawImage view;
         [Tooltip("Shows the game")]
         [SerializeField] RawImage gameview;
+        [Tooltip("The game played when nothing asks for a mechanic (and the one played now, once one is selected)")]
         [SerializeField] MiniGame miniGame;
+        [Tooltip("The other mechanics of the build (one MiniGame each): SelectGame plays the one of a minigame")]
+        [SerializeField] List<MiniGame> otherGames = new List<MiniGame>();
 
         public MiniGame Game => miniGame;
         public MiniGameStage Stage => stage;
+
+        // Every mechanic of the build
+        public IEnumerable<MiniGame> Games
+        {
+            get
+            {
+                List<MiniGame> all = new List<MiniGame>();
+                if (miniGame != null) all.Add(miniGame);
+                foreach (MiniGame g in otherGames)
+                    if (g != null && !all.Contains(g)) all.Add(g);
+                return all;
+            }
+        }
+
+        // The game of a mechanic (MiniGame.Id). Null: the build has none
+        public MiniGame FindGame(string mechanic)
+        {
+            foreach (MiniGame g in Games)
+                if (g.Id == mechanic) return g;
+            return null;
+        }
+
+        // From now on Game is the one of this mechanic. Only while the screen is closed. False: the build has none
+        public bool SelectGame(string mechanic)
+        {
+            MiniGame found = FindGame(mechanic);
+            if (found == null) return false;
+            if (found == miniGame) return true;
+            if (step != Step.Closed) {
+                Debug.LogError("MiniGameScreen: the mechanic cannot change while the screen is open");
+                return false;
+            }
+            miniGame.Stop();
+            miniGame = found;
+            return true;
+        }
 
         // A picture of what the screen shows now (the poster or a cutscene, or the game). Null when it is closed
         public Texture2D CaptureView()

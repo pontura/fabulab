@@ -438,8 +438,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -35.090805, y: -40.62}
-  m_SizeDelta: {x: 59.7843, y: 17.8788}
+  m_AnchoredPosition: {x: -79.513115, y: -23.9086}
+  m_SizeDelta: {x: 148.629, y: 36.4141}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &23955201
 MonoBehaviour:
@@ -468,7 +468,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.023529414, g: 0.3803922, b: 0.5882353, a: 1}
+  m_Color: {r: 0, g: 0, b: 0, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -522,6 +522,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 255f64b0187670a48b99de3fe30fb29e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WebMiniGames.WebMiniGamesController
+  gameInEditor: P8Vl5Sk1wWaPyEVLClY
 --- !u!4 &51199230
 Transform:
   m_ObjectHideFlags: 0
@@ -2693,7 +2694,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 12
+  m_fontSize: 26.05
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -4316,7 +4317,10 @@ MonoBehaviour:
   stage: {fileID: 1475814893}
   view: {fileID: 2014084402}
   gameview: {fileID: 1058677219}
-  miniGame: {fileID: 1475814894}
+  miniGame: {fileID: 5192142021752994677}
+  otherGames:
+  - {fileID: 5192142021752994675}
+  - {fileID: 5192142021752994677}
   actionButton: {fileID: 1080929627}
   actionLabel: {fileID: 1080929626}
   playText: PLAY
@@ -7681,7 +7685,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 16.15
+  m_fontSize: 26.05
   m_fontSizeBase: 24
   m_fontWeight: 400
   m_enableAutoSizing: 1
@@ -9224,8 +9228,8 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 1630518182}
   - {fileID: 23955200}
+  - {fileID: 1630518182}
   - {fileID: 1080929625}
   m_Father: {fileID: 283702118}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -9944,17 +9948,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ebac68e2e81c6b47b85177cd133753e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MiniGames.MiniGameStage
---- !u!114 &1475814894 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 7618750588249633285, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
-  m_PrefabInstance: {fileID: 5192142021752994673}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c94612eaf0305694cb1ad64c9a413342, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Runner.RunnerMiniGame
 --- !u!1 &1480540782 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1920605327394410553, guid: b1856c14e3ceef14b9f7d1e36c285c4b, type: 3}
@@ -10607,8 +10600,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -44.2562, y: -17.3804}
-  m_SizeDelta: {x: 78.1152, y: 23.3608}
+  m_AnchoredPosition: {x: -44.256195, y: -23.9077}
+  m_SizeDelta: {x: 78.1152, y: 36.4154}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1630518183
 MonoBehaviour:
@@ -17575,6 +17568,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1490289678}
     m_Modifications:
+    - target: {fileID: 2667883643812831878, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: officialName
+      value: Naves
+      objectReference: {fileID: 0}
+    - target: {fileID: 2667883643812831878, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: bulletColor.b
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2667883643812831878, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: bulletColor.g
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2667883643812831878, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: bulletColor.r
+      value: 0.9069853
+      objectReference: {fileID: 0}
+    - target: {fileID: 2667883643812831878, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: levelDuration
+      value: 80
+      objectReference: {fileID: 0}
     - target: {fileID: 3505085011574695011, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
       propertyPath: m_Name
       value: MinigameStage
@@ -17624,6 +17637,28 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+--- !u!114 &5192142021752994675 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2867526571496944816, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+  m_PrefabInstance: {fileID: 5192142021752994673}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c94612eaf0305694cb1ad64c9a413342, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Runner.RunnerMiniGame
+--- !u!114 &5192142021752994677 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2667883643812831878, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+  m_PrefabInstance: {fileID: 5192142021752994673}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91c8fb304b435a41bb9bd16978db1aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Shooter.ShooterMiniGame
 --- !u!224 &5212036102637768286
 RectTransform:
   m_ObjectHideFlags: 0

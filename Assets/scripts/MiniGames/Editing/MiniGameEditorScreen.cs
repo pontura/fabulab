@@ -231,11 +231,15 @@ namespace MiniGames.Editing
             meta = openedMeta;
             config = openedConfig.Clone();
             this.openedConfig = openedConfig.Clone();
+            // The game of its mechanic plays the preview (the build has every mechanic)
+            if (GameScreen != null && !string.IsNullOrEmpty(config.mechanic) && !GameScreen.SelectGame(config.mechanic))
+                Debug.LogError("[MiniGameEditor] This build has no mechanic " + config.mechanic + ": the preview plays " + Game?.Id);
             if (string.IsNullOrEmpty(config.mechanic) && Game != null)
                 config.mechanic = Game.Id;
             // The values it does not have (saved before they existed) show the ones the game plays with
             if (Game != null)
                 Game.FillDefaults(config);
+            CreateMechanicSettings();
             newThumb = null;
             if (nameField != null) nameField.SetTextWithoutNotify(meta != null && !string.IsNullOrEmpty(meta.name) ? meta.name : defaultName);
             if (publicToggle != null) publicToggle.SetIsOnWithoutNotify(meta == null || meta.isPublic);
@@ -462,26 +466,19 @@ namespace MiniGames.Editing
         }
 
         readonly List<Setting> settings = new List<Setting>();
+        // The ones of the game design of the mechanic being edited (MiniGame.DescribeSettings): made again when a
+        // minigame opens, in their own place after the length of the level
+        readonly List<Setting> mechanicSettings = new List<Setting>();
+        Setting levelDurationSetting;
 
-        // One copy of the template per setting. To add a setting: one more AddSetting / AddNumberSetting here
+        // One copy of the template per setting. The ones every mechanic has are here; the game design of each one is
+        // added by the mechanic (CreateMechanicSettings)
         void CreateSettings() {
             if (settingTemplate == null) return;
             settingTemplate.gameObject.SetActive(false);
 
-            AddNumberSetting("Duración del nivel (segundos, 0 = infinito)",
+            levelDurationSetting = AddNumberSetting("Duración del nivel (segundos, 0 = infinito)",
                 () => config.levelDuration, v => config.levelDuration = Mathf.Max(0, v), affectsPreview: true);
-            AddNumberSetting("Cantidad de carriles (" + Runner.RunnerLanes.MinCount + " a " + Runner.RunnerLanes.MaxCount + ")",
-                () => config.laneCount,
-                v => config.laneCount = Mathf.Clamp(Mathf.RoundToInt(v), Runner.RunnerLanes.MinCount, Runner.RunnerLanes.MaxCount),
-                affectsPreview: true);
-            AddNumberSetting("Velocidad inicial",
-                () => config.startSpeed, v => { if (v > 0) config.startSpeed = v; }, affectsPreview: true);
-            AddNumberSetting("Velocidad máxima",
-                () => config.maxSpeed, v => { if (v > 0) config.maxSpeed = v; }, affectsPreview: true);
-            AddNumberSetting("Duración del dash (segundos, 0 = sin dash)",
-                () => config.dashDuration, v => config.dashDuration = Mathf.Max(0, v), affectsPreview: true);
-            AddNumberSetting("Velocidad máxima del dash",
-                () => config.dashSpeed, v => { if (v > 0) config.dashSpeed = v; }, affectsPreview: true);
             AddNumberSetting("Escala del personaje principal (1 = normal)",
                 () => config.playerScale, v => { if (v > 0) config.playerScale = v; }, affectsPreview: true);
             AddNumberSetting("Escala de los personajes (1 = normal)",
@@ -490,8 +487,6 @@ namespace MiniGames.Editing
             AddNumberSetting("Escala de los objetos (1 = normal)",
                 () => config.objectsScale, v => { if (v > 0 && !Mathf.Approximately(v, config.objectsScale)) { config.objectsScale = v; RefreshAll(); } },
                 affectsPreview: true);
-            AddNumberSetting("Velocidad de los personajes (0 = caminan en el lugar)",
-                () => config.charactersSpeed, v => config.charactersSpeed = Mathf.Max(0, v), affectsPreview: true);
             AddAnimationSetting("Animación por defecto de los personajes", "Caminar",
                 () => config.charactersAnim, v => config.charactersAnim = v);
             AddAnimationSetting("Animación al chocar", "Choque",
@@ -500,8 +495,6 @@ namespace MiniGames.Editing
                 () => config.characterHitAnim, v => config.characterHitAnim = v);
             AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
                 () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v);
-            AddAnimationSetting("Animación de los personajes atravesados por el dash", "Siguen caminando",
-                () => config.characterDashedAnim, v => config.characterDashedAnim = v);
             AddColorSetting("Color de fondo de la UI",
                 () => config.uiBackgroundColor, v => config.uiBackgroundColor = v);
             AddColorSetting("Color del texto de la UI",
@@ -535,7 +528,7 @@ namespace MiniGames.Editing
 
         // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
         // The first option is the default one (saved empty)
-        void AddAnimationSetting(string title, string defaultLabel, Func<string> get, Action<string> set) {
+        Setting AddAnimationSetting(string title, string defaultLabel, Func<string> get, Action<string> set) {
             List<string> labels = new List<string> { defaultLabel };
             List<string> values = new List<string> { "" };
             foreach (CharacterAnimsManager.AnimData anim in Data.Instance.characterAnimsManager.all) {
@@ -543,7 +536,7 @@ namespace MiniGames.Editing
                 labels.Add(string.IsNullOrEmpty(anim.name) ? anim.clip.name : anim.name);
                 values.Add(anim.clip.name);
             }
-            AddSetting(title, () => get() ?? "",
+            return AddSetting(title, () => get() ?? "",
                 value => {
                     if (value == (get() ?? "")) return false;
                     set(value);
@@ -554,8 +547,8 @@ namespace MiniGames.Editing
         }
 
         // A number: empty is 0, and a text that is not a number keeps the value it had
-        void AddNumberSetting(string title, Func<float> get, Action<float> set, bool affectsPreview) {
-            AddSetting(title,
+        Setting AddNumberSetting(string title, Func<float> get, Action<float> set, bool affectsPreview) {
+            return AddSetting(title,
                 () => FormatNumber(get()),
                 text => {
                     if (!TryParseNumber(text, out float value)) return false;
@@ -568,7 +561,7 @@ namespace MiniGames.Editing
         }
 
         // set returns whether the value changed. init: how the view is made (default: a field of that content type)
-        void AddSetting(string title, Func<string> get, Func<string, bool> set, bool affectsPreview,
+        Setting AddSetting(string title, Func<string> get, Func<string, bool> set, bool affectsPreview,
             TMP_InputField.ContentType contentType = TMP_InputField.ContentType.Standard,
             Action<MinigameEditorSetting, Action<string>> init = null) {
             MinigameEditorSetting view = Instantiate(settingTemplate, settingTemplate.transform.parent);
@@ -586,12 +579,66 @@ namespace MiniGames.Editing
                 init(view, setting.set);
             else
                 view.Init(title, "", setting.set, contentType);
-            settings.Add(setting);
+            (addingMechanicSettings ? mechanicSettings : settings).Add(setting);
+            return setting;
+        }
+
+        bool addingMechanicSettings;
+
+        // The settings of the game design of the mechanic of the config being edited. Made again on each opening:
+        // they read and write that config
+        void CreateMechanicSettings() {
+            foreach (Setting setting in mechanicSettings)
+                Destroy(setting.view.gameObject);
+            mechanicSettings.Clear();
+            if (settingTemplate == null || Game == null || config == null) return;
+            addingMechanicSettings = true;
+            try {
+                Game.DescribeSettings(config, new MechanicSettings(this));
+            } finally {
+                addingMechanicSettings = false;
+            }
+            // In their place: after the length of the level
+            if (levelDurationSetting == null) return;
+            int index = levelDurationSetting.view.transform.GetSiblingIndex() + 1;
+            foreach (Setting setting in mechanicSettings)
+                setting.view.transform.SetSiblingIndex(index++);
+        }
+
+        // What the mechanics use to add their settings (MiniGame.DescribeSettings)
+        class MechanicSettings : IMiniGameSettings
+        {
+            readonly MiniGameEditorScreen editor;
+
+            public MechanicSettings(MiniGameEditorScreen editor) {
+                this.editor = editor;
+            }
+
+            public void Number(string title, Func<float> get, Action<float> set) {
+                editor.AddNumberSetting(title, get, set, affectsPreview: true);
+            }
+
+            public void Animation(string title, string defaultLabel, Func<string> get, Action<string> set) {
+                editor.AddAnimationSetting(title, defaultLabel, get, set);
+            }
+
+            public void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set) {
+                editor.AddSetting(title, () => get() ?? "",
+                    value => {
+                        if (value == (get() ?? "")) return false;
+                        set(value);
+                        return true;
+                    },
+                    affectsPreview: true,
+                    init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
+            }
         }
 
         void ShowSettings() {
             if (config == null) return;
             foreach (Setting setting in settings)
+                setting.view.Show(setting.get());
+            foreach (Setting setting in mechanicSettings)
                 setting.view.Show(setting.get());
         }
 

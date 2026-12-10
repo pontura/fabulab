@@ -3,6 +3,19 @@ using UnityEngine;
 
 namespace MiniGames
 {
+    // Where a mechanic adds the settings of its game design (MiniGame.DescribeSettings): the minigame editor shows
+    // one field per setting, in this order. Every change restarts the preview
+    public interface IMiniGameSettings
+    {
+        // A number typed in a field. set gets what was typed (empty: 0) and may adjust it (ex: a minimum)
+        void Number(string title, Func<float> get, Action<float> set);
+        // An animation of the characters (CharacterAnimsManager.all), by the name of its clip. The first option is
+        // defaultLabel, saved empty
+        void Animation(string title, string defaultLabel, Func<string> get, Action<string> set);
+        // One of a list: the labels shown, and the value saved of each one
+        void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set);
+    }
+
     // Base class for every minigame. The screen gives it the stage and the character to play with
     public abstract class MiniGame : MonoBehaviour
     {
@@ -67,8 +80,19 @@ namespace MiniGames
         }
 
         // Sets the values the config does not have (saved before they existed) to the defaults of this game, so the
-        // editor shows the ones it plays with
-        public virtual void FillDefaults(MiniGameConfig config) { }
+        // editor shows the ones it plays with. The mechanics also create their design object here
+        public virtual void FillDefaults(MiniGameConfig config)
+        {
+            if (config.playerScale <= 0) config.playerScale = 1;
+            if (config.charactersScale <= 0) config.charactersScale = 1;
+            if (config.objectsScale <= 0) config.objectsScale = 1;
+            // The objects without a scale of their own keep 0: they use the general one
+        }
+
+        // The settings of the game design of this mechanic, edited in the minigame editor (the ones every mechanic
+        // has, like the colors or the length of the level, are added by the editor). config already went through
+        // FillDefaults
+        public virtual void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings) { }
 
         // What it shows now: the inspector values, or the last config applied. A new minigame starts from it
         public virtual MiniGameConfig GetConfig()

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json;
 using UnityEngine;
 
 namespace MiniGames
@@ -21,8 +22,60 @@ namespace MiniGames
         public bool IsObject => !string.IsNullOrEmpty(objectId);
     }
 
+    // The game design of the runner (RunnerMiniGame): MiniGameConfig.runner
+    [Serializable]
+    public class RunnerDesign
+    {
+        // Lanes. 0: the default of the game (MiniGame.FillDefaults)
+        public int laneCount;
+        // Speed of the game when it starts, and the one it accelerates up to (world units per second).
+        // 0: the default of the game
+        public float startSpeed;
+        public float maxSpeed;
+        // Seconds of the whole dash (swipe right): it starts at dashSpeed and slows down to the speed of the game,
+        // going through the characters (not the objects). 0: no dash
+        public float dashDuration;
+        // Speed the dash starts at (world units per second). 0: the default of the game
+        public float dashSpeed;
+        // Speed of the characters of the obstacles walking towards the player (world units per second, on top of the
+        // speed of the game; the objects only move with the game). 0: they walk in place
+        public float charactersSpeed;
+        // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
+        public string characterDashedAnim;
+
+        public RunnerDesign Clone() => (RunnerDesign)MemberwiseClone();
+    }
+
+    // The game design of the ship shooter (ShooterMiniGame): MiniGameConfig.shooter. 0 (or empty): the default of the
+    // game (MiniGame.FillDefaults)
+    [Serializable]
+    public class ShooterDesign
+    {
+        // How fast the world goes by (world units per second): the backgrounds and the distance points
+        public float scrollSpeed;
+        // How fast the ship follows the finger, or moves with the keys (world units per second)
+        public float shipSpeed;
+        // Shots per second (it always shoots)
+        public float fireRate;
+        public float bulletSpeed;
+        // Seconds between enemies (one or a small group)
+        public float spawnInterval;
+        // How fast the enemies come down (world units per second)
+        public float enemySpeed;
+        // How the enemies move: ShooterPatterns (straight, zigzag, dive, mixed)
+        public string enemyPattern;
+        // Shots an enemy takes before it is destroyed
+        public int enemyLife;
+        // Hits the ship takes before the game is over
+        public int lives;
+
+        public ShooterDesign Clone() => (ShooterDesign)MemberwiseClone();
+    }
+
     // What a minigame shows, saved in minigames/{uid}/{id}. The mechanic (ex: runner) is the game that plays it
-    // (MiniGame.Id): every minigame is a copy, made by a user, of one of the minigames Fabulab makes of each mechanic
+    // (MiniGame.Id): every minigame is a copy, made by a user, of one of the minigames Fabulab makes of each mechanic.
+    // The fields are the ones every mechanic uses; the game design of each mechanic is in its own object (runner...),
+    // only the one of its mechanic is set
     [Serializable]
     public class MiniGameConfig
     {
@@ -35,40 +88,57 @@ namespace MiniGames
         public string endBackgroundId;
         // Length of the level in seconds. 0: endless, it only ends when the character loses
         public float levelDuration;
-        // Seconds of the whole dash (swipe right): it starts at dashSpeed and slows down to the speed of the game,
-        // going through the characters (not the objects). 0: no dash
-        public float dashDuration;
-        // Speed the dash starts at (world units per second). 0: the default of the game
-        public float dashSpeed;
-        // Speed of the characters of the obstacles walking towards the player (world units per second, on top of the
-        // speed of the game; the objects only move with the game). 0: they walk in place
-        public float charactersSpeed;
         // Scale of the main character and of the characters of the obstacles (1: the default size; 0: 1, saved before
         // they existed)
         public float playerScale;
         public float charactersScale;
-        // General scale of the objects of the lanes (obstacles and the grabbable): the ones without a scale of their
-        // own use it (1: the default size; 0: 1, saved before it existed)
+        // General scale of the objects of the obstacles and the grabbable: the ones without a scale of their own use
+        // it (1: the default size; 0: 1, saved before it existed)
         public float objectsScale;
 
         public float ObjectsScale => objectsScale > 0 ? objectsScale : 1;
-        // Lanes of the runner. 0: the default of the game (MiniGame.FillDefaults)
-        public int laneCount;
-        // Speed of the game when it starts, and the one it accelerates up to (world units per second).
-        // 0: the default of the game
-        public float startSpeed;
-        public float maxSpeed;
         // Animations (names of the clips of CharacterAnimsManager.all). Empty: the default one
         // The main character hits an obstacle (default: idle)
         public string playerHitAnim;
         // A character of the obstacles is hit by the main character (default: idle)
         public string characterHitAnim;
-        // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
-        public string characterDashedAnim;
         // What the characters of the obstacles play while they come (default: walk)
         public string charactersAnim;
         // The other characters of the obstacles when the main character crashes (default: they keep going)
         public string othersOnCrashAnim;
+
+        // Game design of each mechanic (only the one of its mechanic is set)
+        public RunnerDesign runner;
+        public ShooterDesign shooter;
+
+        // The runners saved before there were mechanics had their design in these fields: read only, moved to
+        // runner by Normalize (never written again: their defaults are left out)
+        [JsonProperty("laneCount", DefaultValueHandling = DefaultValueHandling.Ignore)] int legacyLaneCount;
+        [JsonProperty("startSpeed", DefaultValueHandling = DefaultValueHandling.Ignore)] float legacyStartSpeed;
+        [JsonProperty("maxSpeed", DefaultValueHandling = DefaultValueHandling.Ignore)] float legacyMaxSpeed;
+        [JsonProperty("dashDuration", DefaultValueHandling = DefaultValueHandling.Ignore)] float legacyDashDuration;
+        [JsonProperty("dashSpeed", DefaultValueHandling = DefaultValueHandling.Ignore)] float legacyDashSpeed;
+        [JsonProperty("charactersSpeed", DefaultValueHandling = DefaultValueHandling.Ignore)] float legacyCharactersSpeed;
+        [JsonProperty("characterDashedAnim", DefaultValueHandling = DefaultValueHandling.Ignore)] string legacyCharacterDashedAnim;
+
+        void MoveLegacyDesign() {
+            bool hasLegacy = legacyLaneCount != 0 || legacyStartSpeed != 0 || legacyMaxSpeed != 0 || legacyDashDuration != 0
+                || legacyDashSpeed != 0 || legacyCharactersSpeed != 0 || !string.IsNullOrEmpty(legacyCharacterDashedAnim);
+            if (!hasLegacy) return;
+            if (runner == null)
+                runner = new RunnerDesign {
+                    laneCount = legacyLaneCount,
+                    startSpeed = legacyStartSpeed,
+                    maxSpeed = legacyMaxSpeed,
+                    dashDuration = legacyDashDuration,
+                    dashSpeed = legacyDashSpeed,
+                    charactersSpeed = legacyCharactersSpeed,
+                    characterDashedAnim = legacyCharacterDashedAnim
+                };
+            legacyLaneCount = 0;
+            legacyStartSpeed = legacyMaxSpeed = legacyDashDuration = legacyDashSpeed = legacyCharactersSpeed = 0;
+            legacyCharacterDashedAnim = null;
+        }
         // Colors of the UI: names of PalettesManager.colorNames (UIPaletteColors). Empty: the one of the prefab.
         // Backgrounds and texts of the points won ("+50", MiniGamePointsPopup) and of every MinigameUIContainer
         public string uiBackgroundColor;
@@ -116,11 +186,14 @@ namespace MiniGames
             foreach (MiniGameObstacle o in obstacles ?? new List<MiniGameObstacle>())
                 copy.obstacles.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
             copy.parallaxObjectIds = new List<string>(parallaxObjectIds ?? new List<string>());
+            copy.runner = runner?.Clone();
+            copy.shooter = shooter?.Clone();
             return copy;
         }
 
-        // Lists the server leaves out when they are empty
+        // Lists the server leaves out when they are empty, and the design of the runners saved in the old way
         public void Normalize() {
+            MoveLegacyDesign();
             obstacles ??= new List<MiniGameObstacle>();
             obstacles.RemoveAll(o => o == null);
             parallaxObjectIds ??= new List<string>();

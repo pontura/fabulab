@@ -6,14 +6,19 @@ using UnityEngine.Rendering;
 
 namespace MiniGames.Runner
 {
-    // The backgrounds of the user side by side in X, moving slower than the game:
+    // The backgrounds of the user side by side in X (or stacked in Y: vertical, ex: the shooter), moving slower than
+    // the game:
     // - start: shown once at the start of the level (optional)
     // - loop: repeated after it during the whole level
     // - end: shown once the level is over (ShowEnd), after the last loop one. The game ends when the character
     //   reaches its center (ReachedEnd)
+    // Positions along the scroll (LoopLeft, LoopRight, ReachedEnd) are X, or Y when vertical
     [Serializable]
     public class RunnerBackground
     {
+        [Tooltip("Stacked in Y and scrolling down (the next one comes from the top), each one at least as wide as the " +
+                 "view. Off: side by side in X, scrolling to the left")]
+        [SerializeField] bool vertical;
         [Tooltip("Id of the background that loops during the level. Empty = no background")]
         [SerializeField] string backgroundId;
         [Tooltip("Id of the background shown once at the start of the level. Empty = starts with the loop one")]
@@ -29,6 +34,20 @@ namespace MiniGames.Runner
         [Tooltip("Uses the color of the background as the color of the stage")]
         [SerializeField] bool useBackgroundColor = true;
 
+        public RunnerBackground() { }
+
+        // Other defaults for the inspector (ex: the shooter: vertical, as fast as the game)
+        public RunnerBackground(bool vertical, float speedFactor)
+        {
+            this.vertical = vertical;
+            this.speedFactor = speedFactor;
+        }
+
+        public bool Vertical {
+            get => vertical;
+            set => vertical = value;
+        }
+
         public string BackgroundId {
             get => backgroundId;
             set => backgroundId = value;
@@ -42,19 +61,31 @@ namespace MiniGames.Runner
             set => endBackgroundId = value;
         }
 
+        // Left, Right, width... are along the scroll: X, or Y when vertical (then Left is the bottom)
         class Tile
         {
             public Transform transform;
+            public bool vertical;
             public float width;
             public float leftOffset; // from the tile position to its left edge
+            public float crossX; // vertical: X of the tile position, so it is centered in the view
             public bool loops;
 
-            public float Left => transform.localPosition.x + leftOffset;
+            float Position => vertical ? transform.localPosition.y : transform.localPosition.x;
+            public float Left => Position + leftOffset;
             public float Right => Left + width;
             public float Center => Left + width * 0.5f;
 
-            public void SetLeft(float left, float y) {
-                transform.localPosition = new Vector3(left - leftOffset, y, 3);
+            // cross: Y of a horizontal one (a vertical one is centered in X)
+            public void SetLeft(float left, float cross) {
+                transform.localPosition = vertical ? new Vector3(crossX, left - leftOffset, 3) : new Vector3(left - leftOffset, cross, 3);
+            }
+
+            public void Move(float step) {
+                Vector3 pos = transform.localPosition;
+                if (vertical) pos.y -= step;
+                else pos.x -= step;
+                transform.localPosition = pos;
             }
         }
 
@@ -117,11 +148,8 @@ namespace MiniGames.Runner
         public void Tick(float gameDistance)
         {
             float step = gameDistance * speedFactor;
-            foreach (Tile t in tiles) {
-                Vector3 pos = t.transform.localPosition;
-                pos.x -= step;
-                t.transform.localPosition = pos;
-            }
+            foreach (Tile t in tiles)
+                t.Move(step);
 
             // When one is completely out of the view by the left: a loop one goes after the last one (until the end
             // is shown), the others are removed
@@ -178,12 +206,21 @@ namespace MiniGames.Runner
             SortingGroup sorting = DepthSortedGroup.AddTo(root.gameObject);
             sorting.sortingOrder = sortingOrder;
 
-            Tile tile = new Tile { transform = root, loops = loops };
-            if (GetBounds(root, out Bounds bounds) && bounds.size.x > 0.01f) {
-                tile.width = bounds.size.x;
-                tile.leftOffset = bounds.min.x - root.position.x;
+            Tile tile = new Tile { transform = root, loops = loops, vertical = vertical };
+            bool hasBounds = GetBounds(root, out Bounds bounds);
+            // Vertical: as wide as the view at least (scaled up, centered in X)
+            if (vertical && hasBounds && bounds.size.x > 0.01f && bounds.size.x < halfWidth * 2) {
+                root.localScale *= halfWidth * 2 / bounds.size.x;
+                hasBounds = GetBounds(root, out bounds);
+            }
+            if (vertical && hasBounds)
+                tile.crossX = root.localPosition.x - (bounds.center.x - root.position.x);
+            float size = vertical ? bounds.size.y : bounds.size.x;
+            if (hasBounds && size > 0.01f) {
+                tile.width = size;
+                tile.leftOffset = vertical ? bounds.min.y - root.position.y : bounds.min.x - root.position.x;
             } else {
-                // Nothing drawn (only its color): it takes the width of the view
+                // Nothing drawn (only its color): it takes the size of the view
                 tile.width = halfWidth * 2;
                 tile.leftOffset = -halfWidth;
             }
