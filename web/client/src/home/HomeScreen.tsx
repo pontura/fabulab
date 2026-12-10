@@ -39,7 +39,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'games', label: 'Juegos' },
   { id: 'stories', label: 'Historias' },
   { id: 'characters', label: 'Personajes' },
-  { id: 'objects', label: 'Objetos' },
+  { id: 'objects', label: 'Arte' },
 ]
 
 // The tags the search of each tab offers (null: no search, or works without tags)

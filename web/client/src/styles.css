@@ -832,6 +832,8 @@ button.story-thumb:focus-visible {
 
 .player-close {
   position: absolute;
+  /* Over the panels next to the player (the ranking of the minigames takes the whole right column) */
+  z-index: 3;
   top: max(16px, env(safe-area-inset-top));
   right: max(16px, env(safe-area-inset-right));
   width: 52px;

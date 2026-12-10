@@ -21,14 +21,22 @@ export interface RankingEntry {
 
 // The best scores of a minigame, the highest first. Ties: who made it first goes first
 export async function loadRanking(gameId: string, size: number): Promise<RankingEntry[]> {
-  const snapshot = await get(query(ref(db, `minigameScores/${gameId}`), orderByChild('score'), limitToLast(size)))
+  const path = ref(db, `minigameScores/${gameId}`)
+  let snapshot
+  try {
+    snapshot = await get(query(path, orderByChild('score'), limitToLast(size)))
+  } catch (e) {
+    // The query needs ".indexOn": ["score"] in the rules of the database: without it, every score is read
+    console.warn('The ranking query failed, reading every score', e)
+    snapshot = await get(path)
+  }
   const entries: RankingEntry[] = []
   snapshot.forEach((child) => {
     const value = child.val() as { score?: unknown; timestamp?: unknown } | null
     if (child.key && typeof value?.score === 'number')
       entries.push({ uid: child.key, score: value.score, timestamp: typeof value.timestamp === 'string' ? value.timestamp : '' })
   })
-  return entries.sort((a, b) => b.score - a.score || timeValue(a.timestamp) - timeValue(b.timestamp))
+  return entries.sort((a, b) => b.score - a.score || timeValue(a.timestamp) - timeValue(b.timestamp)).slice(0, size)
 }
 
 // What Unity tells after each game (HiScoreResult)
