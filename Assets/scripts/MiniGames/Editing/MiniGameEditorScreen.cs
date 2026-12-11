@@ -59,9 +59,9 @@ namespace MiniGames.Editing
         [SerializeField] MiniGameEditorPicker picker;
 
         [Header("Tab \"Juego\": made from the parts the mechanic describes (MiniGame.DescribeParts)")]
-        [Tooltip("Template of a part with one character or object: a title (a TMP text outside the slot) and a " +
-                 "MiniGameEditorSlot (its second button leaves it empty). The copies go in its same parent, in the " +
-                 "order of the mechanic. It is hidden")]
+        [Tooltip("Template of a part with one character or object: a MiniGameEditorSlot (its label shows the title " +
+                 "of the part; its second button leaves it empty). The copies go in its same parent, in the order of " +
+                 "the mechanic. It is hidden")]
         [SerializeField] GameObject slotPartTemplate;
 
         [Header("Settings")]
@@ -246,7 +246,8 @@ namespace MiniGames.Editing
                 part.refresh?.Invoke();
         }
 
-        // A copy of the template, after the parts already made (in the content of the tab), with its title
+        // A copy of the template, after the parts already made (in the content of the tab), with its title in the
+        // label of its slot
         GameObject NewPart(string title, out MiniGameEditorSlot slot) {
             slot = null;
             if (slotPartTemplate == null) {
@@ -258,11 +259,7 @@ namespace MiniGames.Editing
             root.transform.SetAsLastSibling();
             root.SetActive(true);
             slot = root.GetComponentInChildren<MiniGameEditorSlot>(true);
-            foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(true))
-                if (slot == null || !text.transform.IsChildOf(slot.transform)) {
-                    text.text = title;
-                    break;
-                }
+            if (slot != null) slot.SetTitle(title);
             return root;
         }
 

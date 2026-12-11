@@ -27,6 +27,8 @@ namespace MiniGames.Editing
         bool createMode;
         bool createOnlyWhenEmpty;
         bool noClear;
+        // Shown in the label instead of the name of the work (ex: "Nave", "Enemigo")
+        string title;
 
         public event Action OnPick;
         public event Action OnClear;
@@ -73,8 +75,15 @@ namespace MiniGames.Editing
             noClear = !clearable;
         }
 
+        // The label shows this title instead of the name of the work
+        public void SetTitle(string text) {
+            title = text;
+            if (view.label != null && !string.IsNullOrEmpty(title)) view.label.text = title;
+        }
+
         public void Show(MiniGameOption option) {
             view.Show(option, emptyText);
+            if (view.label != null && !string.IsNullOrEmpty(title)) view.label.text = title;
             if (clearButton != null)
                 clearButton.gameObject.SetActive(createMode
                     ? !createOnlyWhenEmpty || option == null
