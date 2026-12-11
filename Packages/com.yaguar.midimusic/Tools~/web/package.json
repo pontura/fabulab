@@ -1,0 +1,14 @@
+{
+  "name": "yaguar-midimusic-web",
+  "private": true,
+  "description": "Genera el bundle de SpessaSynth que usa MidiMusic.jslib en WebGL",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --format=iife --minify --target=es2020 --outfile=dist/spessasynth_bundle.min.js && node -e \"require('fs').copyFileSync('node_modules/spessasynth_lib/dist/spessasynth_processor.min.js','dist/spessasynth_processor.min.js');require('fs').copyFileSync('node_modules/spessasynth_lib/LICENSE','dist/LICENSE-spessasynth.txt')\""
+  },
+  "dependencies": {
+    "spessasynth_lib": "4.4.13"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
