@@ -20,8 +20,7 @@ namespace Yaguar.Auth
             public string fieldPath { get; set; }
         }
 
-        [DllImport("__Internal")]
-        private static extern void SendAnalyticsEvent(string eventName, string jsonParams);
+        
 
         /// <summary>
         /// Envía un evento a GA4. En WebGL llama a la función JS SendAnalyticsEvent.
@@ -31,6 +30,9 @@ namespace Yaguar.Auth
             parameters ??= new Dictionary<string, object>();
 
 #if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")]
+        static extern void SendAnalyticsEvent(string eventName, string jsonParams);
+
         // En WebGL: llamar a la función JS definida en index.html
         string jsonParams = JsonConvert.SerializeObject(parameters);
         SendAnalyticsEvent(eventName, jsonParams);
