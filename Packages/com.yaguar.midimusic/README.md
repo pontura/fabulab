@@ -7,55 +7,133 @@ Reproducción de archivos MIDI con una SoundFont (SF2) en Unity:
 | Editor, escritorio, Android, iOS | [MeltySynth](https://github.com/sinshu/meltysynth) (C#, MIT) | `OnAudioFilterRead` en un `AudioSource`, enviado a un grupo del `AudioMixer` |
 | WebGL | [SpessaSynth](https://github.com/spessasus/spessasynth_lib) (JS, Apache‑2.0) | AudioWorklet en un `AudioContext` propio, controlado desde `MidiMusic.jslib` |
 
-Plan completo: `Docs/MidiMusicLibrary_Plan.md` (en la raíz del repo).
+Plan completo: `_MidiMusicLibrary/MidiMusicLibrary_Plan.md` (fuera del repo).
 
-**Estado: prueba de factibilidad (etapa 1).** La API todavía no es definitiva.
+**Estado: etapa 2 (núcleo + backend nativo).** El backend web funciona con limitaciones hasta la etapa 3 (ver más abajo).
+
+## Uso
+
+```csharp
+using Yaguar.MidiMusic;
+using Yaguar.MidiMusic.Core;
+
+// Un MidiMusicPlayer en la escena (carga el catálogo al iniciar).
+player.Play(MidiMusicPlayer.MusicSlot, "loop_aventura");   // loop según el tipo de la pieza
+player.Play(MidiMusicPlayer.FxSlot, "fx_salto");
+
+// Con parámetros guardados (lo que se serializa en una historia o un juego):
+var cue = new MidiCue("loop_misterio") { volume = 0.7f, speed = 1.2f, transpose = -2, fadeIn = 1f };
+cue.mutedTracks.Add(3);
+player.Play(MidiMusicPlayer.MusicSlot, cue);
+
+player.Pause(MidiMusicPlayer.MusicSlot);
+player.Seek(MidiMusicPlayer.MusicSlot, 4.0);              // segundos
+player.SetVolume(MidiMusicPlayer.MusicSlot, 0.3f, fadeSeconds: 0.5f);
+player.Stop(MidiMusicPlayer.MusicSlot, fadeOutSeconds: 1f);
+
+// Para que suene sin espera (por ejemplo, antes de reproducir una historia):
+yield return player.PrepareAll(new[] { "loop_misterio", "fx_ganar" });
+
+player.CueEnded += (slot, cue) => { /* terminó una pieza sin loop, o un Stop con fade */ };
+MidiCue paraGuardar = player.GetCurrentCue(MidiMusicPlayer.MusicSlot);
+```
+
+- **Slots:** cada slot es un reproductor independiente. Por convención el 0 es música y el 1 efectos; la cantidad se configura en `Settings.slotCount`. Cada slot puede salir a su propio grupo del mixer (`slotMixerGroups`).
+- **Play no bloquea:** si la pieza o su paquete no están cargados, los carga y suena al terminar (`CueStarted` avisa). Un `Play` o `Stop` posterior en el mismo slot cancela el pendiente.
+- **Tiempo en segundos:** la conversión desde keyframes de una historia queda del lado de la integración (etapa 4).
+- **Loop:** si el MIDI tiene marcadores `loopStart` / `loopEnd`, el loop es entre ellos; si no, el archivo entero.
+- **Memoria:** los paquetes quedan cargados hasta `UnloadUnusedBanks()`, salvo los `preload`, que no se descargan nunca.
+- **Calidad automática (solo nativo, `Settings.autoQuality`, activada por defecto):**
+  - La primera vez en cada dispositivo, al cargar el primer paquete y antes de que suene nada, se mide en segundo plano el costo de sintetizar 1 s denso (~34 voces, con los efectos y la polifonía configurados) a frecuencia completa.
+  - Si supera `autoQualityThreshold` (12 % del tiempo real por defecto), la síntesis pasa a media frecuencia.
+  - **Calibración del umbral:** la Galaxy Tab S6 Lite y el Moto G Stylus 2025 miden entre 3,6 % y 4 %. En la tablet, el peor caso en tiempo real (`Stress` a 2x, 48 kHz, buffer 512) tuvo un pico de 30 %, unas 7,5 veces la medición. Con 12 %, pasa a media frecuencia un dispositivo unas 3 veces más lento que la tablet, que en el peor caso estaría cerca del 90 %.
+  - Se guarda la medición (no la decisión) en `PlayerPrefs`: en cada inicio se compara con el umbral vigente, así ajustar el umbral no obliga a medir de nuevo. Con `QualityBenchmark.Version` se invalidan las mediciones guardadas si cambia la forma de medir.
+  - `QualityCheck` expone el resultado; `RerunQualityCheck()` mide de nuevo y aplica al instante.
+  - Con `autoQuality` activado, la medición decide `sampleRateDivisor`; para fijarlo a mano hay que desactivarla.
+
+## Catálogo
+
+Un JSON (en StreamingAssets o en una URL) con paquetes de sonidos y piezas. Las rutas son relativas al catálogo. Ejemplo: `Assets/StreamingAssets/MidiMusic/catalog.json`.
+
+```json
+{
+  "version": 1,
+  "banks": [ { "id": "fx", "sf2": "banks/fx.v1.sf2", "sf3": "banks/fx.v1.sf3", "sha256": "", "preload": true } ],
+  "items": [ { "id": "fx_salto", "type": "fx", "bank": "fx", "midi": "midi/fx_salto.v1.mid", "title": "Salto" } ]
+}
+```
+
+- **`type`:** `loop`, `fx` o `stinger`.
+- **Nombres versionados:** un cambio de contenido es un archivo nuevo. Así el caché nunca devuelve una versión vieja.
+- **Caché:** lo que se descarga por http/https se guarda en `persistentDataPath/MidiMusic/cache/`. Las versiones que ya no figuran en el catálogo se borran al cargarlo.
+- **`sha256` (opcional):** si está, el archivo descargado se verifica.
 
 ## Estructura
 
 ```
 Runtime/
-  IMidiMusicBackend.cs        contrato común + MidiMusicSettings
-  MidiMusicPlayer.cs          fachada (elige backend por plataforma)
-  MidiAsset.cs                .mid importado
-  Native/                     MeltySynthBackend, MeltySynthVoice, SoundFontLoader, OfflineMidiRenderer (plan B)
+  Core/                       C# puro, sin UnityEngine (asmdef Yaguar.MidiMusic.Core)
+    MidiSequence.cs           parser de MIDI: eventos con pista, tempo, compás, marcadores de loop
+    MidiSequencer.cs          secuenciador sobre MeltySynth: loop, seek, pausa, fades, transponer, pistas, instrumentos
+    MidiCue.cs                lo que se guarda en una historia o juego
+    MusicCatalog.cs           catálogo: paquetes y piezas
+  MidiMusicPlayer.cs          fachada: catálogo, preparación, slots, eventos
+  IMidiMusicBackend.cs        contrato de los motores + MidiMusicSettings
+  Loading/FileCache.cs        lectura local/remota con caché en disco
+  Native/                     MeltySynthBackend, MeltySynthVoice, OfflineMidiRenderer
   Web/                        WebMidiBackend + Plugins/MidiMusic.jslib
-  ThirdParty/MeltySynth/      fuente de MeltySynth 2.4.1 (commit 4ba079c), con "#nullable enable" agregado
+  MidiAsset.cs                .mid importado como asset (alternativa al catálogo)
+  ThirdParty/MeltySynth/      MeltySynth 2.4.1 (commit 4ba079c), con cambios para IL2CPP (ver ArrayMath.cs)
 Editor/
   MidiAssetImporter.cs        importa .mid/.midi como MidiAsset
+Tests~/Core.Tests/            pruebas del núcleo con xUnit (fuera de Unity)
 Tools~/
   gen_test_midis.mjs          genera los MIDI de prueba (material original)
   download_soundfont.sh       descarga la SoundFont de prueba
   web/                        arma el bundle de SpessaSynth para WebGL
 ```
 
-Archivos fuera del paquete (por ahora deben vivir en `Assets/`):
+Archivos fuera del paquete:
 
-- `Assets/StreamingAssets/MidiMusic/GeneralUser-GS.sf2`: SoundFont de prueba, 32 MB, **no se versiona** (ver `.gitignore`).
+- `Assets/StreamingAssets/MidiMusic/`: `catalog.json`, `midi/` y `GeneralUser-GS.sf2` (SoundFont de prueba, 32 MB, **no se versiona**).
 - `Assets/StreamingAssets/MidiMusic/web/`: `spessasynth_bundle.min.js`, `spessasynth_processor.min.js` y la licencia.
-- `Assets/MidiMusicSpike/`: escena y MIDI de la prueba de factibilidad.
+- `Assets/MidiMusicSpike/`: escena de prueba.
 
-## Cómo correr la prueba de factibilidad
+## Pruebas
 
+**Núcleo (fuera de Unity):** desde `Tests~/Core.Tests`, correr `dotnet test`. Hace falta el SDK de .NET y la SoundFont de prueba. Cubren:
+- **parser:** duración contra MeltySynth, marcadores, cambios de tempo, running status;
+- **secuenciador:** envolvente contra MeltySynth, loop sin deriva, seek que conserva instrumentos, pausa, fades, transponer sin notas colgadas, pistas silenciadas, cambio de instrumento;
+- **render sin reservar memoria.**
+
+**Escena de prueba:**
 1. Si falta la SoundFont: `sh Packages/com.yaguar.midimusic/Tools~/download_soundfont.sh` desde la raíz del repo.
-2. En Unity: menú **Fabulab → MIDI Music → Crear escena de prueba**. Crea `Assets/MidiMusicSpike/MidiMusicSpike.unity`, con el player apuntando al grupo `Music` del mixer.
-3. Play en el Editor. Para dispositivos, hacer un build solo con esa escena (Android, iOS y WebGL).
+2. En Unity: **Fabulab → MIDI Music → Crear escena de prueba**. Música sale por el grupo `Music` y efectos por `Sfx`.
+3. Play en el Editor, o un build solo con esa escena.
 
-La pantalla muestra botones de loops, efectos y `STRESS` (64 voces), sliders de volumen y velocidad, el plan B (render offline) y métricas en vivo.
+La pantalla arma los botones desde el catálogo, y tiene:
+- **Transporte:** pausa, stop con y sin fade, seek con slider.
+- **Parámetros:** volumen con fade, velocidad, transponer y silenciar pistas por nombre.
+- **Calidad y diagnóstico:** el panel de calidad, un registro de eventos y métricas.
 
-## Qué medir en cada plataforma
+## Limitaciones de WebGL hasta la etapa 3
+
+- **Un solo paquete de sonidos:** el primero que se carga se usa para todo.
+- **Transponer y silenciar pistas:** no implementados (se ignoran con un aviso en consola).
+- **Pausa:** al reanudar, las notas largas que estaban sonando no se retoman.
+- **Caché:** sin caché propio con Cache Storage API.
+
+## Qué medir en cada plataforma (etapa 1)
 
 | Métrica | Dónde se ve | Criterio orientativo |
 |---|---|---|
-| Tiempo de carga del motor + SF2 | "SoundFont: ... total" / "Carga total" | < 3 s en mobile con la SF2 curada |
-| Carga de CPU del render (nativo) | "Slot N: ... carga X% (pico Y%)" | promedio < 20 %, pico < 60 % con `STRESS` |
-| Cortes o clicks | de oído, con `STRESS` y velocidad 2x | ninguno |
-| Latencia de efectos | tocar rápido un `fx_*` | que se sienta inmediato |
-| Loop sin cortes | `loop_aventura` varios ciclos | sin hueco en el punto de loop |
-| Memoria | "Memoria Unity" / "JS heap" | anotar valores con 1 y 2 slots |
+| Tiempo de carga del paquete | "Paquete '...': ... cargado en" | < 3 s en mobile con la SF2 curada |
+| Carga de CPU del render (nativo) | "Slot N: ... carga X% (pico Y%)" | promedio < 20 %, pico < 60 % con `Stress` |
+| Cortes o clicks | de oído, con `Stress` y velocidad 2x | ninguno |
+| Latencia de efectos | tocar rápido un efecto | que se sienta inmediato |
+| Loop sin cortes | `Aventura` varios ciclos | sin hueco en el punto de loop |
 | Mixer (nativo) | bajar el grupo `Music` del mixer en Play | la música baja |
 | Desbloqueo de audio (web) | primer toque en la página | empieza a sonar sin recargar |
-| Plan B en WebGL | botón "Render offline" | anotar si funciona y cuánto tarda |
 
 Medición ya hecha en escritorio (.NET 9, fuera de Unity, 48 kHz, bloques de 1024): la SF2 se parsea en 0,03 s. El MIDI `stress_denso` (64 voces, reverb + chorus) usa ~2 % de un núcleo, y los loops normales < 1 %.
 
@@ -98,6 +176,22 @@ Medición ya hecha en escritorio (.NET 9, fuera de Unity, 48 kHz, bloques de 102
 - Buffer DSP recomendado: **256** si el resto del juego lo tolera (sin latencia, pico 20 %), o **512** como opción conservadora. Es un ajuste global de Unity (Project Settings → Audio), afecta a todo el audio.
 - La síntesis a media frecuencia y la reducción de voces quedan como opciones, no como requisito.
 - Regla para el resto del paquete: **nada de `Vector<T>`, `MemoryMarshal.Cast` ni genéricos en el camino de audio**.
+
+### Ronda 3 (2026-12-11), salida a 48 kHz
+
+La ronda 2 en la tablet había corrido a 24 kHz sin saberlo: con `System Sample Rate = 0`, Unity usa la frecuencia que elige el dispositivo, y la Galaxy Tab S6 Lite reportó 24000 Hz. Eso afectaba a todo el audio de la app, no solo al MIDI. Se fijó **Project Settings → Audio → System Sample Rate = 48000**.
+
+| Galaxy Tab S6 Lite, 48 kHz, `Stress` a velocidad 2x, todo activado | Pico de carga | Audio |
+|---|---|---|
+| Buffer DSP 512 | 30 % | bien |
+| Buffer DSP 256 | 60 % | bien |
+
+El resto de los sonidos de la app también se escucharon bien a 48 kHz.
+
+**Decisiones:**
+- **Salida del proyecto a 48 kHz** por defecto.
+- **Síntesis a 48 kHz** (`sampleRateDivisor = 1`). La media frecuencia queda como recurso para dispositivos con problemas de rendimiento.
+- **Buffer DSP:** 512 (Good latency) deja margen; 256 tiene pico de 60 % en el peor caso y es riesgoso en dispositivos más débiles que la tablet.
 
 ## Licencias de terceros
 

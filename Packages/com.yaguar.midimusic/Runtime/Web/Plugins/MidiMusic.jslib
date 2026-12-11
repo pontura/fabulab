@@ -106,34 +106,82 @@ mergeInto(LibraryManager.library, {
     return M ? M.loadTime : 0;
   },
 
-  MidiMusic_Play: function (slot, dataPtr, length, loop, volume, speed) {
+  MidiMusic_Play: function (slot, dataPtr, length, loop, volume, speed, startTime, fadeIn) {
     var M = window.__yaguarMidiMusic;
     var s = M && M.slots[slot];
     if (!s) return;
     if (M.ctx.state !== "running") M.ctx.resume();
+    if (s.stopTimer) { clearTimeout(s.stopTimer); s.stopTimer = null; }
     var bytes = HEAPU8.slice(dataPtr, dataPtr + length).buffer;
-    s.gain.gain.setValueAtTime(volume, M.ctx.currentTime);
+    var now = M.ctx.currentTime;
+    var g = s.gain.gain;
+    g.cancelScheduledValues(now);
+    if (fadeIn > 0) { g.setValueAtTime(0, now); g.linearRampToValueAtTime(volume, now + fadeIn); }
+    else g.setValueAtTime(volume, now);
     s.seq.loopCount = loop ? Infinity : 0;
     s.seq.playbackRate = speed;
     s.seq.loadNewSongList([{ binary: bytes, fileName: "cue.mid" }]);
-    s.seq.currentTime = 0;
+    s.seq.currentTime = startTime > 0 ? startTime : 0;
     s.seq.play();
     s.active = true;
+    s.paused = false;
   },
 
-  MidiMusic_Stop: function (slot) {
+  MidiMusic_Stop: function (slot, fadeOut) {
     var M = window.__yaguarMidiMusic;
     var s = M && M.slots[slot];
     if (!s) return;
-    s.seq.pause();
-    s.synth.stopAll(false);
-    s.active = false;
+    var stopNow = function () {
+      s.seq.pause();
+      s.synth.stopAll(false);
+      s.active = false;
+      s.paused = false;
+      s.stopTimer = null;
+    };
+    if (s.stopTimer) { clearTimeout(s.stopTimer); s.stopTimer = null; }
+    if (fadeOut > 0 && s.active) {
+      var now = M.ctx.currentTime, g = s.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(0, now + fadeOut);
+      s.stopTimer = setTimeout(stopNow, fadeOut * 1000);
+    } else {
+      stopNow();
+    }
   },
 
-  MidiMusic_SetVolume: function (slot, volume) {
+  MidiMusic_Pause: function (slot) {
     var M = window.__yaguarMidiMusic;
     var s = M && M.slots[slot];
-    if (s) s.gain.gain.setTargetAtTime(volume, M.ctx.currentTime, 0.02);
+    if (!s || !s.active || s.paused) return;
+    s.seq.pause();
+    s.synth.stopAll(false);
+    s.paused = true;
+  },
+
+  MidiMusic_Resume: function (slot) {
+    var M = window.__yaguarMidiMusic;
+    var s = M && M.slots[slot];
+    if (!s || !s.active || !s.paused) return;
+    s.seq.play();
+    s.paused = false;
+  },
+
+  MidiMusic_Seek: function (slot, seconds) {
+    var M = window.__yaguarMidiMusic;
+    var s = M && M.slots[slot];
+    if (s && s.active) s.seq.currentTime = seconds;
+  },
+
+  MidiMusic_SetVolume: function (slot, volume, fadeSeconds) {
+    var M = window.__yaguarMidiMusic;
+    var s = M && M.slots[slot];
+    if (!s) return;
+    var now = M.ctx.currentTime, g = s.gain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    if (fadeSeconds > 0) g.linearRampToValueAtTime(volume, now + fadeSeconds);
+    else g.setTargetAtTime(volume, now, 0.02);
   },
 
   MidiMusic_SetSpeed: function (slot, speed) {
@@ -170,8 +218,15 @@ mergeInto(LibraryManager.library, {
     var M = window.__yaguarMidiMusic;
     var s = M && M.slots[slot];
     if (!s || !s.active) return 0;
-    if (s.seq.paused) { s.active = false; return 0; }
+    if (s.paused) return 1;
+    if (s.seq.paused) { s.active = false; return 0; } // terminó solo
     return 1;
+  },
+
+  MidiMusic_IsPaused: function (slot) {
+    var M = window.__yaguarMidiMusic;
+    var s = M && M.slots[slot];
+    return s && s.active && s.paused ? 1 : 0;
   },
 
   MidiMusic_GetStats: function () {

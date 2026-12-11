@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "banks": [
+    {
+      "id": "gm_prueba",
+      "sf2": "GeneralUser-GS.sf2",
+      "sf3": "",
+      "bytes": 32319396,
+      "sha256": "",
+      "preload": true
+    }
+  ],
+  "items": [
+    { "id": "loop_aventura",    "type": "loop", "bank": "gm_prueba", "midi": "midi/loop_aventura.mid",    "title": "Aventura",    "mood": "alegre",   "tags": ["juego", "historia"], "bpm": 120, "bars": 4, "icon": "" },
+    { "id": "loop_misterio",    "type": "loop", "bank": "gm_prueba", "midi": "midi/loop_misterio.mid",    "title": "Misterio",    "mood": "misterio", "tags": ["historia"],          "bpm": 80,  "bars": 4, "icon": "" },
+    { "id": "loop_persecucion", "type": "loop", "bank": "gm_prueba", "midi": "midi/loop_persecucion.mid", "title": "Persecución", "mood": "acción",   "tags": ["juego", "historia"], "bpm": 150, "bars": 2, "icon": "" },
+    { "id": "stress_denso",     "type": "loop", "bank": "gm_prueba", "midi": "midi/stress_denso.mid",     "title": "Stress (64 voces)", "mood": "prueba", "tags": ["prueba"], "bpm": 140, "bars": 4, "icon": "" },
+    { "id": "fx_salto",  "type": "fx",      "bank": "gm_prueba", "midi": "midi/fx_salto.mid",  "title": "Salto",  "mood": "", "tags": ["juego"], "bpm": 0, "bars": 0, "icon": "" },
+    { "id": "fx_moneda", "type": "fx",      "bank": "gm_prueba", "midi": "midi/fx_moneda.mid", "title": "Moneda", "mood": "", "tags": ["juego"], "bpm": 0, "bars": 0, "icon": "" },
+    { "id": "fx_ganar",  "type": "stinger", "bank": "gm_prueba", "midi": "midi/fx_ganar.mid",  "title": "Ganar",  "mood": "", "tags": ["juego", "historia"], "bpm": 0, "bars": 0, "icon": "" },
+    { "id": "fx_perder", "type": "stinger", "bank": "gm_prueba", "midi": "midi/fx_perder.mid", "title": "Perder", "mood": "", "tags": ["juego", "historia"], "bpm": 0, "bars": 0, "icon": "" }
+  ]
+}
