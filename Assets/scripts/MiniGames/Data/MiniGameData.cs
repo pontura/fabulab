@@ -62,7 +62,7 @@ namespace MiniGames
         public float spawnInterval;
         // How fast the enemies come down (world units per second)
         public float enemySpeed;
-        // How the enemies move: ShooterPatterns (straight, zigzag, dive, mixed)
+        // Not used any more: how each enemy moves depends on its slot (ShooterPatterns.ForSlot). Kept for the saved ones
         public string enemyPattern;
         // Shots an enemy takes before it is destroyed
         public int enemyLife;

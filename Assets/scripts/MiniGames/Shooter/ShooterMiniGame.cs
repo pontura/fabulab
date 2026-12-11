@@ -84,6 +84,7 @@ namespace MiniGames.Shooter
         [Tooltip("Seconds between enemies")]
         [SerializeField] float spawnInterval = 1.2f;
         [SerializeField] float enemySpeed = 2.5f;
+        [Tooltip("Not used (the movement depends on the slot of the enemy): kept to be saved again")]
         [SerializeField] string enemyPattern = ShooterPatterns.Mixed;
         [SerializeField] int enemyLife = 1;
 
@@ -148,9 +149,11 @@ namespace MiniGames.Shooter
             settings.Number("Segundos entre enemigos", () => d.spawnInterval, v => { if (v > 0) d.spawnInterval = Mathf.Max(0.1f, v); });
             settings.Number("Velocidad de los enemigos", () => d.enemySpeed, v => { if (v > 0) d.enemySpeed = v; });
             settings.Number("Disparos para destruir un enemigo", () => d.enemyLife, v => d.enemyLife = Mathf.Max(1, Mathf.RoundToInt(v)));
-            settings.Choice("Movimiento de los enemigos", ShooterPatterns.Labels, ShooterPatterns.Values,
-                () => d.enemyPattern, v => d.enemyPattern = v);
+            // How the enemies move is not a setting: it depends on their slot (ShooterPatterns.ForSlot)
         }
+
+        // The ships and the enemies are objects: no animations of characters
+        public override bool UsesCharacterAnims => false;
 
         public override void Apply(MiniGameConfig config)
         {
@@ -285,7 +288,6 @@ namespace MiniGames.Shooter
             background.Vertical = true;
             background.Init(stage);
 
-            enemies.Pattern = enemyPattern;
             enemies.Speed = enemySpeed;
             enemies.SpawnInterval = spawnInterval;
             enemies.Life = enemyLife;

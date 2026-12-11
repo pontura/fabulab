@@ -32,11 +32,13 @@ namespace BoardItems
             //clonate.gameObject.SetActive(!isBoardingItemManager);
             colorize.gameObject.SetActive(!isBoardingItemManager);
         }
-        public void InitGroupTools(InputManager inputManager) {
-            print("Init group tools");
+        // The tools of a whole part (group on): its handles rotate / scale every item of it
+        public void InitGroupTools(InputManager inputManager, Vector3 pos) {
+            this.pos = pos;
+            this.itemData = null;
             this.inputManager = inputManager;
             gameObject.SetActive(true);
-            arrow.transform.position = Vector3.zero;
+            arrow.transform.position = pos;
             // clonate.gameObject.SetActive(false);
             colorize.gameObject.SetActive(false);
         }

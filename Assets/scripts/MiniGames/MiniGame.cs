@@ -128,6 +128,9 @@ namespace MiniGames
         // The objects of the background (parallax, in the tab of the backgrounds): shown only if the mechanic uses them
         public virtual bool UsesParallax => false;
 
+        // The settings of the animations of the characters (the editor hides them when the mechanic has none)
+        public virtual bool UsesCharacterAnims => true;
+
         // What it shows now: the inspector values, or the last config applied. A new minigame starts from it
         public virtual MiniGameConfig GetConfig()
         {

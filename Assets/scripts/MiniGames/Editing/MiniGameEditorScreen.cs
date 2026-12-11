@@ -321,6 +321,7 @@ namespace MiniGames.Editing
            // MiniGameScreen.KeepSquare(preview);
             Stage.Open(preview);
             ApplyUIColors();
+            ShowAnimationSettings();
             RefreshAll();
             StartPreview();
         }
@@ -519,6 +520,8 @@ namespace MiniGames.Editing
         // The ones of the game design of the mechanic being edited (MiniGame.DescribeSettings): made again when a
         // minigame opens, in their own place after the length of the level
         readonly List<Setting> mechanicSettings = new List<Setting>();
+        // The animations of the characters: hidden for the mechanics without characters (MiniGame.UsesCharacterAnims)
+        readonly List<Setting> animationSettings = new List<Setting>();
         Setting levelDurationSetting;
 
         // One copy of the template per setting. The ones every mechanic has are here; the game design of each one is
@@ -537,14 +540,14 @@ namespace MiniGames.Editing
             AddNumberSetting("Escala de los objetos (1 = normal)",
                 () => config.objectsScale, v => { if (v > 0 && !Mathf.Approximately(v, config.objectsScale)) { config.objectsScale = v; RefreshAll(); } },
                 affectsPreview: true);
-            AddAnimationSetting("Animación por defecto de los personajes", "Caminar",
-                () => config.charactersAnim, v => config.charactersAnim = v);
-            AddAnimationSetting("Animación al chocar", "Choque",
-                () => config.playerHitAnim, v => config.playerHitAnim = v);
-            AddAnimationSetting("Animación de los personajes chocados", "Quieto",
-                () => config.characterHitAnim, v => config.characterHitAnim = v);
-            AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
-                () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v);
+            animationSettings.Add(AddAnimationSetting("Animación por defecto de los personajes", "Caminar",
+                () => config.charactersAnim, v => config.charactersAnim = v));
+            animationSettings.Add(AddAnimationSetting("Animación al chocar", "Choque",
+                () => config.playerHitAnim, v => config.playerHitAnim = v));
+            animationSettings.Add(AddAnimationSetting("Animación de los personajes chocados", "Quieto",
+                () => config.characterHitAnim, v => config.characterHitAnim = v));
+            animationSettings.Add(AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
+                () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v));
             AddColorSetting("Color de fondo de la UI",
                 () => config.uiBackgroundColor, v => config.uiBackgroundColor = v);
             AddColorSetting("Color del texto de la UI",
@@ -635,12 +638,19 @@ namespace MiniGames.Editing
 
         bool addingMechanicSettings;
 
+        void ShowAnimationSettings() {
+            bool anims = Game == null || Game.UsesCharacterAnims;
+            foreach (Setting setting in animationSettings)
+                setting.view.gameObject.SetActive(anims);
+        }
+
         // The settings of the game design of the mechanic of the config being edited. Made again on each opening:
         // they read and write that config
         void CreateMechanicSettings() {
             foreach (Setting setting in mechanicSettings)
                 Destroy(setting.view.gameObject);
             mechanicSettings.Clear();
+            ShowAnimationSettings();
             if (settingTemplate == null || Game == null || config == null) return;
             addingMechanicSettings = true;
             try {

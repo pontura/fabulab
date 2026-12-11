@@ -6,6 +6,112 @@ using UnityEngine.EventSystems;
 
 namespace UI
 {
+    // With the group on, a click on an item selects every item of its part (BodyPart): a frame with corner handles
+    // around all of them, and the handles rotate / scale the whole group. While a handle is dragged the items hang
+    // from a pivot at the center of the group; when it is released they go back to the part with their data updated
+    public class GroupSelection
+    {
+        public BodyPart Part { get; private set; }
+        Transform frame;
+        BordersCreator borders;
+        Transform pivot;
+        readonly List<ItemInScene> items = new List<ItemInScene>();
+
+        public Vector3 Center => frame.position;
+
+        // False when the part has no items drawn
+        public bool Open(BodyPart part)
+        {
+            Part = part;
+            items.Clear();
+            foreach (Transform child in part.transform)
+            {
+                ItemInScene item = child.GetComponent<ItemInScene>();
+                if (item != null) items.Add(item);
+            }
+            Bounds bounds = default;
+            bool found = false;
+            foreach (ItemInScene item in items)
+                foreach (SpriteRenderer sr in item.GetComponentsInChildren<SpriteRenderer>())
+                {
+                    if (!sr.enabled || !sr.gameObject.activeInHierarchy || sr.sprite == null) continue;
+                    if (found) bounds.Encapsulate(sr.bounds);
+                    else { bounds = sr.bounds; found = true; }
+                }
+            if (!found) return false;
+            frame = new GameObject("GroupSelection").transform;
+            frame.SetParent(part.transform, false);
+            frame.position = new Vector3(bounds.center.x, bounds.center.y, part.transform.position.z);
+            borders = frame.gameObject.AddComponent<BordersCreator>();
+            borders.Init(frame, bounds);
+            borders.Show(true);
+            borders.ShowHandles(true);
+            return true;
+        }
+
+        public void Close()
+        {
+            EndTransform();
+            if (frame != null) Object.Destroy(frame.gameObject);
+            frame = null;
+            borders = null;
+            Part = null;
+            items.Clear();
+        }
+
+        public int GetHandleAt(Vector2 screenPos, Camera cam) => borders == null ? -1 : borders.GetHandleAt(screenPos, cam);
+        public Vector3 GetHandleCorner(int i) => borders.GetCorner(i);
+        public void SetHandlesRound(bool round)
+        {
+            if (borders != null) borders.SetHandlesRound(round);
+        }
+
+        // The items (and the frame) hang from a pivot at the center of the group while a handle is dragged
+        public void BeginTransform()
+        {
+            EndTransform();
+            pivot = new GameObject("GroupPivot").transform;
+            pivot.SetParent(Part.transform, false);
+            pivot.position = frame.position;
+            foreach (ItemInScene item in items)
+                if (item != null) item.transform.SetParent(pivot, true);
+            frame.SetParent(pivot, true);
+        }
+
+        // ratio: of the scale when the handle was pressed. center: where the center of the group goes
+        public void SetScale(float ratio, Vector3 center)
+        {
+            if (pivot == null) return;
+            pivot.localScale = new Vector3(ratio, ratio, 1);
+            pivot.position = new Vector3(center.x, center.y, pivot.position.z);
+        }
+
+        // Degrees from when the handle was pressed
+        public void SetRotation(float angle)
+        {
+            if (pivot != null) pivot.localRotation = Quaternion.Euler(0, 0, angle);
+        }
+
+        // Back to the part, with the position, rotation and scale they have now in their data
+        public void EndTransform()
+        {
+            if (pivot == null) return;
+            Items boardItems = UIManager.Instance.boardUI.items;
+            foreach (ItemInScene item in items)
+            {
+                if (item == null) continue;
+                item.transform.SetParent(Part.transform, true);
+                item.SetRotationValue(item.transform.localEulerAngles.z);
+                item.SetScaleValue(item.transform.localScale.y);
+                item.data.position = item.transform.localPosition;
+                boardItems.FinishEditingItem(item);
+            }
+            if (frame != null) frame.SetParent(Part.transform, true);
+            Object.Destroy(pivot.gameObject);
+            pivot = null;
+        }
+    }
+
     public class InputManager : MonoBehaviour
     {
         [SerializeField] GameObject dragContainer;
@@ -323,7 +429,9 @@ namespace UI
         public void SetHandleMode(handleModes mode)
         {
             handleMode = mode;
-            if (itemSelected != null)
+            if (GroupSelected)
+                group.SetHandlesRound(mode == handleModes.ROTATE);
+            else if (itemSelected != null)
                 itemSelected.SetHandlesRound(mode == handleModes.ROTATE);
             toolsMenu.SetHandleModeButtons(mode);
         }
@@ -331,6 +439,8 @@ namespace UI
         // (around its pivot)
         bool TryStartHandleDrag(Vector2 pointer)
         {
+            if (GroupSelected)
+                return TryStartGroupHandleDrag(pointer);
             if (itemSelected == null) return false;
             int handle = itemSelected.GetHandleAt(pointer, cam);
             if (handle < 0) return false;
@@ -352,6 +462,8 @@ namespace UI
             if (released)
             {
                 AudioManager.Instance.sfxManager.StopLoop();
+                if (GroupSelected)
+                    group.EndTransform();
                 state = states.TOOLS;
                 UIManager.Instance.undoManager.OnNewStep();
                 return;
@@ -373,7 +485,10 @@ namespace UI
             float minRatio = ItemInScene.minHandleScale / Mathf.Max(Mathf.Abs(handleStartScale), 0.0001f);
             if (ratio < minRatio) ratio = minRatio;
             Vector3 pivot = handleAnchor + (handleStartPivot - handleAnchor) * ratio;
-            items.SetScale(handleStartScale * ratio, pivot);
+            if (GroupSelected)
+                group.SetScale(handleStartScale * ratio, pivot);
+            else
+                items.SetScale(handleStartScale * ratio, pivot);
         }
         // Of the ratios that put the dragged corner on a vertical or on a horizontal grid line, the closest one
         float SnapScaleRatioToGrid(float ratio)
@@ -405,7 +520,51 @@ namespace UI
             Vector2 fromCenter = pointer - (Vector2)cam.WorldToScreenPoint(handleStartPivot);
             float angle = Mathf.Atan2(fromCenter.y, fromCenter.x) * Mathf.Rad2Deg;
             float rotation = handleStartRotation + Mathf.DeltaAngle(handleStartAngle, angle);
-            items.SetRotation(Mathf.Round(rotation / rotateSnapAngle) * rotateSnapAngle);
+            float snapped = Mathf.Round(rotation / rotateSnapAngle) * rotateSnapAngle;
+            if (GroupSelected)
+                group.SetRotation(snapped);
+            else
+                items.SetRotation(snapped);
+        }
+
+        // --- Group (groupOn): the whole part of the item clicked is selected, the handles transform all its items ---
+
+        readonly GroupSelection group = new GroupSelection();
+        bool GroupSelected => group.Part != null;
+
+        bool TryStartGroupHandleDrag(Vector2 pointer)
+        {
+            int handle = group.GetHandleAt(pointer, cam);
+            if (handle < 0) return false;
+            handleStartPivot = group.Center;
+            handleAnchor = group.GetHandleCorner(3 - handle);
+            handleStartDiagonal = group.GetHandleCorner(handle) - handleAnchor;
+            handleStartDiagonal.z = 0;
+            if (handleStartDiagonal.sqrMagnitude < 0.000001f) return false;
+            Vector2 fromCenter = pointer - (Vector2)cam.WorldToScreenPoint(handleStartPivot);
+            handleStartAngle = Mathf.Atan2(fromCenter.y, fromCenter.x) * Mathf.Rad2Deg;
+            // Relative to how the group is now: the pivot starts at scale 1 and without rotation
+            handleStartScale = 1;
+            handleStartRotation = 0;
+            group.BeginTransform();
+            state = states.HANDLE_DRAGGING;
+            AudioManager.Instance.sfxManager.PlayLoop("mod", 0.25f);
+            return true;
+        }
+
+        // A click on an item of that part with the group on: the frame and handles around the whole part
+        void OpenGroupTools(BodyPart part)
+        {
+            group.Close();
+            if (!group.Open(part))
+            {
+                state = states.IDLE;
+                return;
+            }
+            state = states.TOOLS;
+            itemSelected = null;
+            toolsMenu.InitGroupTools(this, Input.mousePosition);
+            SetHandleMode(handleModes.SCALE);
         }
         public void OnInitDragging(ItemInScene itemInScene)
         {
@@ -423,6 +582,11 @@ namespace UI
         [SerializeField] ItemInScene itemSelected;
         void OpenTools()
         {
+            if (groupOn && container != null)
+            {
+                OpenGroupTools(container);
+                return;
+            }
             state = states.TOOLS;
             Vector3 pos = Input.mousePosition;
             itemSelected = items.GetItemSelected();
@@ -450,9 +614,13 @@ namespace UI
             groupOn = isOn;
             if (!isOn)
                 container = null;
+            // The tools open were of the other mode (a group or one item)
+            if (state == states.TOOLS && (GroupSelected || itemSelected != null))
+                OnCloseTools();
         }
         public void OnCloseTools(states _state = states.IDLE)
         {
+            group.Close();
             if(itemSelected != null)
                 itemSelected.SetTools(false);
             toolsMenu.SetOff();
