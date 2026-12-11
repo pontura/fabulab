@@ -66,6 +66,13 @@ namespace MiniGames
         public string enemyPattern;
         // Shots an enemy takes before it is destroyed
         public int enemyLife;
+        // Difficulty curve: it goes from 1 to maxDifficulty in difficultyTime seconds, and stays there. At difficulty 2
+        // twice as many enemies come, and faster (ShooterMiniGame). 1: it doesn't grow. 0: the default of the game
+        public float maxDifficulty;
+        public float difficultyTime;
+        // Colors of the shots of the ship and of the enemies: names of UIPaletteColors. Empty: the ones of the game
+        public string playerShotColor;
+        public string enemyShotColor;
         // The ships of the upgrades (power-up strong): the first one is the main object of the config (playerObjectId).
         // Empty: it keeps the one it had
         public string ship2ObjectId;

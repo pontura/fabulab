@@ -89,15 +89,21 @@ namespace MiniGames.Shooter
         [Tooltip("The ones that cross from a side: they appear between these heights (part of the half of the view above the center)")]
         [SerializeField] Vector2 sideStartHeight = new Vector2(0.1f, 0.8f);
         [Tooltip("U: Y of the center of its curve (its bottom is one radius below)")]
-        [SerializeField] float uTurnCenterY = -0.5f;
+        [SerializeField] float uTurnCenterY = -1.3f;
         [Tooltip("U: smallest radius (its radius is the distance from the center where it appears)")]
         [SerializeField] float uTurnMinRadius = 1f;
         [Tooltip("8: Y of its center (where its lines cross)")]
-        [SerializeField] float eightCenterY = 1f;
+        [SerializeField] float eightCenterY = 0.2f;
         [Tooltip("8: half of its height (its width is the same)")]
         [SerializeField] float eightSize = 1.6f;
         [Tooltip("How fast they turn towards where they go (0: they don't turn)")]
         [SerializeField] float turnSpeed = 10f;
+
+        [Header("Shots of the enemies (the ones that go straight down shoot 3 down; the others one where they look)")]
+        [Tooltip("Seconds between the shots of each enemy (each time random between 0.6 and 1.4 times this). 0: they don't shoot")]
+        [SerializeField] float fireInterval = 2.5f;
+        [Tooltip("They only shoot while they are this far inside the view (from its edges)")]
+        [SerializeField] float fireInsideMargin = 0.5f;
 
         [Header("Power-ups (collected by the ship)")]
         [Tooltip("Chance of each spawn to bring one (one of the power-ups of the config, at random)")]
@@ -135,7 +141,9 @@ namespace MiniGames.Shooter
             public float time;
             public float side; // 1 or -1: where it starts (Side, UTurn) or the way it turns (Eight)
             public float fallShift; // what the world made it go down besides its path (FollowsPath)
+            public float pathDistance; // how far it went along its path (FollowsPath): the speed may change meanwhile
             public bool done; // it left the view by the top or a side
+            public float fireTimer; // seconds to its next shot
             public int life;
             // Measured every frame: its pieces
             public readonly HitShape shape = new HitShape();
@@ -164,6 +172,10 @@ namespace MiniGames.Shooter
 
         // False: no more enemies (the ones in the view keep moving). Ex: at the end of the level
         public bool Spawning { get; set; } = true;
+
+        // An enemy shoots: from where (world space), the direction (normalized) and whether it is the triple shot
+        // (the ones that go straight down: 3 shots down, like the ship 3)
+        public event Action<Vector3, Vector3, bool> OnFire;
 
         public void Init(MiniGameStage stage)
         {
@@ -208,8 +220,11 @@ namespace MiniGames.Shooter
                 if (extraFall != 0 && !path)
                     e.transform.localPosition += Vector3.down * extraFall;
                 Measure(e);
-                if (e.done || e.transform.localPosition.y < despawnY)
+                if (e.done || e.transform.localPosition.y < despawnY) {
                     SetActive(e, false);
+                    continue;
+                }
+                UpdateFire(e, deltaTime);
             }
 
             if (!Spawning)
@@ -246,7 +261,8 @@ namespace MiniGames.Shooter
                     break;
                 case ShooterPatterns.UTurn:
                 case ShooterPatterns.Eight:
-                    pos = PathAt(e, e.time * speed);
+                    e.pathDistance += speed * deltaTime;
+                    pos = PathAt(e, e.pathDistance);
                     break;
                 default:
                     pos.y -= speed * deltaTime;
@@ -257,6 +273,31 @@ namespace MiniGames.Shooter
             if (pattern != ShooterPatterns.Straight)
                 Face(e, pos - from, deltaTime);
         }
+
+        // Each enemy shoots from time to time while it is inside the view: the ones that go straight down 3 shots down,
+        // the others one straight where they look. From its edge, in that direction
+        void UpdateFire(Enemy e, float deltaTime)
+        {
+            if (e.grabbable || fireInterval <= 0 || OnFire == null) return;
+            Vector3 p = e.transform.localPosition;
+            float inside = halfWidth - fireInsideMargin;
+            if (Mathf.Abs(p.x) > inside || Mathf.Abs(p.y) > inside) return;
+            e.fireTimer -= deltaTime;
+            if (e.fireTimer > 0) return;
+            e.fireTimer = NextFireTime();
+            bool triple = e.pattern == ShooterPatterns.Straight;
+            Vector3 direction = triple ? Vector3.down : e.transform.rotation * Vector3.down;
+            direction.z = 0;
+            direction.Normalize();
+            Vector3 from = e.Center;
+            if (!e.shape.IsEmpty) {
+                Rect b = e.shape.Bounds;
+                from += direction * Mathf.Min(b.width, b.height) * 0.5f;
+            }
+            OnFire(from, direction, triple);
+        }
+
+        float NextFireTime() => fireInterval * UnityEngine.Random.Range(0.6f, 1.4f);
 
         float ClampX(float x) => Mathf.Clamp(x, -halfWidth + sideMargin, halfWidth - sideMargin);
 
@@ -483,7 +524,10 @@ namespace MiniGames.Shooter
             e.baseX = x;
             e.time = 0;
             e.fallShift = 0;
+            e.pathDistance = 0;
             e.done = false;
+            // The first shot a while after it comes in
+            e.fireTimer = NextFireTime() * 0.5f;
             e.life = Mathf.Max(1, Life);
             e.pattern = pattern;
             Vector3 pos = new Vector3(x, spawnY, 0);

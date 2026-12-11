@@ -692,6 +692,19 @@ namespace MiniGames.Editing
                     affectsPreview: true,
                     init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
             }
+
+            public void Color(string title, string defaultLabel, Func<string> get, Action<string> set) {
+                // Each color shown as its swatch, like the colors of the UI
+                List<TMP_Dropdown.OptionData> options = UIPaletteColors.Options(defaultLabel, editor.colorSwatch, out List<string> values);
+                editor.AddSetting(title, () => get() ?? "",
+                    value => {
+                        if (value == (get() ?? "")) return false;
+                        set(value);
+                        return true;
+                    },
+                    affectsPreview: true,
+                    init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged));
+            }
         }
 
         void ShowSettings() {

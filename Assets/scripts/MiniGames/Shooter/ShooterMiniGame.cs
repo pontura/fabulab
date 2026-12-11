@@ -13,7 +13,9 @@ namespace MiniGames.Shooter
     // its center reaches the ship
     public class ShooterMiniGame : MiniGame
     {
-        [SerializeField] RunnerBackground background = new RunnerBackground(vertical: true, speedFactor: 1);
+        [Tooltip("Speed Factor: how fast the backgrounds go by, relative to the speed of the scenery (less: the " +
+                 "enemies seem to come down faster)")]
+        [SerializeField] RunnerBackground background = new RunnerBackground(vertical: true, speedFactor: 0.7f);
         [SerializeField] ShooterEnemies enemies = new ShooterEnemies();
         [Tooltip("Minigame editor: slots of objects for the enemies (each one can be left empty). The enemies are " +
                  "never characters")]
@@ -50,10 +52,15 @@ namespace MiniGames.Shooter
         [SerializeField] int shipSortingOrder = 20;
 
         [Header("Shots")]
+        [Tooltip("Color of the shots of the ship (a config may choose another one)")]
         [SerializeField] Color bulletColor = new Color(1f, 0.85f, 0.2f);
+        [Tooltip("Color of the shots of the enemies (a config may choose another one)")]
+        [SerializeField] Color enemyBulletColor = new Color(1f, 0.3f, 0.3f);
         [SerializeField] Vector2 bulletSize = new Vector2(0.12f, 0.4f);
-        [Tooltip("Shots in the view at most")]
+        [Tooltip("Shots in the view at most (of the ship; the same for the ones of the enemies)")]
         [SerializeField] int maxBullets = 60;
+        [Tooltip("Speed of the shots of the enemies (world units per second)")]
+        [SerializeField] float enemyBulletSpeed = 6;
         [Tooltip("Ship 2: distance between its 2 parallel shots")]
         [SerializeField] float doubleShotSpacing = 0.35f;
         [Tooltip("Ship 3: angle of its 2 diagonal shots (one to each side of the straight one)")]
@@ -87,6 +94,15 @@ namespace MiniGames.Shooter
         [Tooltip("Not used (the movement depends on the slot of the enemy): kept to be saved again")]
         [SerializeField] string enemyPattern = ShooterPatterns.Mixed;
         [SerializeField] int enemyLife = 1;
+        [Tooltip("Difficulty at the end of the curve (1 = it doesn't grow). Difficulty 2: twice as many enemies")]
+        [SerializeField] float maxDifficulty = 2;
+        [Tooltip("Seconds the difficulty takes to go from 1 to Max Difficulty (then it stays)")]
+        [SerializeField] float difficultyTime = 60;
+
+        [Header("Difficulty curve")]
+        [Tooltip("How much of the difficulty goes to the speed of the enemies (1: at difficulty 2 they go twice as " +
+                 "fast; 0.5: 1.5 times; 0: the same speed, only more of them)")]
+        [SerializeField] float difficultySpeedShare = 0.5f;
 
         [Header("Level")]
         [Tooltip("Seconds of the level. 0 = endless (it only ends when the ship 1 is hit)")]
@@ -102,11 +118,18 @@ namespace MiniGames.Shooter
         // The inspector values, before any config is applied: the defaults of the values a config can leave at 0
         bool defaultsKept;
         ShooterDesign defaults;
+        Color defaultBulletColor;
+        Color defaultEnemyBulletColor;
+        // The colors of the shots chosen in the config (UIPaletteColors), kept to be saved again. Empty: the defaults
+        string playerShotColor;
+        string enemyShotColor;
 
         void KeepDefaults()
         {
             if (defaultsKept) return;
             defaultsKept = true;
+            defaultBulletColor = bulletColor;
+            defaultEnemyBulletColor = enemyBulletColor;
             defaults = new ShooterDesign {
                 scrollSpeed = scrollSpeed,
                 shipSpeed = shipSpeed,
@@ -115,7 +138,9 @@ namespace MiniGames.Shooter
                 spawnInterval = spawnInterval,
                 enemySpeed = enemySpeed,
                 enemyPattern = enemyPattern,
-                enemyLife = enemyLife
+                enemyLife = enemyLife,
+                maxDifficulty = maxDifficulty,
+                difficultyTime = difficultyTime
             };
         }
 
@@ -137,6 +162,8 @@ namespace MiniGames.Shooter
             if (d.enemySpeed <= 0) d.enemySpeed = defaults.enemySpeed;
             if (string.IsNullOrEmpty(d.enemyPattern)) d.enemyPattern = defaults.enemyPattern;
             if (d.enemyLife <= 0) d.enemyLife = defaults.enemyLife;
+            if (d.maxDifficulty <= 0) d.maxDifficulty = defaults.maxDifficulty;
+            if (d.difficultyTime <= 0) d.difficultyTime = defaults.difficultyTime;
         }
 
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
@@ -149,6 +176,11 @@ namespace MiniGames.Shooter
             settings.Number("Segundos entre enemigos", () => d.spawnInterval, v => { if (v > 0) d.spawnInterval = Mathf.Max(0.1f, v); });
             settings.Number("Velocidad de los enemigos", () => d.enemySpeed, v => { if (v > 0) d.enemySpeed = v; });
             settings.Number("Disparos para destruir un enemigo", () => d.enemyLife, v => d.enemyLife = Mathf.Max(1, Mathf.RoundToInt(v)));
+            // The difficulty curve: more enemies and faster as the game goes on
+            settings.Number("Dificultad final (1 = no aumenta, 2 = el doble)", () => d.maxDifficulty, v => { if (v > 0) d.maxDifficulty = Mathf.Max(1, v); });
+            settings.Number("Segundos hasta la dificultad final", () => d.difficultyTime, v => { if (v > 0) d.difficultyTime = v; });
+            settings.Color("Color de los disparos de la nave", "Por defecto", () => d.playerShotColor, v => d.playerShotColor = v);
+            settings.Color("Color de los disparos de los enemigos", "Por defecto", () => d.enemyShotColor, v => d.enemyShotColor = v);
             // How the enemies move is not a setting: it depends on their slot (ShooterPatterns.ForSlot)
         }
 
@@ -168,6 +200,12 @@ namespace MiniGames.Shooter
             enemySpeed = d.enemySpeed > 0 ? d.enemySpeed : defaults.enemySpeed;
             enemyPattern = !string.IsNullOrEmpty(d.enemyPattern) ? d.enemyPattern : defaults.enemyPattern;
             enemyLife = d.enemyLife > 0 ? d.enemyLife : defaults.enemyLife;
+            maxDifficulty = d.maxDifficulty > 0 ? Mathf.Max(1, d.maxDifficulty) : defaults.maxDifficulty;
+            difficultyTime = d.difficultyTime > 0 ? d.difficultyTime : defaults.difficultyTime;
+            playerShotColor = d.playerShotColor;
+            enemyShotColor = d.enemyShotColor;
+            bulletColor = UIPaletteColors.TryGet(playerShotColor, out Color playerColor) ? playerColor : defaultBulletColor;
+            enemyBulletColor = UIPaletteColors.TryGet(enemyShotColor, out Color enemyColor) ? enemyColor : defaultEnemyBulletColor;
             ship2ObjectId = d.ship2ObjectId;
             ship3ObjectId = d.ship3ObjectId;
             bombObjectId = d.bombObjectId;
@@ -225,6 +263,10 @@ namespace MiniGames.Shooter
                 enemySpeed = enemySpeed,
                 enemyPattern = enemyPattern,
                 enemyLife = enemyLife,
+                maxDifficulty = maxDifficulty,
+                difficultyTime = difficultyTime,
+                playerShotColor = playerShotColor,
+                enemyShotColor = enemyShotColor,
                 ship2ObjectId = ship2ObjectId,
                 ship3ObjectId = ship3ObjectId,
                 bombObjectId = bombObjectId,
@@ -283,6 +325,7 @@ namespace MiniGames.Shooter
             background.Clear();
             enemies.Clear();
             bullets.Clear();
+            enemyBullets.Clear(); // the stage destroys the GameObjects
             halfSize = stage.CameraSize;
 
             background.Vertical = true;
@@ -297,6 +340,8 @@ namespace MiniGames.Shooter
                 { ShooterPowerUps.Strong, strongObjectId }
             };
             enemies.Init(stage);
+            enemies.OnFire -= OnEnemyFire;
+            enemies.OnFire += OnEnemyFire;
 
             shipLevel = 0;
             teleportLeft = 0;
@@ -398,11 +443,14 @@ namespace MiniGames.Shooter
                     invulnerableUntil = Mathf.Max(invulnerableUntil, Time.time + afterTeleportInvulnerableTime);
             }
             distance += step;
+            ApplyDifficulty();
             background.Tick(step);
             enemies.Tick(dt, ship.localPosition.x, step - scrollSpeed * dt);
 
             Fire(dt);
             MoveBullets(dt);
+            MoveEnemyBullets(dt);
+            if (!IsPlaying) return;
 
             if (!Teleporting && Time.time >= invulnerableUntil
                 && enemies.HitsShip(shipShape, out Vector3 hitAt, out CharacterManager hitCharacter)) {
@@ -421,6 +469,19 @@ namespace MiniGames.Shooter
                 OnLevelEnd();
         }
 
+        // --- Difficulty curve: from 1 to maxDifficulty in difficultyTime seconds, then it stays ---
+
+        public float Difficulty =>
+            Mathf.Lerp(1, Mathf.Max(1, maxDifficulty), difficultyTime > 0 ? playTime / difficultyTime : 1);
+
+        // More enemies (less time between them) and faster
+        void ApplyDifficulty()
+        {
+            float difficulty = Difficulty;
+            enemies.SpawnInterval = spawnInterval / difficulty;
+            enemies.Speed = enemySpeed * (1 + (difficulty - 1) * Mathf.Max(0, difficultySpeedShare));
+        }
+
         // --- Power-ups (ShooterPowerUps) ---
 
         void OnPowerUp(Vector3 position, string powerUp)
@@ -430,6 +491,7 @@ namespace MiniGames.Shooter
             switch (powerUp) {
                 case ShooterPowerUps.Bomb:
                     enemies.DestroyAllInView(OnEnemyDestroyed);
+                    ClearEnemyBullets();
                     break;
                 case ShooterPowerUps.Teleport:
                     // A whole background (at the speed of the backgrounds)
@@ -561,13 +623,68 @@ namespace MiniGames.Shooter
         // A shot from that position of the stage. angle: degrees from straight up (positive: to the left)
         void Shoot(Vector3 from, float angle)
         {
-            Bullet b = GetFreeBullet();
+            Bullet b = GetFreeBullet(bullets, "Bullet");
             if (b == null) return;
             Quaternion rotation = Quaternion.Euler(0, 0, angle);
             b.direction = rotation * Vector3.up;
             b.transform.localPosition = from;
             b.transform.localRotation = rotation;
+            b.renderer.color = bulletColor;
             SetActive(b, true);
+        }
+
+        // --- Shots of the enemies (ShooterEnemies.OnFire): they cost a life like touching an enemy ---
+
+        readonly List<Bullet> enemyBullets = new List<Bullet>();
+
+        // from: world space. triple: 3 shots, the straight one and one to each side (like the ship 3, but down)
+        void OnEnemyFire(Vector3 from, Vector3 direction, bool triple)
+        {
+            if (!IsPlaying) return;
+            Vector3 local = stage.Content.InverseTransformPoint(from);
+            local.z = -0.1f;
+            EnemyShoot(local, direction, 0);
+            if (triple) {
+                EnemyShoot(local, direction, -spreadAngle);
+                EnemyShoot(local, direction, spreadAngle);
+            }
+        }
+
+        void EnemyShoot(Vector3 from, Vector3 direction, float angle)
+        {
+            Bullet b = GetFreeBullet(enemyBullets, "EnemyBullet");
+            if (b == null) return;
+            b.direction = Quaternion.Euler(0, 0, angle) * direction;
+            b.transform.localPosition = from;
+            b.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(-b.direction.x, b.direction.y) * Mathf.Rad2Deg);
+            b.renderer.color = enemyBulletColor;
+            SetActive(b, true);
+        }
+
+        void MoveEnemyBullets(float dt)
+        {
+            float limit = halfSize + 1;
+            bool canBeHit = !Teleporting && Time.time >= invulnerableUntil;
+            foreach (Bullet b in enemyBullets) {
+                if (!b.active) continue;
+                Vector3 pos = b.transform.localPosition + b.direction * enemyBulletSpeed * dt;
+                b.transform.localPosition = pos;
+                if (Mathf.Abs(pos.y) > limit || Mathf.Abs(pos.x) > limit) {
+                    SetActive(b, false);
+                    continue;
+                }
+                if (!canBeHit || !shipShape.Overlaps(HitShape.ToRect(b.renderer.bounds))) continue;
+                SetActive(b, false);
+                OnShipHit(b.transform.position, null);
+                return; // the ship lost a life (or the game is over)
+            }
+        }
+
+        // The bomb takes the shots of the enemies too
+        void ClearEnemyBullets()
+        {
+            foreach (Bullet b in enemyBullets)
+                if (b.active) SetActive(b, false);
         }
 
         void MoveBullets(float dt)
@@ -592,15 +709,15 @@ namespace MiniGames.Shooter
             AddPoints(MiniGameScoring.EnemyDestroyed, center);
         }
 
-        Bullet GetFreeBullet()
+        Bullet GetFreeBullet(List<Bullet> list, string name)
         {
-            Bullet free = bullets.Find(b => !b.active);
-            if (free != null || bullets.Count >= maxBullets)
+            Bullet free = list.Find(b => !b.active);
+            if (free != null || list.Count >= maxBullets)
                 return free;
-            SpriteRenderer sr = stage.CreatePlaceholder("Bullet", bulletColor, Vector3.zero, new Vector3(bulletSize.x, bulletSize.y, 1));
+            SpriteRenderer sr = stage.CreatePlaceholder(name, Color.white, Vector3.zero, new Vector3(bulletSize.x, bulletSize.y, 1));
             sr.sortingOrder = shipSortingOrder - 1;
             Bullet b = new Bullet { transform = sr.transform, renderer = sr };
-            bullets.Add(b);
+            list.Add(b);
             return b;
         }
 

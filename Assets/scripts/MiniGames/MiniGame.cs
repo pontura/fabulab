@@ -14,6 +14,9 @@ namespace MiniGames
         void Animation(string title, string defaultLabel, Func<string> get, Action<string> set);
         // One of a list: the labels shown, and the value saved of each one
         void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set);
+        // A color of the palettes (UIPaletteColors), by its name. The first option is defaultLabel, saved empty (the
+        // game uses its own color)
+        void Color(string title, string defaultLabel, Func<string> get, Action<string> set);
     }
 
     // What a mechanic lets edit in the tab "Juego" of the minigame editor (MiniGame.DescribeParts): the editor shows
