@@ -96,6 +96,14 @@ namespace BoardItems
 
         void AnimateItem(AnimationsManager.AnimData anim)
         {
+            // A group selected (group on): every item of it
+            GroupSelection group = UIManager.Instance.inputManager.Group;
+            if (group != null)
+            {
+                foreach (ItemInScene item in group.Items)
+                    if (item != null) DoAnimate(anim, item);
+                return;
+            }
             DoAnimate(anim, itemSelected);
         }
         void DoAnimate(AnimationsManager.AnimData anim, ItemInScene item)
@@ -189,6 +197,14 @@ namespace BoardItems
         void Colorize(PalettesManager.colorNames name)
         {
             print("COLOR " + name);
+            // A group selected (group on): every item of it
+            GroupSelection group = UIManager.Instance.inputManager.Group;
+            if (group != null)
+            {
+                foreach (ItemInScene item in group.Items)
+                    if (item != null) Colorize(item, name);
+                return;
+            }
             Colorize(itemSelected, name);
         }
         public void Colorize(ItemInScene item, PalettesManager.colorNames name)

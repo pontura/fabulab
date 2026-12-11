@@ -17,6 +17,7 @@ public class BordersCreator : MonoBehaviour
     SpriteRenderer[] handles;
     bool handlesOn;
     bool handlesRound;
+    public bool HandlesRound => handlesRound;
     static Sprite squareSprite;
     static Sprite circleSprite;
 

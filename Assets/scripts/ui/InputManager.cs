@@ -18,6 +18,53 @@ namespace UI
         readonly List<ItemInScene> items = new List<ItemInScene>();
 
         public Vector3 Center => frame.position;
+        public IReadOnlyList<ItemInScene> Items => items;
+
+        // The frame again around the items as they are now (ex: after flipping or cloning them)
+        public void Refresh()
+        {
+            BodyPart part = Part;
+            bool round = borders != null && borders.HandlesRound;
+            Close();
+            if (part != null && Open(part))
+                SetHandlesRound(round);
+        }
+
+        // Turns the whole group around its center
+        public void RotateBy(float angle)
+        {
+            BeginTransform();
+            SetRotation(angle);
+            EndTransform();
+        }
+
+        // Scales the whole group around its center
+        public void ScaleBy(float ratio)
+        {
+            BeginTransform();
+            SetScale(ratio, frame.position);
+            EndTransform();
+        }
+
+        // Mirrors the whole group: each item is flipped and goes to the other side of the center
+        public void FlipX()
+        {
+            EndTransform();
+            float centerX = Part.transform.InverseTransformPoint(frame.position).x;
+            Items boardItems = UIManager.Instance.boardUI.items;
+            foreach (ItemInScene item in items)
+            {
+                if (item == null) continue;
+                item.FlipX();
+                item.SetRotationValue(-item.transform.localEulerAngles.z);
+                Vector3 pos = item.transform.localPosition;
+                pos.x = 2 * centerX - pos.x;
+                item.transform.localPosition = pos;
+                item.data.position = pos;
+                boardItems.FinishEditingItem(item);
+            }
+            Refresh();
+        }
 
         // False when the part has no items drawn
         public bool Open(BodyPart part)
@@ -531,6 +578,8 @@ namespace UI
 
         readonly GroupSelection group = new GroupSelection();
         bool GroupSelected => group.Part != null;
+        // The group selected (group on), null: none (the tools are of one item)
+        public GroupSelection Group => GroupSelected ? group : null;
 
         bool TryStartGroupHandleDrag(Vector2 pointer)
         {
