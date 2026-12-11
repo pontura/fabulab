@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 
 namespace MiniGames.Runner
 {
-    // An obstacle: a character (it always walks towards the player), or an object (objectId set, it only moves with
-    // the game)
+    // An obstacle: a character, or an object (objectId set). Both come with the game, and may also move on their own
+    // (RunnerObstacles.CharactersDirection / ObjectsDirection)
     [Serializable]
     public class ObstacleCharacter
     {
@@ -15,6 +15,33 @@ namespace MiniGames.Runner
         public string objectId;
         [Tooltip("Objects only: its own scale. 0 = Objects Scale (the general one). The characters use Characters Scale")]
         public float scale;
+    }
+
+    // Where the obstacles move on their own (RunnerDesign.charactersDirection / objectsDirection)
+    public static class RunnerDirections
+    {
+        public const string Left = "left";
+        public const string Right = "right";
+        public const string Both = "both";
+        public const string Still = "still";
+
+        public static readonly string[] Values = { Left, Right, Both, Still };
+        public static readonly string[] Labels = { "Hacia la izquierda", "Hacia la derecha", "Ambas (al azar)", "Quietos" };
+
+        // A saved value, or the default when it is empty or unknown
+        public static string Resolve(string value, string defaultValue) =>
+            Array.IndexOf(Values, value) >= 0 ? value : defaultValue;
+
+        // -1: left, 1: right, 0: still. Both: one of the two at random
+        public static int Pick(string direction)
+        {
+            switch (direction) {
+                case Left: return -1;
+                case Right: return 1;
+                case Both: return UnityEngine.Random.value < 0.5f ? -1 : 1;
+                default: return 0;
+            }
+        }
     }
 
     // Spawns obstacles in waves on random lanes and moves them towards the character (the characters also walk
@@ -88,6 +115,7 @@ namespace MiniGames.Runner
             public SortingGroup sorting;
             public float baseScale;
             public int lane;
+            public int direction; // where it moves on its own: -1 left, 1 right, 0 still (Place)
             public bool active;
             public bool pivotReady;
             public SpriteRenderer[] renderers; // the ones measured to put it on the floor (objects: its items)
@@ -115,8 +143,12 @@ namespace MiniGames.Runner
             set => objectsScale = value > 0 ? value : 1;
         }
 
-        // Animation the characters play while they come (a state of their animator). Empty = walk
+        // Animation the characters play while they come (a state of their animator). Empty = walk (idle when still)
         public string CharactersAnim { get; set; }
+
+        // Where the characters and the objects move on their own (RunnerDirections)
+        public string CharactersDirection { get; set; } = RunnerDirections.Left;
+        public string ObjectsDirection { get; set; } = RunnerDirections.Still;
 
         public string GrabbableId {
             get => grabbableId;
@@ -174,17 +206,20 @@ namespace MiniGames.Runner
             pool.Clear(); // the stage destroys the GameObjects
         }
 
-        // distance: what the game moved. characterDistance: what the characters walked on their own, towards the player
-        public void Tick(float distance, float characterDistance = 0)
+        // distance: what the game moved. characterDistance / objectDistance: what the characters / objects moved on
+        // their own, each one to its side (Obstacle.direction)
+        public void Tick(float distance, float characterDistance = 0, float objectDistance = 0)
         {
+            // The ones that go right faster than the game never come in: removed once far from the view
+            float farRight = spawnX + lanes.Count * laneOffsetX + margin;
             foreach (Obstacle o in pool) {
                 if (!o.active) continue;
                 if (!o.pivotReady)
                     SetPivotAtBottom(o);
                 Vector3 pos = o.transform.localPosition;
-                pos.x -= distance + (o.character != null ? characterDistance : 0);
+                pos.x += o.direction * (o.character != null ? characterDistance : objectDistance) - distance;
                 o.transform.localPosition = pos;
-                if (pos.x < despawnX)
+                if (pos.x < despawnX || pos.x > farRight)
                     SetActive(o, false);
                 else
                     MeasurePieces(o);
@@ -413,15 +448,22 @@ namespace MiniGames.Runner
             o.lane = lane;
             o.dashed = false;
             o.transform.localPosition = new Vector3(spawnX + lane * laneOffsetX, lanes.GetY(lane) + offsetY, 0);
+            // Its own way, picked again every time it comes (Both: at random). The grabbables never move on their own
+            o.direction = o.grabbable ? 0
+                : RunnerDirections.Pick(o.character != null ? CharactersDirection : ObjectsDirection);
             float s = o.baseScale * lanes.GetScale(lane);
-            bool flip = o.character != null && charactersFaceLeft;
+            // Looking where it goes. Characters: towards the player (charactersFaceLeft) unless they go right.
+            // Objects: as drawn, mirrored when they go right
+            bool flip = o.character != null ? (o.direction > 0 ? !charactersFaceLeft : charactersFaceLeft)
+                : o.direction > 0;
             o.transform.localScale = new Vector3(flip ? -s : s, s, s);
             o.sorting.sortingOrder = lanes.GetSortingOrder(lane) - 1; // behind the player of the same lane
             SetActive(o, true);
             // Activating a GameObject restarts its animator: its animation is played every time
             if (o.character != null)
-                o.character.SetAnim(string.IsNullOrEmpty(CharactersAnim)
-                    ? Data.Instance.characterAnimsManager.defaultWalk.name : CharactersAnim);
+                o.character.SetAnim(!string.IsNullOrEmpty(CharactersAnim) ? CharactersAnim
+                    : o.direction == 0 ? Data.Instance.characterAnimsManager.defaultIdle.name
+                    : Data.Instance.characterAnimsManager.defaultWalk.name);
         }
 
         static void SetActive(Obstacle o, bool active)

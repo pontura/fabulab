@@ -106,6 +106,11 @@ namespace UI.MainApp
         }
         void OnSoSaved(SObjectData soData)
         {
+            // An object made from a background: back to the background, with it
+            if (BackgroundObjectCreation.IsActive) {
+                BackgroundObjectCreation.OnObjectSaved(soData);
+                return;
+            }
             if(StoryMakerEvents.isEditing)
             {   
                 UIManager.Instance.BackToStory(soData);

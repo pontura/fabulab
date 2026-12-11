@@ -40,6 +40,14 @@ namespace MiniGames
         // Speed of the characters of the obstacles walking towards the player (world units per second, on top of the
         // speed of the game; the objects only move with the game). 0: they walk in place
         public float charactersSpeed;
+        // Where the characters and the objects of the obstacles move on their own (RunnerDirections: left = towards
+        // the player, right, both = each one at random, still). They always come in by the same side, with the game.
+        // Empty: the default (characters: left; objects: still)
+        public string charactersDirection;
+        public string objectsDirection;
+        // Speed of the objects that move on their own (world units per second, on top of the speed of the game).
+        // 0: the default of the game
+        public float objectsSpeed;
         // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
         public string characterDashedAnim;
 

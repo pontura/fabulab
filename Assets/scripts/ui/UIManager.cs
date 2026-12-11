@@ -213,6 +213,13 @@ namespace UI
             }
         }
         void NewObject() { NewObject(SObjectData.types.generic); }
+
+        // A new object, made from the background being edited (BackgroundObjectCreation): unlike CreateSelected, it
+        // keeps the work of the story being edited, if the background is one
+        public void NewObjectForBackground() {
+            Data.Instance.sObjectsData.SetCurrentID("");
+            NewObject(SObjectData.types.generic);
+        }
         void NewBG() { NewObject(SObjectData.types.background); }
 
         public void Albums() {
@@ -295,7 +302,18 @@ namespace UI
             else
                 print("BACK");
             inputManager.Back();
-            
+
+            // An object made from a background: back to the background, without it
+            if (BackgroundObjectCreation.IsActive) {
+                if (hasUnsavedChanges)
+                    Events.OnConfirm("Vas a perder el objeto nuevo", "Volver al fondo", "Seguir editando", back => {
+                        if (back) BackgroundObjectCreation.Cancel();
+                    });
+                else
+                    BackgroundObjectCreation.Cancel();
+                return;
+            }
+
             StoryEditorScreen storyEditorScreen = GetComponentInChildren<StoryEditorScreen>();
             if ( storyEditorScreen != null && storyEditorScreen.saveMenu.isOn)
             {

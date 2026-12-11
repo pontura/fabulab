@@ -55,6 +55,9 @@ namespace MiniGames.Runner
         [Tooltip("Speed of the characters walking towards the player (world units per second, on top of the speed " +
                  "of the game). 0 = they walk in place")]
         [SerializeField] float charactersSpeed = 2;
+        [Tooltip("Speed of the objects that move on their own (when their direction is not still), on top of the " +
+                 "speed of the game")]
+        [SerializeField] float objectsSpeed = 2;
 
         [Header("Animations of the main character (states of its animator)")]
         [Tooltip("Played once between walking and running")]
@@ -140,12 +143,13 @@ namespace MiniGames.Runner
         // The inspector values, before any config is applied: the defaults of the values a config can leave at 0
         bool defaultsKept;
         int defaultLaneCount;
-        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed;
+        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed, defaultObjectsSpeed;
 
         void KeepDefaults()
         {
             if (defaultsKept) return;
             defaultsKept = true;
+            defaultObjectsSpeed = objectsSpeed;
             defaultLaneCount = lanes.Count;
             defaultStartSpeed = startSpeed;
             defaultMaxSpeed = maxSpeed;
@@ -167,6 +171,9 @@ namespace MiniGames.Runner
             if (design.startSpeed <= 0) design.startSpeed = defaultStartSpeed;
             if (design.maxSpeed <= 0) design.maxSpeed = defaultMaxSpeed;
             if (design.dashSpeed <= 0) design.dashSpeed = defaultDashSpeed;
+            if (design.objectsSpeed <= 0) design.objectsSpeed = defaultObjectsSpeed;
+            design.charactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
+            design.objectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
         }
 
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
@@ -182,6 +189,14 @@ namespace MiniGames.Runner
             settings.Number("Velocidad máxima del dash", () => design.dashSpeed, v => { if (v > 0) design.dashSpeed = v; });
             settings.Number("Velocidad de los personajes (0 = caminan en el lugar)",
                 () => design.charactersSpeed, v => design.charactersSpeed = Mathf.Max(0, v));
+            settings.Choice("Dirección de los personajes", RunnerDirections.Labels, RunnerDirections.Values,
+                () => RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left),
+                v => design.charactersDirection = v);
+            settings.Number("Velocidad de los objetos (si se mueven)",
+                () => design.objectsSpeed, v => { if (v > 0) design.objectsSpeed = v; });
+            settings.Choice("Dirección de los objetos", RunnerDirections.Labels, RunnerDirections.Values,
+                () => RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still),
+                v => design.objectsDirection = v);
             settings.Animation("Animación de los personajes atravesados por el dash", "Siguen caminando",
                 () => design.characterDashedAnim, v => design.characterDashedAnim = v);
         }
@@ -197,6 +212,9 @@ namespace MiniGames.Runner
             dashSpeed = design.dashSpeed > 0 ? design.dashSpeed : defaultDashSpeed;
             dashDuration = Mathf.Max(0, design.dashDuration);
             charactersSpeed = Mathf.Max(0, design.charactersSpeed);
+            objectsSpeed = design.objectsSpeed > 0 ? design.objectsSpeed : defaultObjectsSpeed;
+            obstacles.CharactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
+            obstacles.ObjectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
             characterDashedAnim = design.characterDashedAnim;
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
             obstacles.CharactersScale = config.charactersScale;
@@ -235,6 +253,9 @@ namespace MiniGames.Runner
                 dashDuration = dashDuration,
                 dashSpeed = dashSpeed,
                 charactersSpeed = charactersSpeed,
+                charactersDirection = obstacles.CharactersDirection,
+                objectsDirection = obstacles.ObjectsDirection,
+                objectsSpeed = objectsSpeed,
                 characterDashedAnim = characterDashedAnim
             };
             config.playerHitAnim = playerHitAnim;
@@ -332,7 +353,7 @@ namespace MiniGames.Runner
             }
             float step = Mathf.Lerp(speed, Mathf.Max(dashSpeed, speed), dashAmount) * Time.deltaTime;
             distance += step;
-            obstacles.Tick(step, charactersSpeed * Time.deltaTime);
+            obstacles.Tick(step, charactersSpeed * Time.deltaTime, objectsSpeed * Time.deltaTime);
             background.Tick(step);
             parallax.Tick(step, background.LoopLeft, background.LoopRight);
 

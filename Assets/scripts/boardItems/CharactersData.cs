@@ -312,6 +312,8 @@ namespace BoardItems
             // Edited from the minigame editor: it gets the tag "minigame", and the editor uses it once back there
             if (MiniGames.Editing.MiniGameCreation.IsCreating(MiniGames.Editing.MiniGameOptionKind.Character)) {
                 md.AddTag(MiniGames.Editing.MiniGameCreation.TagId);
+                // Without a name: the title of its part of the minigame
+                MiniGames.Editing.MiniGameCreation.ApplyDefaultName(md);
                 MiniGames.Editing.MiniGameCreation.OnCreated(id);
             }
 

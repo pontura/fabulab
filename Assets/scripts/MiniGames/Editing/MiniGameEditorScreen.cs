@@ -70,7 +70,12 @@ namespace MiniGames.Editing
         [SerializeField] MinigameEditorSetting settingTemplate;
 
         [Header("Save")]
+        [Tooltip("Only saves: the editor stays open")]
         [SerializeField] Button saveButton;
+        [Tooltip("Leaves the editor (asks first if there are changes not saved). Empty: made at runtime as a copy of " +
+                 "the restart button, next to the save button")]
+        [SerializeField] Button closeButton;
+        [SerializeField] string closeLabel = "CERRAR";
         [Tooltip("Shown when the minigame is of another user: saving makes a copy")]
         [SerializeField] GameObject copyNotice;
 
@@ -106,6 +111,8 @@ namespace MiniGames.Editing
             if (restartButton != null) restartButton.onClick.AddListener(RestartPreview);
             if (thumbnailButton != null) thumbnailButton.onClick.AddListener(TakeThumbnail);
             if (saveButton != null) saveButton.onClick.AddListener(Save);
+            if (closeButton == null) closeButton = MakeCloseButton();
+            if (closeButton != null) closeButton.onClick.AddListener(CloseEditor);
             if (nameField != null) nameField.onValueChanged.AddListener(_ => MarkChanged());
             if (publicToggle != null) publicToggle.onValueChanged.AddListener(_ => MarkChanged());
 
@@ -166,11 +173,11 @@ namespace MiniGames.Editing
             if (slot == null) return;
             slot.UseCreateWhenEmpty();
             slot.OnPick += () => Pick(MiniGameOptionKind.Background, title, o => { set(o.id); Changed(true); });
-            slot.OnEdit += () => Edit(MiniGameOptionKind.Background, get(), id => { set(id); return true; });
-            slot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Background, get(), id => { set(id); return true; });
+            slot.OnEdit += () => Edit(MiniGameOptionKind.Background, get(), id => { set(id); return true; }, title);
+            slot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Background, get(), id => { set(id); return true; }, title);
             slot.OnCreate += () => {
                 if (string.IsNullOrEmpty(get()))
-                    Create(MiniGameOptionKind.Background, id => { set(id); return true; });
+                    Create(MiniGameOptionKind.Background, id => { set(id); return true; }, title);
             };
         }
 
@@ -274,8 +281,8 @@ namespace MiniGames.Editing
             slot.OnClear += () => { set(null); Changed(true); };
             // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
             // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
-            slot.OnEdit += () => Edit(kind, get(), id => { set(id); return true; });
-            slot.OnDuplicate += () => Duplicate(kind, get(), id => { set(id); return true; });
+            slot.OnEdit += () => Edit(kind, get(), id => { set(id); return true; }, title);
+            slot.OnDuplicate += () => Duplicate(kind, get(), id => { set(id); return true; }, title);
         }
 
         // What the mechanics use to describe the tab (MiniGame.DescribeParts)
@@ -362,7 +369,8 @@ namespace MiniGames.Editing
         bool changedBeforeCreating;
 
         // Opens the editor of a new story or background, that gets the tag "minigame". Leaving it comes back here
-        void Create(MiniGameOptionKind kind, Func<string, bool> assign) {
+        // title: of the part of the minigame, the name of the work if it is saved without one (MiniGameCreation.DefaultName)
+        void Create(MiniGameOptionKind kind, Func<string, bool> assign, string title = null) {
             if (creating != null) return;
             Events.OnLoading(true);
             MiniGameCreation.GetTagId(tagId => {
@@ -373,7 +381,7 @@ namespace MiniGames.Editing
                 }
                 creating = assign;
                 changedBeforeCreating = UIManager.Instance.hasUnsavedChanges;
-                MiniGameCreation.Begin(kind, tagId);
+                MiniGameCreation.Begin(kind, tagId, title);
                 UIManager.Instance.CreateSelected(kind == MiniGameOptionKind.Story ? 1 : 4, true);
             });
         }
@@ -383,20 +391,21 @@ namespace MiniGames.Editing
         // Opens a work of the minigame in its editor, like Create: once saved (with the tag "minigame") and left, the
         // minigame uses the saved one. An own work keeps its id; one of another user is saved as a new work of the
         // user (CharacterEdition, ObjectsEdition and StoryEditorScreen save as new what is not of the user)
-        void Edit(MiniGameOptionKind kind, string id, Func<string, bool> assign) {
-            OpenWork(kind, id, assign, duplicate: false);
+        void Edit(MiniGameOptionKind kind, string id, Func<string, bool> assign, string title = null) {
+            OpenWork(kind, id, assign, duplicate: false, title);
         }
 
         // Like Edit, but it edits a copy: the work opens as a new one (like "Duplicar" in the detail of a work,
         // InfoDataScreen.DuplicateWork), so saving it makes a new work of the user that keeps the creators of the
         // original, and the original is never changed. Once saved, the minigame uses the copy. Characters, objects
         // and backgrounds only
-        void Duplicate(MiniGameOptionKind kind, string id, Func<string, bool> assign) {
+        void Duplicate(MiniGameOptionKind kind, string id, Func<string, bool> assign, string title = null) {
             if (kind == MiniGameOptionKind.Story) return;
-            OpenWork(kind, id, assign, duplicate: true);
+            OpenWork(kind, id, assign, duplicate: true, title);
         }
 
-        void OpenWork(MiniGameOptionKind kind, string id, Func<string, bool> assign, bool duplicate) {
+        // title: see Create
+        void OpenWork(MiniGameOptionKind kind, string id, Func<string, bool> assign, bool duplicate, string title = null) {
             if (creating != null || string.IsNullOrEmpty(id)) return;
             Events.OnLoading(true);
             MiniGameCreation.GetTagId(tagId => {
@@ -413,7 +422,7 @@ namespace MiniGames.Editing
                     return assign(savedId);
                 };
                 changedBeforeCreating = UIManager.Instance.hasUnsavedChanges;
-                MiniGameCreation.Begin(kind, tagId);
+                MiniGameCreation.Begin(kind, tagId, title);
                 if (!OpenInEditor(kind, id)) {
                     creating = null;
                     MiniGameCreation.End();
@@ -502,7 +511,7 @@ namespace MiniGames.Editing
                     item.OnEdit += () => Edit(MiniGameOptionKind.Object, config.parallaxObjectIds[i], id => {
                         if (i < config.parallaxObjectIds.Count) config.parallaxObjectIds[i] = id;
                         return true;
-                    });
+                    }, "Objeto del fondo");
                 });
             ShowThumbnail();
         }
@@ -909,6 +918,29 @@ namespace MiniGames.Editing
             thumbnailView.enabled = tex != null;
         }
 
+        // --- Closing ---
+
+        // Like the back button: with changes not saved it asks first; then back to the home (the web editor closes)
+        void CloseEditor() {
+            if (saving) return;
+            UIManager.Instance.Back();
+        }
+
+        // Without one in the inspector: a copy of the restart button, with its look, right after the save button
+        Button MakeCloseButton() {
+            Button model = restartButton != null ? restartButton : saveButton;
+            if (model == null) return null;
+            Button button = Instantiate(model, model.transform.parent);
+            button.name = "CloseButton";
+            button.onClick.RemoveAllListeners();
+            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = closeLabel;
+            Transform after = saveButton != null && saveButton.transform.parent == model.transform.parent
+                ? saveButton.transform : model.transform;
+            button.transform.SetSiblingIndex(after.GetSiblingIndex() + 1);
+            return button;
+        }
+
         // --- Saving ---
 
         public void Save() {
@@ -944,8 +976,8 @@ namespace MiniGames.Editing
                 UIManager.Instance.hasUnsavedChanges = false;
                 Events.OnPopupTopSignalText("Juego guardado");
                 OnSaved?.Invoke(saved);
-                // Like the other editors: once saved, back to the home (the web editor closes)
-                UIManager.Instance.Home();
+                // It only saves: the editor stays open (CERRAR leaves it). A copy is now the user's own minigame
+                if (copyNotice != null) copyNotice.SetActive(IsCopy);
             });
         }
     }

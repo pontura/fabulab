@@ -135,9 +135,25 @@ namespace BoardItems
 
             wd.bg = Data.Instance.palettesManager.bgColorName;
             wd.type = currentType;
-            wd.thumb = TextureUtils.GPUScaleTexture(tex, ThumbSize.x, ThumbSize.y);            
-            wd.items = new List<SavedIData>();
+            wd.thumb = TextureUtils.GPUScaleTexture(tex, ThumbSize.x, ThumbSize.y);
+            wd.items = GetBoardItems();
+            currentSO = wd;
 
+            if (currentSO.id == "")
+            {
+                data.Add(wd);
+                FirebaseStoryMakerDBManager.Instance.SaveToServer(MetadataTypes.so.ToString(), wd.GetServerData(), OnSavedToServer);
+            }
+            else
+            {
+                FirebaseStoryMakerDBManager.Instance.UpdateDataToServer(MetadataTypes.so.ToString(), wd.id, wd.GetServerData(), OnSavedToServer);
+            }
+        }
+
+        // The pieces of the work open in the board, as they are saved (also the objects placed in a background)
+        public List<SavedIData> GetBoardItems()
+        {
+            List<SavedIData> items = new List<SavedIData>();
             List<ItemInScene> mirrors = new List<ItemInScene>();
             foreach (ItemInScene iInScene in UIManager.Instance.boardUI.items.all)
             {
@@ -172,22 +188,12 @@ namespace BoardItems
                     sd.flipX = iInScene.data.flipX;
                     sd.anim = iInScene.data.anim;
                     sd.color = iInScene.data.colorName;
-                    wd.items.Add(sd);
+                    items.Add(sd);
 
                 }
                 // UIManager.Instance.boardUI.items.Delete(iInScene);
             }
-            currentSO = wd;
-
-            if (currentSO.id == "")
-            {
-                data.Add(wd);
-                FirebaseStoryMakerDBManager.Instance.SaveToServer(MetadataTypes.so.ToString(), wd.GetServerData(), OnSavedToServer);
-            }
-            else
-            {
-                FirebaseStoryMakerDBManager.Instance.UpdateDataToServer(MetadataTypes.so.ToString(), wd.id, wd.GetServerData(), OnSavedToServer);
-            }
+            return items;
         }
 
         System.Action<bool, string> OnDuplicated;
@@ -265,6 +271,8 @@ namespace BoardItems
                 md.type == SObjectData.types.background ? MiniGames.Editing.MiniGameOptionKind.Background : MiniGames.Editing.MiniGameOptionKind.Object);
             if (forMiniGame) {
                 md.AddTag(MiniGames.Editing.MiniGameCreation.TagId);
+                // Without a name: the title of its part of the minigame
+                MiniGames.Editing.MiniGameCreation.ApplyDefaultName(md);
                 MiniGames.Editing.MiniGameCreation.OnCreated(id);
             }
 
@@ -278,9 +286,9 @@ namespace BoardItems
                     OnDuplicated = null;
                 } else {
                     print("OnSavedToServer StoryMakerEvents.isEditing:" + StoryMakerEvents.isEditing);
-                    if(StoryMakerEvents.isEditing)
+                    if(StoryMakerEvents.isEditing || global::UI.BackgroundObjectCreation.IsActive)
                     {
-
+                        // Back to the story, or to the background the object was made for: OnSoSaved (ObjectsEdition)
                     } else if (forMiniGame)
                     {
                         // Back to the minigame editor (MiniGameEditorScreen), that assigns it
