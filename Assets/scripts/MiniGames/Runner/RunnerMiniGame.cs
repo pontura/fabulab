@@ -98,8 +98,35 @@ namespace MiniGames.Runner
         [SerializeField] bool showLaneGuides = true;
         [Tooltip("Vertical offset of the guides relative to the lane Y (the character pivot)")]
         [SerializeField] float guideOffsetY = 0;
-        [SerializeField] Color guideColorA = new Color(1, 1, 1, 0.35f);
-        [SerializeField] Color guideColorB = new Color(1, 1, 1, 0.15f);
+        [Tooltip("Part of the height of each lane that is drawn with its color (the rest, between two lanes, is the separation)")]
+        [Range(0.1f, 1)]
+        [SerializeField] float laneFill = 0.9f;
+        [Tooltip("The looks each minigame can pick in its settings (by name). The first one: the default")]
+        [SerializeField] List<RunnerLanePreset> lanePresets = new List<RunnerLanePreset> {
+            new RunnerLanePreset { name = "Clásico" },
+            new RunnerLanePreset { name = "Pasto", evenLaneColor = new Color(0.45f, 0.75f, 0.35f, 0.6f),
+                oddLaneColor = new Color(0.35f, 0.65f, 0.28f, 0.6f), separationColor = new Color(0.25f, 0.45f, 0.2f, 0.7f) },
+            new RunnerLanePreset { name = "Ruta", evenLaneColor = new Color(0.3f, 0.3f, 0.32f, 0.7f),
+                oddLaneColor = new Color(0.3f, 0.3f, 0.32f, 0.7f), separationColor = new Color(1, 1, 1, 0.85f) }
+        };
+        // Name of the one used now (empty or not found: the first one)
+        string lanePreset;
+
+        RunnerLanePreset CurrentLanePreset {
+            get {
+                RunnerLanePreset found = lanePresets.Find(p => p != null && p.name == lanePreset);
+                return found ?? (lanePresets.Count > 0 ? lanePresets[0] : new RunnerLanePreset());
+            }
+        }
+
+        string[] LanePresetNames => lanePresets.FindAll(p => p != null).ConvertAll(p => p.name).ToArray();
+
+        // A saved name, or the first one when it is empty or no longer in the list
+        string ResolveLanePreset(string name) {
+            if (lanePresets.Exists(p => p != null && p.name == name)) return name;
+            RunnerLanePreset first = lanePresets.Find(p => p != null);
+            return first != null ? first.name : "";
+        }
 
         // The main one: a character, or an object (PlayerObjectId) without animations.
         // player: what moves (the character itself, or the pivot at the bottom of the object)
@@ -174,6 +201,7 @@ namespace MiniGames.Runner
             if (design.objectsSpeed <= 0) design.objectsSpeed = defaultObjectsSpeed;
             design.charactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
             design.objectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
+            design.lanePreset = ResolveLanePreset(design.lanePreset);
         }
 
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
@@ -182,6 +210,10 @@ namespace MiniGames.Runner
             settings.Number("Cantidad de carriles (" + RunnerLanes.MinCount + " a " + RunnerLanes.MaxCount + ")",
                 () => design.laneCount,
                 v => design.laneCount = Mathf.Clamp(Mathf.RoundToInt(v), RunnerLanes.MinCount, RunnerLanes.MaxCount));
+            string[] presetNames = LanePresetNames;
+            if (presetNames.Length > 1)
+                settings.Choice("Estilo de los carriles", presetNames, presetNames,
+                    () => ResolveLanePreset(design.lanePreset), v => design.lanePreset = v);
             settings.Number("Velocidad inicial", () => design.startSpeed, v => { if (v > 0) design.startSpeed = v; });
             settings.Number("Velocidad máxima", () => design.maxSpeed, v => { if (v > 0) design.maxSpeed = v; });
             settings.Number("Duración del dash (segundos, 0 = sin dash)",
@@ -215,6 +247,7 @@ namespace MiniGames.Runner
             objectsSpeed = design.objectsSpeed > 0 ? design.objectsSpeed : defaultObjectsSpeed;
             obstacles.CharactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
             obstacles.ObjectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
+            lanePreset = ResolveLanePreset(design.lanePreset);
             characterDashedAnim = design.characterDashedAnim;
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
             obstacles.CharactersScale = config.charactersScale;
@@ -256,6 +289,7 @@ namespace MiniGames.Runner
                 charactersDirection = obstacles.CharactersDirection,
                 objectsDirection = obstacles.ObjectsDirection,
                 objectsSpeed = objectsSpeed,
+                lanePreset = lanePreset,
                 characterDashedAnim = characterDashedAnim
             };
             config.playerHitAnim = playerHitAnim;
@@ -578,16 +612,27 @@ namespace MiniGames.Runner
                 playerSorting.sortingOrder = lanes.GetSortingOrder(lane);
         }
 
+        // The lanes with the colors of the preset of the minigame, and the separation between each two of them
         void CreateLaneGuides()
         {
+            RunnerLanePreset preset = CurrentLanePreset;
             float width = stage.CameraSize * 2 + 2;
-            float height = lanes.LaneHeight * 0.9f;
+            float laneHeight = lanes.LaneHeight;
+            float height = laneHeight * laneFill;
             for (int i = 0; i < lanes.Count; i++) {
                 SpriteRenderer sr = stage.CreatePlaceholder(
                     "LaneGuide_" + i,
-                    i % 2 == 0 ? guideColorA : guideColorB,
+                    i % 2 == 0 ? preset.evenLaneColor : preset.oddLaneColor,
                     new Vector3(0, lanes.GetY(i) + guideOffsetY, 1),
                     new Vector3(width, height, 1));
+                sr.sortingOrder = -100;
+            }
+            float gap = laneHeight - height;
+            if (gap <= 0.001f || preset.separationColor.a <= 0) return;
+            for (int i = 0; i < lanes.Count - 1; i++) {
+                float y = (lanes.GetY(i) + lanes.GetY(i + 1)) * 0.5f + guideOffsetY;
+                SpriteRenderer sr = stage.CreatePlaceholder("LaneSeparation_" + i, preset.separationColor,
+                    new Vector3(0, y, 1), new Vector3(width, gap, 1));
                 sr.sortingOrder = -100;
             }
         }

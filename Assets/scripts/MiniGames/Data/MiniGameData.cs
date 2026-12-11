@@ -48,6 +48,9 @@ namespace MiniGames
         // Speed of the objects that move on their own (world units per second, on top of the speed of the game).
         // 0: the default of the game
         public float objectsSpeed;
+        // How the lanes look: the name of one of the presets of the runner (RunnerMiniGame.lanePresets, in the
+        // inspector). Empty or no longer there: the first one
+        public string lanePreset;
         // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
         public string characterDashedAnim;
 

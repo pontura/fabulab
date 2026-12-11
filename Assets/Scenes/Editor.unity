@@ -7926,7 +7926,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WebEditor.WebEditorController
   defaultType: 4
-  defaultId: -P8W22DjfAgdXeK1hghG
+  defaultId: -P7n1eH9Zg4aakQ4M38B
 --- !u!4 &1067964200
 Transform:
   m_ObjectHideFlags: 0
@@ -20718,8 +20718,20 @@ MonoBehaviour:
   pointsHeight: 2.5
   showLaneGuides: 1
   guideOffsetY: 0
-  guideColorA: {r: 1, g: 1, b: 1, a: 0.14117648}
-  guideColorB: {r: 1, g: 1, b: 1, a: 0.0627451}
+  laneFill: 0.9
+  lanePresets:
+  - name: "Cl\xE1sico"
+    evenLaneColor: {r: 1, g: 1, b: 1, a: 0.14117648}
+    oddLaneColor: {r: 1, g: 1, b: 1, a: 0.0627451}
+    separationColor: {r: 1, g: 1, b: 1, a: 0}
+  - name: Pasto
+    evenLaneColor: {r: 0.45, g: 0.75, b: 0.35, a: 0.6}
+    oddLaneColor: {r: 0.35, g: 0.65, b: 0.28, a: 0.6}
+    separationColor: {r: 0.25, g: 0.45, b: 0.2, a: 0.7}
+  - name: Ruta
+    evenLaneColor: {r: 0.3, g: 0.3, b: 0.32, a: 0.7}
+    oddLaneColor: {r: 0.3, g: 0.3, b: 0.32, a: 0.7}
+    separationColor: {r: 1, g: 1, b: 1, a: 0.85}
 --- !u!1 &2869803825098199825
 GameObject:
   m_ObjectHideFlags: 0
