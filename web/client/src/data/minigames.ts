@@ -18,9 +18,12 @@ export interface MiniGameMeta {
   isOfficial: boolean
   // The users that made it, the one that modified it last at the end
   creators: string[]
+  // How many users liked it (metadata/minigames/{id}/likes, see likes.ts)
+  likes: number
 }
 
 interface ServerMiniGameMeta {
+  likes?: number | string
   isOfficial?: boolean | string
   name?: string
   userID?: string
@@ -62,6 +65,24 @@ export function findMiniGame(id: string): Promise<MiniGameMeta | null> {
   return loadAll().then((all) => all.find((g) => g.id === id) ?? null)
 }
 
+// The version each of its creators made, by uid: going back through the minigames it was copied from (sourceId),
+// the latest one of each user. The user of the minigame itself is not in it (it is the one being played)
+export function loadCreatorVersions(game: MiniGameMeta): Promise<Record<string, string>> {
+  return loadAll().then((all) => {
+    const byId = new Map(all.map((g) => [g.id, g]))
+    const versions: Record<string, string> = {}
+    const seen = new Set<string>([game.id])
+    let source = game.sourceId ? byId.get(game.sourceId) : undefined
+    while (source && !seen.has(source.id)) {
+      seen.add(source.id)
+      if (source.userID && source.userID !== game.userID && !(source.userID in versions))
+        versions[source.userID] = source.id
+      source = source.sourceId ? byId.get(source.sourceId) : undefined
+    }
+    return versions
+  })
+}
+
 // The minigames of a user, also the private ones, the newest first
 export function loadUserMiniGames(uid: string): Promise<MiniGameMeta[]> {
   return loadAll().then((all) => all.filter((g) => g.userID === uid).sort(byNewest))
@@ -83,5 +104,6 @@ async function fetchAll(): Promise<MiniGameMeta[]> {
       sourceId: v.sourceId ?? '',
       isOfficial: v.isOfficial === true || v.isOfficial === 'true',
       creators: parseCreators(v.creators),
+      likes: Number(v.likes) || 0,
     }))
 }

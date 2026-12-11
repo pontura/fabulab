@@ -18,7 +18,7 @@ interface Props {
   timestamp?: string
   // Objects only: SObjectData.types (1: background)
   type?: number
-  // Without it, no likes are shown (works that have none, like the minigames)
+  // Without it, no likes are shown
   likes?: number
   isPublic?: boolean
   folder: ImageFolder

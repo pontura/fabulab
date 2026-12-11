@@ -23,10 +23,12 @@ interface Props {
   // The minigame to play (its id in metadata/minigames, or a mechanic like runner). null: closed
   gameId: string | null
   onClose: () => void
+  // Plays another minigame instead (ex: the version of one of the creators of this one)
+  onPlay?: (id: string) => void
 }
 
 // The minigames play with the characters and stories of the signed in user. Each opening loads Unity again
-export function MiniGamesOverlay({ gameId, onClose }: Props) {
+export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
   // The id the best scores are kept with, told by Unity when the game opens (a mechanic opens its original)
   const [scoreGame, setScoreGame] = useState<string | null>(null)
   // The best score of the user. undefined: not known yet
@@ -85,7 +87,7 @@ export function MiniGamesOverlay({ gameId, onClose }: Props) {
       info={
         gameId && (
           <>
-            <WorkInfoPanel kind="minigame" workId={gameId} onCloseForEditor={onClose} />
+            <WorkInfoPanel kind="minigame" workId={gameId} onCloseForEditor={onClose} onPlay={onPlay} />
             {scoreGame && <MiniGameRanking gameId={scoreGame} best={best} result={result} version={rankingVersion} />}
           </>
         )

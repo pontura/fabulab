@@ -482,7 +482,7 @@ export function HomeScreen({ session }: Props) {
         info={openStoryId && <WorkInfoPanel kind="story" workId={openStoryId} onCloseForEditor={closePlayer} />}
       />
       <EditorOverlay request={editorRequest} onClose={closeEditor} />
-      <MiniGamesOverlay gameId={isGuest ? null : miniGameId} onClose={closeMiniGames} />
+      <MiniGamesOverlay gameId={isGuest ? null : miniGameId} onClose={closeMiniGames} onPlay={openMiniGame} />
 
       {signInPrompt && (
         <AuthScreen

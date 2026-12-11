@@ -113,6 +113,9 @@
             ".indexOn": ["userID"],
             "$mWorkKeys": {
               ".write": "(!data.exists() && newData.child('userID').val() == auth.uid) || (data.child('userID').val() == auth.uid && newData.child('userID').val() == auth.uid) || 'K4TkdHr6QCNOPMATDGSHQuXLIkO2' === auth.uid",
+              "likes": {
+                ".write": "auth != null && data.parent().exists()"
+              },
               "isOfficial": {
                 ".validate": "newData.val() != true || 'K4TkdHr6QCNOPMATDGSHQuXLIkO2' === auth.uid"
               }

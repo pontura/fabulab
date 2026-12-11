@@ -19,8 +19,11 @@ namespace MiniGames.Shooter
         public const string Side = "side";
         // Down one side, a curve at the bottom and up the other side
         public const string UTurn = "uturn";
-        // Down to the middle, an 8 and down again
-        public const string Eight = "eight";
+        // Down one side to the height the ship had when it appeared, across to the other side and down again
+        public const string Sweep = "sweep";
+        // The power-ups: down a bit past the middle, up almost to the top, down to the middle and out by the top,
+        // always in zigzag
+        public const string PowerUp = "powerup";
         // Old value of ShooterDesign.enemyPattern (no longer used: the pattern depends on the slot)
         public const string Mixed = "mixed";
 
@@ -32,13 +35,13 @@ namespace MiniGames.Shooter
             switch (slot) {
                 case 1: return SmallShip[UnityEngine.Random.Range(0, SmallShip.Length)];
                 case 2: return UTurn;
-                case 3: return Eight;
+                case 3: return Sweep;
                 default: return Straight;
             }
         }
 
         // The ones that follow a fixed path (their position is computed from the distance they went)
-        public static bool FollowsPath(string pattern) => pattern == UTurn || pattern == Eight;
+        public static bool FollowsPath(string pattern) => pattern == UTurn || pattern == Sweep || pattern == PowerUp;
     }
 
     // The power-ups of the shooter (ShooterDesign): what each one does is in ShooterMiniGame
@@ -62,9 +65,10 @@ namespace MiniGames.Shooter
         [SerializeField] int maxPoolSize = 24;
         [Tooltip("Scale of every enemy (the scale of each object and Characters Scale go on top of it)")]
         [SerializeField] float scale = 0.5f;
-        [Tooltip("Enemies that come together (random between min and max), side by side")]
+        [Tooltip("Enemies that come together (random between min and max), side by side. Max grows with the " +
+                 "difficulty curve (Progress): at the start only Min come")]
         [SerializeField] int minPerSpawn = 1;
-        [SerializeField] int maxPerSpawn = 3;
+        [SerializeField] int maxPerSpawn = 5;
         [Tooltip("Seconds before the first enemies")]
         [SerializeField] float firstSpawnDelay = 1.5f;
         [Tooltip("Distance from the sides of the view where no enemy appears")]
@@ -92,10 +96,9 @@ namespace MiniGames.Shooter
         [SerializeField] float uTurnCenterY = -1.3f;
         [Tooltip("U: smallest radius (its radius is the distance from the center where it appears)")]
         [SerializeField] float uTurnMinRadius = 1f;
-        [Tooltip("8: Y of its center (where its lines cross)")]
-        [SerializeField] float eightCenterY = 0.2f;
-        [Tooltip("8: half of its height (its width is the same)")]
-        [SerializeField] float eightSize = 1.6f;
+        [Tooltip("Sweep: it comes down by a side at least this part of the way from the center to the edge (0.5: half)")]
+        [Range(0, 1)]
+        [SerializeField] float sweepMinSide = 0.5f;
         [Tooltip("How fast they turn towards where they go (0: they don't turn)")]
         [SerializeField] float turnSpeed = 10f;
 
@@ -110,7 +113,13 @@ namespace MiniGames.Shooter
         [Range(0, 1)]
         [SerializeField] float grabbableChance = 0.25f;
         [Tooltip("Their speed, relative to the speed of the enemies")]
-        [SerializeField] float grabbableSpeedFactor = 0.7f;
+        [SerializeField] float grabbableSpeedFactor = 0.233f;
+        [Tooltip("The heights they go to, in order, before going out by the top (part of the half of the view: " +
+                 "-1 bottom, 0 middle, 1 top)")]
+        [SerializeField] float[] powerUpStops = { -0.2f, 0.8f, 0f };
+        [Tooltip("Their zigzag: how far to each side (world units) and how many per second")]
+        [SerializeField] float powerUpZigzagAmplitude = 1f;
+        [SerializeField] float powerUpZigzagFrequency = 0.167f;
 
         struct Source
         {
@@ -139,7 +148,8 @@ namespace MiniGames.Shooter
             public string pattern;
             public float baseX;
             public float time;
-            public float side; // 1 or -1: where it starts (Side, UTurn) or the way it turns (Eight)
+            public float side; // 1 or -1: the side it starts on (Side, UTurn, Sweep)
+            public float turnY; // Sweep: the height where it goes across (the one of the ship when it appeared)
             public float fallShift; // what the world made it go down besides its path (FollowsPath)
             public float pathDistance; // how far it went along its path (FollowsPath): the speed may change meanwhile
             public bool done; // it left the view by the top or a side
@@ -169,6 +179,8 @@ namespace MiniGames.Shooter
         public float Speed { get; set; } = 2.5f;
         public float SpawnInterval { get; set; } = 1.2f;
         public int Life { get; set; } = 1;
+        // How far the difficulty curve went (0: the start, 1: the end): more enemies come together as it grows
+        public float Progress { get; set; } = 1;
 
         // False: no more enemies (the ones in the view keep moving). Ex: at the end of the level
         public bool Spawning { get; set; } = true;
@@ -207,14 +219,18 @@ namespace MiniGames.Shooter
             pool.Clear(); // the stage destroys the GameObjects
         }
 
-        // targetX: the X of the ship (the dive ones go towards it). extraFall: what they go down besides their own
-        // movement (ex: the teleport makes the world go by faster)
-        public void Tick(float deltaTime, float targetX, float extraFall = 0)
+        // Y of the ship in the last Tick: the sweep ones go across at the one it had when they appeared
+        float shipY;
+
+        // targetX, targetY: where the ship is (the dive ones go towards its X, the sweep ones go across at its Y).
+        // extraFall: what they go down besides their own movement (ex: the teleport makes the world go by faster)
+        public void Tick(float deltaTime, float targetX, float targetY, float extraFall = 0)
         {
+            shipY = targetY;
             foreach (Enemy e in pool) {
                 if (!e.active) continue;
                 // The ones that follow a path get their position from it every frame: the extra fall goes on top
-                bool path = !e.grabbable && ShooterPatterns.FollowsPath(e.pattern);
+                bool path = ShooterPatterns.FollowsPath(e.pattern);
                 if (path) e.fallShift += extraFall;
                 Move(e, deltaTime, targetX);
                 if (extraFall != 0 && !path)
@@ -242,7 +258,7 @@ namespace MiniGames.Shooter
             Vector3 from = e.transform.localPosition;
             Vector3 pos = from;
             float speed = e.grabbable ? Speed * grabbableSpeedFactor : Speed;
-            string pattern = e.grabbable ? ShooterPatterns.Straight : e.pattern;
+            string pattern = e.pattern;
             switch (pattern) {
                 case ShooterPatterns.Zigzag:
                     pos.y -= speed * deltaTime;
@@ -260,7 +276,8 @@ namespace MiniGames.Shooter
                         e.done = true;
                     break;
                 case ShooterPatterns.UTurn:
-                case ShooterPatterns.Eight:
+                case ShooterPatterns.Sweep:
+                case ShooterPatterns.PowerUp:
                     e.pathDistance += speed * deltaTime;
                     pos = PathAt(e, e.pathDistance);
                     break;
@@ -270,7 +287,8 @@ namespace MiniGames.Shooter
                     break;
             }
             e.transform.localPosition = pos;
-            if (pattern != ShooterPatterns.Straight)
+            // The power-ups don't turn
+            if (pattern != ShooterPatterns.Straight && pattern != ShooterPatterns.PowerUp)
                 Face(e, pos - from, deltaTime);
         }
 
@@ -310,11 +328,13 @@ namespace MiniGames.Shooter
             e.transform.localRotation = Quaternion.Euler(0, 0, angle);
         }
 
-        // Where an enemy that follows a path (UTurn, Eight) is after going that distance
+        // Where an enemy that follows a path (UTurn, Sweep, PowerUp) is after going that distance
         Vector3 PathAt(Enemy e, float distance)
         {
             Vector3 pos;
-            if (e.pattern == ShooterPatterns.UTurn) {
+            if (e.pattern == ShooterPatterns.PowerUp) {
+                pos = PowerUpAt(e, distance);
+            } else if (e.pattern == ShooterPatterns.UTurn) {
                 // Down one side, half a circle at the bottom, up the other side and out by the top
                 float r = URadius(e);
                 float down = spawnY - uTurnCenterY;
@@ -329,22 +349,47 @@ namespace MiniGames.Shooter
                     if (pos.y > spawnY) e.done = true;
                 }
             } else {
-                // Down to the center of the 8, the whole 8 (it starts going down to one side) and down again
-                float a = Mathf.Max(0.1f, eightSize);
-                float limit = Mathf.Max(0, halfWidth - sideMargin - a * 0.5f);
-                float x = Mathf.Clamp(e.baseX, -limit, limit);
-                float down = spawnY - eightCenterY;
-                float loop = Mathf.PI * 2 * a;
+                // Down its side to turnY, across to the other edge and down again (out by the bottom)
+                float w = Mathf.Max(0, halfWidth - sideMargin);
+                float fromX = e.side * Mathf.Clamp(Mathf.Abs(e.baseX), w * sweepMinSide, w);
+                float toX = -e.side * w;
+                float down = spawnY - e.turnY;
+                float across = Mathf.Abs(toX - fromX);
                 if (distance < down)
-                    pos = new Vector3(x, spawnY - distance, 0);
-                else if (distance < down + loop) {
-                    float u = (distance - down) / a;
-                    pos = new Vector3(x - e.side * a * 0.5f * Mathf.Sin(2 * u), eightCenterY - a * Mathf.Sin(u), 0);
-                } else
-                    pos = new Vector3(x, eightCenterY - (distance - down - loop), 0);
+                    pos = new Vector3(fromX, spawnY - distance, 0);
+                else if (distance < down + across)
+                    pos = new Vector3(Mathf.MoveTowards(fromX, toX, distance - down), e.turnY, 0);
+                else
+                    pos = new Vector3(toX, e.turnY - (distance - down - across), 0);
             }
             pos.y -= e.fallShift;
             return pos;
+        }
+
+        // A power-up: from the top through its stops (powerUpStops) and out by the top. The distance counts only the
+        // vertical way; the zigzag goes on top of it, in time
+        Vector3 PowerUpAt(Enemy e, float distance)
+        {
+            float y = spawnY;
+            float left = distance;
+            bool arrived = false;
+            int count = (powerUpStops != null ? powerUpStops.Length : 0) + 1;
+            for (int i = 0; i < count; i++) {
+                float target = i < count - 1 ? Mathf.Clamp(powerUpStops[i], -1, 1) * halfWidth : spawnY;
+                float length = Mathf.Abs(target - y);
+                if (left <= length) {
+                    y = Mathf.MoveTowards(y, target, left);
+                    arrived = true;
+                    break;
+                }
+                left -= length;
+                y = target;
+            }
+            if (!arrived) e.done = true; // out by the top
+            float limit = Mathf.Max(0, halfWidth - sideMargin - powerUpZigzagAmplitude);
+            float x = Mathf.Clamp(e.baseX, -limit, limit)
+                + powerUpZigzagAmplitude * Mathf.Sin(e.time * powerUpZigzagFrequency * Mathf.PI * 2);
+            return new Vector3(x, y, 0);
         }
 
         // The U is as wide as the distance from the center where it appeared, and fits in the view
@@ -436,7 +481,10 @@ namespace MiniGames.Shooter
 
         void Spawn()
         {
-            int count = UnityEngine.Random.Range(Mathf.Max(1, minPerSpawn), Mathf.Max(1, maxPerSpawn) + 1);
+            // The most that can come together grows from Min to Max along the difficulty curve
+            int min = Mathf.Max(1, minPerSpawn);
+            int max = Mathf.Max(min, Mathf.RoundToInt(Mathf.Lerp(min, Mathf.Max(min, maxPerSpawn), Mathf.Clamp01(Progress))));
+            int count = UnityEngine.Random.Range(min, max + 1);
             float width = (halfWidth - sideMargin) * 2;
             // Side by side, each one in its own part of the width
             float slot = width / count;
@@ -445,7 +493,7 @@ namespace MiniGames.Shooter
             for (int i = 0; i < count; i++) {
                 float x = -halfWidth + sideMargin + slot * (i + UnityEngine.Random.Range(0.25f, 0.75f));
                 if (i == grabbableSlot) {
-                    Place(GetFree(PickPowerUp()), x, ShooterPatterns.Straight);
+                    Place(GetFree(PickPowerUp()), x, ShooterPatterns.PowerUp);
                     continue;
                 }
                 Source source = PickSource();
@@ -453,7 +501,7 @@ namespace MiniGames.Shooter
             }
             if (grabbableSlot == count)
                 Place(GetFree(PickPowerUp()), UnityEngine.Random.Range(-halfWidth + sideMargin, halfWidth - sideMargin),
-                    ShooterPatterns.Straight);
+                    ShooterPatterns.PowerUp);
         }
 
         // One of the power-ups of the config, at random
@@ -543,8 +591,13 @@ namespace MiniGames.Shooter
                     e.side = x >= 0 ? 1 : -1;
                     pos = PathAt(e, 0);
                     break;
-                case ShooterPatterns.Eight:
-                    e.side = UnityEngine.Random.value < 0.5f ? 1 : -1;
+                case ShooterPatterns.Sweep:
+                    // Down by the side it appeared on, to the height of the ship now (inside the view)
+                    e.side = x >= 0 ? 1 : -1;
+                    e.turnY = Mathf.Clamp(shipY, -halfWidth + sideMargin, halfWidth - sideMargin);
+                    pos = PathAt(e, 0);
+                    break;
+                case ShooterPatterns.PowerUp:
                     pos = PathAt(e, 0);
                     break;
             }

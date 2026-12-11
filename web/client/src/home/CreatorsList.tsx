@@ -8,10 +8,13 @@ interface Props {
   timestamp?: string
   // Pressing one opens its page. Without it, they are only shown
   onOpenUser?: (uid: string) => void
+  // The version each creator made (uid -> id of the work): a "Jugar" button next to the ones that have one
+  versions?: Record<string, string>
+  onPlay?: (id: string) => void
 }
 
 // Everyone that took part in a work, the last one first: picture, name and what it did (CreatorsDialog, the player)
-export function CreatorsList({ creators, timestamp, onOpenUser }: Props) {
+export function CreatorsList({ creators, timestamp, onOpenUser, versions, onPlay }: Props) {
   const date = formatDate(timestamp)
   const last = creators.length - 1
   return (
@@ -19,14 +22,31 @@ export function CreatorsList({ creators, timestamp, onOpenUser }: Props) {
       {creators
         .map((uid, index) => ({ uid, index }))
         .reverse()
-        .map(({ uid, index }) => (
-          <CreatorRow key={uid} uid={uid} detail={detailOf(index, last, date)} onOpen={onOpenUser} />
-        ))}
+        .map(({ uid, index }) => {
+          const version = versions?.[uid]
+          return (
+            <CreatorRow
+              key={uid}
+              uid={uid}
+              detail={detailOf(index, last, date)}
+              onOpen={onOpenUser}
+              onPlay={version && onPlay ? () => onPlay(version) : undefined}
+            />
+          )
+        })}
     </ol>
   )
 }
 
-function CreatorRow({ uid, detail, onOpen }: { uid: string; detail: string; onOpen?: (uid: string) => void }) {
+interface RowProps {
+  uid: string
+  detail: string
+  onOpen?: (uid: string) => void
+  // Plays the version this creator made
+  onPlay?: () => void
+}
+
+function CreatorRow({ uid, detail, onOpen, onPlay }: RowProps) {
   const name = useUsername(uid)
   const content = (
     <>
@@ -50,6 +70,16 @@ function CreatorRow({ uid, detail, onOpen }: { uid: string; detail: string; onOp
         </button>
       ) : (
         content
+      )}
+      {onPlay && (
+        <button
+          type="button"
+          className="button creators-play"
+          onClick={onPlay}
+          aria-label={`Jugar la versión de ${name || 'este usuario'}`}
+        >
+          Jugar
+        </button>
       )}
     </li>
   )

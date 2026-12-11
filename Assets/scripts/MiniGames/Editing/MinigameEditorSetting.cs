@@ -68,7 +68,8 @@ namespace MiniGames.Editing
                 inputField.SetTextWithoutNotify(value ?? "");
         }
 
-        void SetTitle(string text) {
+        // Changes the title shown (ex: to add the value of the original minigame)
+        public void SetTitle(string text) {
             name = "Setting_" + text;
             if (title != null) {
                 title.SetText(text);

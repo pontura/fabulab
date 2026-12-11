@@ -207,6 +207,7 @@ namespace MiniGames.Editing
             if (Game != null)
                 Game.FillDefaults(config);
             CreateMechanicSettings();
+            ShowOfficialValues();
             CreateParts();
             newThumb = null;
             if (nameField != null) nameField.SetTextWithoutNotify(meta != null && !string.IsNullOrEmpty(meta.name) ? meta.name : defaultName);
@@ -512,8 +513,21 @@ namespace MiniGames.Editing
         class Setting
         {
             public MinigameEditorSetting view;
+            public string title;
             public Func<string> get;
             public Action<string> set;
+            // How a value of get is shown in the title (ex: the label of a choice). Null: as it is
+            public Func<string, string> display;
+
+            public string Display(string value) => display != null ? display(value) : value;
+        }
+
+        // The label of each value (the values and labels of a list), for the titles
+        static Func<string, string> LabelOf(IList<string> values, IList<string> labels) {
+            return value => {
+                int i = values.IndexOf(value ?? "");
+                return i >= 0 && i < labels.Count ? labels[i] : value;
+            };
         }
 
         readonly List<Setting> settings = new List<Setting>();
@@ -567,7 +581,8 @@ namespace MiniGames.Editing
                     return true;
                 },
                 affectsPreview: false,
-                init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged));
+                init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged),
+                display: LabelOf(values, options.ConvertAll(o => o.text)));
         }
 
         [Tooltip("Optional: the image of each color in the color settings, tinted with it (empty: a square)")]
@@ -596,7 +611,8 @@ namespace MiniGames.Editing
                     return true;
                 },
                 affectsPreview: true,
-                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
+                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
+                display: LabelOf(values, labels));
         }
 
         // A number: empty is 0, and a text that is not a number keeps the value it had
@@ -616,10 +632,10 @@ namespace MiniGames.Editing
         // set returns whether the value changed. init: how the view is made (default: a field of that content type)
         Setting AddSetting(string title, Func<string> get, Func<string, bool> set, bool affectsPreview,
             TMP_InputField.ContentType contentType = TMP_InputField.ContentType.Standard,
-            Action<MinigameEditorSetting, Action<string>> init = null) {
+            Action<MinigameEditorSetting, Action<string>> init = null, Func<string, string> display = null) {
             MinigameEditorSetting view = Instantiate(settingTemplate, settingTemplate.transform.parent);
             view.gameObject.SetActive(true);
-            Setting setting = new Setting { view = view, get = get };
+            Setting setting = new Setting { view = view, title = title, get = get, display = display };
             setting.set = text => {
                 if (config == null) return;
                 if (set(text)) {
@@ -690,7 +706,8 @@ namespace MiniGames.Editing
                         return true;
                     },
                     affectsPreview: true,
-                    init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged));
+                    init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
+                    display: LabelOf(values, labels));
             }
 
             public void Color(string title, string defaultLabel, Func<string> get, Action<string> set) {
@@ -703,7 +720,86 @@ namespace MiniGames.Editing
                         return true;
                     },
                     affectsPreview: true,
-                    init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged));
+                    init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged),
+                    display: LabelOf(values, options.ConvertAll(o => o.text)));
+            }
+        }
+
+        // Only reads the values the mechanic describes (in the same order as MechanicSettings adds them): the ones of
+        // the original minigame, for the titles
+        class RecordedSettings : IMiniGameSettings
+        {
+            public readonly List<string> values = new List<string>();
+
+            public void Number(string title, Func<float> get, Action<float> set) => values.Add(FormatNumber(get()));
+            public void Animation(string title, string defaultLabel, Func<string> get, Action<string> set) => values.Add(get() ?? "");
+            public void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set) => this.values.Add(get() ?? "");
+            public void Color(string title, string defaultLabel, Func<string> get, Action<string> set) => values.Add(get() ?? "");
+        }
+
+        // --- The values of the original of Fabulab (the official minigame of the mechanic), next to each title ---
+
+        // By mechanic, loaded once (null: it has none)
+        readonly Dictionary<string, MiniGameConfig> officialConfigs = new Dictionary<string, MiniGameConfig>();
+        readonly HashSet<string> loadingOfficials = new HashSet<string>();
+
+        // The titles without values, and then with the ones of the official minigame once it is loaded
+        void ShowOfficialValues() {
+            ShowTitles(null);
+            if (config == null || string.IsNullOrEmpty(config.mechanic)) return;
+            string mechanic = config.mechanic;
+            if (officialConfigs.TryGetValue(mechanic, out MiniGameConfig official)) {
+                ShowTitles(official);
+                return;
+            }
+            if (!loadingOfficials.Add(mechanic)) return;
+            MiniGamesData.FindOfficial(mechanic, meta => {
+                if (meta == null) {
+                    OnOfficialLoaded(mechanic, null);
+                    return;
+                }
+                MiniGamesData.LoadConfig(meta, loaded => OnOfficialLoaded(mechanic, loaded));
+            });
+        }
+
+        void OnOfficialLoaded(string mechanic, MiniGameConfig official) {
+            loadingOfficials.Remove(mechanic);
+            officialConfigs[mechanic] = official;
+            if (this != null && config != null && config.mechanic == mechanic)
+                ShowTitles(official);
+        }
+
+        // Each title with the value of reference next to it, in parentheses (null: only the titles)
+        void ShowTitles(MiniGameConfig reference) {
+            List<string> generalValues = null;
+            List<string> mechanicValues = null;
+            if (reference != null && config != null) {
+                MiniGameConfig copy = reference.Clone();
+                if (Game != null) Game.FillDefaults(copy);
+                // The general settings read the config being edited: they read the copy a moment
+                MiniGameConfig editing = config;
+                config = copy;
+                try {
+                    generalValues = settings.ConvertAll(s => s.get());
+                } finally {
+                    config = editing;
+                }
+                if (Game != null) {
+                    RecordedSettings recorded = new RecordedSettings();
+                    Game.DescribeSettings(copy, recorded);
+                    mechanicValues = recorded.values;
+                }
+            }
+            ShowTitles(settings, generalValues);
+            ShowTitles(mechanicSettings, mechanicValues);
+        }
+
+        static void ShowTitles(List<Setting> list, List<string> values) {
+            for (int i = 0; i < list.Count; i++) {
+                Setting s = list[i];
+                bool withValue = values != null && i < values.Count;
+                string shown = withValue ? s.Display(values[i]) : null;
+                s.view.SetTitle(string.IsNullOrEmpty(shown) ? s.title : s.title + " (" + shown + ")");
             }
         }
 

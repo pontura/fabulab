@@ -95,14 +95,14 @@ namespace MiniGames.Shooter
         [SerializeField] string enemyPattern = ShooterPatterns.Mixed;
         [SerializeField] int enemyLife = 1;
         [Tooltip("Difficulty at the end of the curve (1 = it doesn't grow). Difficulty 2: twice as many enemies")]
-        [SerializeField] float maxDifficulty = 2;
+        [SerializeField] float maxDifficulty = 3;
         [Tooltip("Seconds the difficulty takes to go from 1 to Max Difficulty (then it stays)")]
         [SerializeField] float difficultyTime = 60;
 
         [Header("Difficulty curve")]
         [Tooltip("How much of the difficulty goes to the speed of the enemies (1: at difficulty 2 they go twice as " +
                  "fast; 0.5: 1.5 times; 0: the same speed, only more of them)")]
-        [SerializeField] float difficultySpeedShare = 0.5f;
+        [SerializeField] float difficultySpeedShare = 0.4f;
 
         [Header("Level")]
         [Tooltip("Seconds of the level. 0 = endless (it only ends when the ship 1 is hit)")]
@@ -445,7 +445,7 @@ namespace MiniGames.Shooter
             distance += step;
             ApplyDifficulty();
             background.Tick(step);
-            enemies.Tick(dt, ship.localPosition.x, step - scrollSpeed * dt);
+            enemies.Tick(dt, ship.localPosition.x, ship.localPosition.y, step - scrollSpeed * dt);
 
             Fire(dt);
             MoveBullets(dt);
@@ -474,10 +474,12 @@ namespace MiniGames.Shooter
         public float Difficulty =>
             Mathf.Lerp(1, Mathf.Max(1, maxDifficulty), difficultyTime > 0 ? playTime / difficultyTime : 1);
 
-        // More enemies (less time between them) and faster
+        // More enemies (less time between them, and more of them together) and faster
         void ApplyDifficulty()
         {
             float difficulty = Difficulty;
+            // Without a curve (max difficulty 1) as many together as from the start of the game
+            enemies.Progress = maxDifficulty > 1 && difficultyTime > 0 ? Mathf.Clamp01(playTime / difficultyTime) : 1;
             enemies.SpawnInterval = spawnInterval / difficulty;
             enemies.Speed = enemySpeed * (1 + (difficulty - 1) * Mathf.Max(0, difficultySpeedShare));
         }
