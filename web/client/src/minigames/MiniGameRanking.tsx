@@ -25,6 +25,8 @@ interface Props {
 // (only the best score of the user) until it is opened
 export function MiniGameRanking({ gameId, best, result, version }: Props) {
   const uid = auth.currentUser?.uid ?? ''
+  // Guests play without saving scores: they see the ranking, not a record of their own
+  const isGuest = auth.currentUser?.isAnonymous ?? true
   const [entries, setEntries] = useState<RankingEntry[] | null>(null)
   const [expanded, setExpanded] = useState(() => window.matchMedia(WIDE).matches)
 
@@ -46,10 +48,16 @@ export function MiniGameRanking({ gameId, best, result, version }: Props) {
       aria-label="Récords del juego"
     >
       <div className="minigame-ranking-head">
-        <div className="minigame-hiscore">
-          <span className="minigame-hiscore-label">Tu récord</span>
-          <strong className="minigame-hiscore-value">{best === undefined ? '…' : (best ?? '—')}</strong>
-        </div>
+        {isGuest ? (
+          <div className="minigame-hiscore">
+            <span className="minigame-hiscore-label">Ingresá para guardar tus récords</span>
+          </div>
+        ) : (
+          <div className="minigame-hiscore">
+            <span className="minigame-hiscore-label">Tu récord</span>
+            <strong className="minigame-hiscore-value">{best === undefined ? '…' : (best ?? '—')}</strong>
+          </div>
+        )}
         <button
           type="button"
           className="story-info-toggle minigame-ranking-toggle"
@@ -87,7 +95,7 @@ export function MiniGameRanking({ gameId, best, result, version }: Props) {
             ))}
           </ol>
         )}
-        {entries !== null && !isRanked && typeof best === 'number' && (
+        {entries !== null && !isGuest && !isRanked && typeof best === 'number' && (
           <p className="minigame-ranking-note">Tu récord todavía no entra entre los {SIZE} mejores.</p>
         )}
       </div>

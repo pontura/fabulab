@@ -110,15 +110,16 @@ namespace Yaguar.FirebaseRest
         }
 
         /// <summary>Takes a session signed in elsewhere (the web page that embeds this player, with the Firebase
-        /// JS SDK) and keeps it instead of the stored one. The id token is fetched on the first request.</summary>
-        public static void Adopt(string adoptedRefreshToken, string uid, string email)
+        /// JS SDK) and keeps it instead of the stored one. The id token is fetched on the first request.
+        /// anonymous: a guest of the page (Firebase anonymous user)</summary>
+        public static void Adopt(string adoptedRefreshToken, string uid, string email, bool anonymous = false)
         {
             if (string.IsNullOrEmpty(adoptedRefreshToken) || string.IsNullOrEmpty(uid))
                 return;
             refreshToken = adoptedRefreshToken;
             Uid = uid;
             Email = email;
-            IsAnonymous = false;
+            IsAnonymous = anonymous;
             idToken = null;
             expiresAtUtc = DateTime.MinValue;
             Persist();

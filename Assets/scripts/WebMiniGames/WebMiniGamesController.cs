@@ -35,7 +35,7 @@ namespace WebMiniGames
         void Start() {
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
-            Step("Cargando tus personajes e historias…");
+            Step("Cargando el juego…");
         }
 
         // Tells the page what the loading is doing now (shown under its spinner)
@@ -124,8 +124,10 @@ namespace WebMiniGames
 
         void Play(string gameId) {
             // The best scores are kept by the id played: the saved minigame (also the original of a mechanic), or the
-            // mechanic while it has no original
-            screen.ScoreId = gameId;
+            // mechanic while it has no original. A guest of the page plays without saving them (the ranking would
+            // show users without a name); the page still gets the id, to show the ranking
+            bool guest = FirebaseAuthManager.Instance != null && FirebaseAuthManager.Instance.IsAnonymousUser();
+            screen.ScoreId = guest ? null : gameId;
             screen.OnHiScoreChecked -= OnHiScoreChecked;
             screen.OnHiScoreChecked += OnHiScoreChecked;
             // Same as the minigames button of the app

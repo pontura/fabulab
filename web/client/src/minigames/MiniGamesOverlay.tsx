@@ -27,7 +27,8 @@ interface Props {
   onPlay?: (id: string) => void
 }
 
-// The minigames play with the characters and stories of the signed in user. Each opening loads Unity again
+// Anyone plays them, guests too (as the anonymous user of the session: Unity does not save their scores, and the
+// ranking asks them to sign in to be in it). Each opening loads Unity again
 export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
   // The id the best scores are kept with, told by Unity when the game opens (a mechanic opens its original)
   const [scoreGame, setScoreGame] = useState<string | null>(null)
@@ -45,8 +46,14 @@ export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
   }, [gameId])
 
   useEffect(() => {
-    const uid = auth.currentUser?.uid
-    if (!scoreGame || !uid) return
+    const user = auth.currentUser
+    if (!scoreGame || !user) return
+    // A guest has no scores saved
+    if (user.isAnonymous) {
+      setBest(null)
+      return
+    }
+    const uid = user.uid
     let current = true
     loadHiScore(scoreGame, uid)
       .then((value) => current && setBest((known) => (known === undefined ? value : known)))
@@ -84,6 +91,7 @@ export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
       onClose={onClose}
       onMessage={onMessage}
       layout="player"
+      allowGuests
       info={
         gameId && (
           <>

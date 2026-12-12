@@ -79,7 +79,7 @@ interface ManagedRequest {
 // The sign in panel: open, with what to do once signed in
 interface SignInPrompt {
   reason?: string
-  then?: EditorRequest | 'minigames'
+  then?: EditorRequest
 }
 
 interface Props {
@@ -123,25 +123,16 @@ export function HomeScreen({ session }: Props) {
     [isGuest],
   )
 
-  // The minigames play with the user's characters and stories: a guest with a game in the URL (from the card or a
-  // shared link) is asked to sign in first. Once signed in the game opens, since it is still in the URL
-  useEffect(() => {
-    if (miniGameId && isGuest && !signInPrompt)
-      setSignInPrompt({ reason: 'Ingresá o registrate para jugar con tus personajes', then: 'minigames' })
-  }, [miniGameId, isGuest, signInPrompt])
+  // The minigames are played by guests too (as the anonymous user of the session): only their scores are not saved
 
   // Once signed in, the panel closes and what the guest tried to do goes on
   useEffect(() => {
     if (isGuest || !signInPrompt) return
     setSignInPrompt(null)
-    if (signInPrompt.then && signInPrompt.then !== 'minigames') setEditorRequest(signInPrompt.then)
+    if (signInPrompt.then) setEditorRequest(signInPrompt.then)
   }, [isGuest, signInPrompt])
 
-  // Closing the sign in panel without signing in: the game it was asked for is not played
-  const closeSignIn = useCallback(() => {
-    if (signInPrompt?.then === 'minigames') closeMiniGames()
-    setSignInPrompt(null)
-  }, [signInPrompt, closeMiniGames])
+  const closeSignIn = useCallback(() => setSignInPrompt(null), [])
 
   // Another user (signed in or out): their own works must load again
   useEffect(() => {
@@ -482,7 +473,7 @@ export function HomeScreen({ session }: Props) {
         info={openStoryId && <WorkInfoPanel kind="story" workId={openStoryId} onCloseForEditor={closePlayer} />}
       />
       <EditorOverlay request={editorRequest} onClose={closeEditor} />
-      <MiniGamesOverlay gameId={isGuest ? null : miniGameId} onClose={closeMiniGames} onPlay={openMiniGame} />
+      <MiniGamesOverlay gameId={miniGameId} onClose={closeMiniGames} onPlay={openMiniGame} />
 
       {signInPrompt && (
         <AuthScreen
