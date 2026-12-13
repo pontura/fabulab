@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5901120559644759775
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7660499074591782882}
+  - component: {fileID: 5313568087567431235}
+  m_Layer: 0
+  m_Name: fallingassets
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7660499074591782882
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5901120559644759775}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5313568087567431235
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5901120559644759775}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42414db9f4664334b856ed8d3c44740b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.FallingAssets.FallingAssetsMiniGame
+  id: 
+  officialName: Atrapar
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  introStoryId: 
+  outroStoryId: 
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  background:
+    vertical: 1
+    backgroundId: 
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 0
+    y: 0
+    scale: 1
+    sortingOrder: -300
+    useBackgroundColor: 1
+  goods: []
+  bads: []
+  editorSlots: 4
+  lives: 3
+  fallSpeed: 3
+  spawnInterval: 0.9
+  badPercent: 30
+  playerSpeed: 14
+  maxDifficulty: 2.5
+  difficultyTime: 60
+  difficultySpeedShare: 0.5
+  catchAnim: 
+  floorMargin: 0.4
+  playerBaseScale: 0.6
+  sideMargin: 0.6
+  pieceHitFactor: 0.85
+  invulnerableTime: 1.2
+  catchAnimTime: 0.6
+  playerSortingOrder: 20
+  itemBaseScale: 0.45
+  swayAmplitude: 0.25
+  swayFrequency: 0.8
+  swingAngle: 15
+  maxPoolSize: 24
+  placeholderGoodColor: {r: 0.35, g: 0.8, b: 0.4, a: 1}
+  placeholderBadColor: {r: 0.9, g: 0.35, b: 0.3, a: 1}
+  itemsSortingOrder: 10
+  hearts:
+    offset: {x: 0.55, y: 0.55}
+    size: 0.5
+    spacing: 0.6
+    color: {r: 0.95, g: 0.25, b: 0.35, a: 1}
+    lostColor: {r: 0.3, g: 0.3, b: 0.3, a: 0.5}
+  levelDuration: 0

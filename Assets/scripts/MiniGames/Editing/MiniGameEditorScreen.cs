@@ -285,6 +285,30 @@ namespace MiniGames.Editing
             slot.OnDuplicate += () => Duplicate(kind, get(), id => { set(id); return true; }, title);
         }
 
+        // A character or an object: the picker shows both, and what is picked tells which one it is
+        void AddFigurePart(string title, Func<string> get, Func<bool> getIsObject, Action<string, bool> set, bool clearable) {
+            GameObject root = NewPart(title, out MiniGameEditorSlot slot);
+            if (root == null) return;
+            MiniGameOptionKind KindNow() => getIsObject() ? MiniGameOptionKind.Object : MiniGameOptionKind.Character;
+            parts.Add(new Part { root = root, refresh = () => slot?.Show(MiniGameEditorOptions.Find(KindNow(), get())) });
+            if (slot == null) return;
+            slot.SetClearable(clearable);
+            slot.OnPick += () => Pick(MiniGameOptionKind.Figure, title, o => {
+                set(o.id, o.kind == MiniGameOptionKind.Object);
+                Changed(true);
+            });
+            slot.OnClear += () => { set(null, false); Changed(true); };
+            // Edited (or duplicated) as what it is now: the saved one is of that same kind
+            slot.OnEdit += () => {
+                MiniGameOptionKind kind = KindNow();
+                Edit(kind, get(), id => { set(id, kind == MiniGameOptionKind.Object); return true; }, title);
+            };
+            slot.OnDuplicate += () => {
+                MiniGameOptionKind kind = KindNow();
+                Duplicate(kind, get(), id => { set(id, kind == MiniGameOptionKind.Object); return true; }, title);
+            };
+        }
+
         // What the mechanics use to describe the tab (MiniGame.DescribeParts)
         class MechanicParts : IMiniGameParts
         {
@@ -300,6 +324,10 @@ namespace MiniGames.Editing
 
             public void Object(string title, Func<string> get, Action<string> set, bool clearable = true) {
                 editor.AddSlotPart(MiniGameOptionKind.Object, title, get, set, clearable);
+            }
+
+            public void Figure(string title, Func<string> get, Func<bool> getIsObject, Action<string, bool> set, bool clearable = true) {
+                editor.AddFigurePart(title, get, getIsObject, set, clearable);
             }
         }
 

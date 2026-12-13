@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MiniGames
@@ -27,6 +28,9 @@ namespace MiniGames
         void Character(string title, Func<string> get, Action<string> set, bool clearable = false);
         // An object (picked or edited). clearable: it can be left empty (set(null))
         void Object(string title, Func<string> get, Action<string> set, bool clearable = true);
+        // A character or an object, whichever is picked: getIsObject tells which one get is; set gets the id and
+        // whether it is an object (null: left empty, only if clearable)
+        void Figure(string title, Func<string> get, Func<bool> getIsObject, Action<string, bool> set, bool clearable = true);
     }
 
     // Base class for every minigame. The screen gives it the stage and the character to play with
@@ -110,7 +114,6 @@ namespace MiniGames
         // What the tab "Juego" of the minigame editor shows for this mechanic, in order (config already went through
         // FillDefaults). Nothing: the tab is empty
         public virtual void DescribeParts(MiniGameConfig config, IMiniGameParts parts) { }
-
         // The obstacles (the enemies of the shooter) as a fixed number of slots of characters and of objects, each one
         // can be left empty (not used). name: ex "Obstáculo" -> "Obstáculo personaje 1", "Obstáculo objeto 1"
         protected static void DescribeObstacles(MiniGameConfig config, IMiniGameParts parts, string name,
@@ -128,6 +131,47 @@ namespace MiniGames
             }
         }
 
+        // A list of characters or objects (whichever is picked in each one) as slots "<name> 1", "<name> 2"... Emptying
+        // one removes it (the next ones move up); one after the last is added at the end
+        protected static void DescribeFigures(IMiniGameParts parts, string name, List<MiniGameObstacle> list, int slots)
+        {
+            for (int i = 0; i < slots; i++) {
+                int index = i;
+                parts.Figure(name + " " + (i + 1),
+                    () => index < list.Count ? FigureId(list[index]) : null,
+                    () => index < list.Count && list[index].IsObject,
+                    (id, isObject) => SetFigure(list, index, id, isObject));
+            }
+        }
+
+        protected static string FigureId(MiniGameObstacle o) => o == null ? null : o.IsObject ? o.objectId : o.characterId;
+
+        protected static void SetFigure(List<MiniGameObstacle> list, int index, string id, bool isObject)
+        {
+            if (string.IsNullOrEmpty(id)) {
+                if (index < list.Count) list.RemoveAt(index);
+                return;
+            }
+            MiniGameObstacle figure = isObject ? new MiniGameObstacle { objectId = id } : new MiniGameObstacle { characterId = id };
+            if (index < list.Count) {
+                // An object keeps its own scale
+                if (isObject && list[index].IsObject) figure.scale = list[index].scale;
+                list[index] = figure;
+            } else {
+                list.Add(figure);
+            }
+        }
+
+        // A copy without the empty ones
+        protected static List<MiniGameObstacle> CopyFigures(List<MiniGameObstacle> list)
+        {
+            List<MiniGameObstacle> copy = new List<MiniGameObstacle>();
+            foreach (MiniGameObstacle o in list ?? new List<MiniGameObstacle>())
+                if (o != null && !string.IsNullOrEmpty(FigureId(o)))
+                    copy.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
+            return copy;
+        }
+
         // The objects of the background (parallax, in the tab of the backgrounds): shown only if the mechanic uses them
         public virtual bool UsesParallax => false;
 
@@ -135,7 +179,28 @@ namespace MiniGames
         public virtual bool UsesCharacterAnims => true;
 
         // What it shows now: the inspector values, or the last config applied. A new minigame starts from it
-        public virtual MiniGameConfig GetConfig()
+        public virtual MiniGameConfig GetConfig() => BaseConfig();
+
+        // What every mechanic has, on top of a copy of kept (the last config applied: what this mechanic does not use
+        // is saved again as it came). The mechanic then sets its own values
+        protected MiniGameConfig ConfigKeeping(MiniGameConfig kept)
+        {
+            MiniGameConfig b = BaseConfig();
+            if (kept == null) return b;
+            MiniGameConfig config = kept.Clone();
+            config.works = null;
+            config.mechanic = b.mechanic;
+            config.playerCharacterId = b.playerCharacterId;
+            config.playerObjectId = b.playerObjectId;
+            config.introStoryId = b.introStoryId;
+            config.outroStoryId = b.outroStoryId;
+            config.winStoryId = b.winStoryId;
+            config.uiBackgroundColor = b.uiBackgroundColor;
+            config.uiFontColor = b.uiFontColor;
+            return config;
+        }
+
+        MiniGameConfig BaseConfig()
         {
             return new MiniGameConfig {
                 mechanic = Id,

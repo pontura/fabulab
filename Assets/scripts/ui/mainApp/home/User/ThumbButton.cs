@@ -11,6 +11,7 @@ public class ThumbButton : MonoBehaviour
     [SerializeField] GameObject done;
     System.Action<string> OnClick;
     string id;
+    ThumbBinding thumbBinding;
 
     public void Init(string id, System.Action<string> OnClick)
     {
@@ -23,21 +24,19 @@ public class ThumbButton : MonoBehaviour
     {
         OnClick(id);
     }
-     protected void LoadImage(string id) {
+    protected void LoadImage(string id) {
         FilmData fd = Data.Instance.scenesData.filmsData.Find(x => x.id == id);
         if (fd != null) {
-            Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.stories.ToString(), fd.id, SetTexure, fd.timestamp, fd.userID);
+            thumbBinding ??= new ThumbBinding(thumb, loading);
+            thumbBinding.SetSource(BoardItems.BoardData.MetadataTypes.stories.ToString(), fd.id, fd.timestamp, fd.userID);
+            thumbBinding.SetVisibility(ThumbVisibility.Visible);
         } else {
             Debug.LogError("Couldn´t find Film Metadata with ID " + id);
         }
     }
-    void SetTexure(Texture2D  tex)
+    void OnDestroy()
     {
-        // A failed download gives no texture: keep the empty thumb
-        if (tex != null)
-            thumb.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.zero);
-        loading.SetActive(false);
-        loading.SetActive(false);
+        thumbBinding?.Release();
     }
     public void SetSelected(bool isOn)
     {

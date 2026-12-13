@@ -13,7 +13,6 @@ namespace UI.MainApp.Home.User
         {
             introField.text = "Empecemos eligiendo un fondo";
             base.Start();
-            minIndex = 1;
             Cancel();
             Events.UseOthersSOBG += UseOthersBackground;
             StoryMakerEvents.OnStoryChanged += RefreshIntro;
@@ -67,6 +66,8 @@ namespace UI.MainApp.Home.User
             return Data.Instance.sObjectsData.GetMeta(id);
         }
 
+        protected override MetadataTypes? ThumbType => MetadataTypes.so;
+
         public override void OpenWork(string id)
         {
             SOBGData data = new SOBGData();
@@ -108,26 +109,6 @@ namespace UI.MainApp.Home.User
             GetComponent<AddNew>().Show(false, null);
             Cancel();
             UseOthersWork(id);
-        }
-
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            PropMetaData pMD = Data.Instance.sObjectsData.metaData.Find(x => x.id == isb.Id);
-            if (pMD != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {pMD.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.so.ToString(), pMD.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, pMD.timestamp, pMD.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }
         }
     }
 }

@@ -16,8 +16,6 @@ namespace UI.MainApp.Home.User
             Events.OnFilmMetadataUpdated += OnFilmMetadataUpdated;
             Events.OnFilmMetadataAdded += OnFilmMetadataAdded;
             Events.OnFilmMetadataRemoved += OnFilmMetadataRemoved;
-
-            imageCache = new Dictionary<int, Texture2D>();
         }
         protected override void OnDestroy() {
             base.OnDestroy();
@@ -30,9 +28,7 @@ namespace UI.MainApp.Home.User
             Debug.Log("% UserStoriesScreen OnFilmMetadataAdded");
             AddFilmMetadata(fd);
             worksContainer.GetChild(worksContainer.childCount - 1).SetAsFirstSibling();
-            if (firstImageCache) {
-                ResetCache();
-            }
+            RefreshThumbs();
         }
 
         protected virtual void OnFilmMetadataUpdated(FilmData fd) {
@@ -40,10 +36,9 @@ namespace UI.MainApp.Home.User
             ItemSelectorBtn[] itemBtns = worksContainer.GetComponentsInChildren<ItemSelectorBtn>();
             ItemSelectorBtn btn = Array.Find(itemBtns, x => x.Id == fd.id);
             if (btn != null) {
-                btn.Init(fd.GetSprite());
+                btn.SetThumb(fd); // a newer timestamp loads the new thumb
                 btn.UpdatePublicState();
-                //btn.transform.SetAsFirstSibling();
-                ResetAndSetScroll();
+                RefreshThumbs();
             }
         }
 
@@ -54,8 +49,7 @@ namespace UI.MainApp.Home.User
             if (btn != null) {
                 Debug.Log("% UserStoriesScreen OnFilmMetadataUpdated destroy");
                 Destroy(btn.gameObject);
-                ResetCache();
-                SetCurrentScrollIndex(scrollRect.normalizedPosition);
+                RefreshThumbs();
             }
         }
         
@@ -78,6 +72,7 @@ namespace UI.MainApp.Home.User
             ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
             go.Init(fd.id, null);
             go.GetComponent<ItemSelectorStory>().SetContent(fd, this, true);
+            go.SetThumb(fd);
         }
         string iD;
         public override void OpenWork(string id) {
@@ -106,27 +101,6 @@ namespace UI.MainApp.Home.User
             this.iD = id;
             print("Duplica ID: " + id);
         }
-        
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            FilmData fd = Data.Instance.scenesData.filmsData.Find(x => x.id == isb.Id);
-            if (fd != null) {
-                downloading.Add(index);
-              //  Debug.Log($"$ DownloadTexture index: {index} Id: {fd.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.stories.ToString(), fd.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                 //   Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, fd.timestamp, fd.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }
-        }
-
     }
 
 }

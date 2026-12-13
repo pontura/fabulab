@@ -43,19 +43,18 @@ namespace UI.MainApp.Home.User
             if (btn != null) {
                 if (!fd.isPublic) {
                     Destroy(btn.gameObject);
-                    Invoke(nameof(ResetAndSetScroll), Time.deltaTime * 3);
+                    RefreshThumbs();
                 } else {
                     if (StoryMakerEvents.isEditing)
                         btn.Init(fd, MetadataTypes.characters, Duplicate);
                     else
                         btn.Init(fd, MetadataTypes.characters, OpenWork);
-                    //btn.transform.SetAsFirstSibling();
-                    ResetAndSetScroll();
+                    RefreshThumbs();
                 }
             } else {
                 if (fd.isPublic) {
                     AddCharacterMetadata(fd);
-                    ResetAndSetScroll();
+                    RefreshThumbs();
                 }
             }
         }       

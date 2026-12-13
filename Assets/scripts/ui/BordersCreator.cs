@@ -13,9 +13,14 @@ public class BordersCreator : MonoBehaviour
     public float handleSizePx = 14f * 4f / 3f;
     public float handleHitPx = 22f * 4f / 3f;
 
+    // The camera that shows it (null: Camera.main). Ex: the story editor has its own (Scenario.Cam)
+    public Camera cam;
+    Camera Cam => cam != null ? cam : Camera.main;
+
     LineRenderer top, bottom, left, right;
     SpriteRenderer[] handles;
     bool handlesOn;
+    public bool IsShown { get; private set; }
     bool handlesRound;
     public bool HandlesRound => handlesRound;
     static Sprite squareSprite;
@@ -23,6 +28,7 @@ public class BordersCreator : MonoBehaviour
 
     public void Show(bool isOn)
     {
+        IsShown = isOn;
         top.enabled = isOn;
         bottom.enabled = isOn;
         left.enabled = isOn;
@@ -93,7 +99,7 @@ public class BordersCreator : MonoBehaviour
     // Same size on screen whatever the zoom and the scale of the item
     void UpdateHandles()
     {
-        Camera cam = Camera.main;
+        Camera cam = Cam;
         if (cam == null) return;
         float worldSize = handleSizePx * cam.orthographicSize * 2f / Screen.height;
         Vector3 parentScale = container.lossyScale;
@@ -168,6 +174,41 @@ public class BordersCreator : MonoBehaviour
         InitBounds(bounds);
     }
 
+    // The frame of a box in the space of the container (ex: its BoxCollider2D: offset and size): it turns, scales
+    // and flips with it, always fitting the box
+    public void InitLocal(Transform container, Vector2 center, Vector2 size)
+    {
+        this.container = container;
+        top = CreateLine("Top", true);
+        bottom = CreateLine("Bottom", true);
+        left = CreateLine("Left", true);
+        right = CreateLine("Right", true);
+        Vector2 min = center - size * 0.5f;
+        Vector2 max = center + size * 0.5f;
+        top.SetPosition(0, new Vector3(min.x, max.y, 0));
+        top.SetPosition(1, new Vector3(max.x, max.y, 0));
+        bottom.SetPosition(0, new Vector3(min.x, min.y, 0));
+        bottom.SetPosition(1, new Vector3(max.x, min.y, 0));
+        left.SetPosition(0, new Vector3(min.x, min.y, 0));
+        left.SetPosition(1, new Vector3(min.x, max.y, 0));
+        right.SetPosition(0, new Vector3(max.x, min.y, 0));
+        right.SetPosition(1, new Vector3(max.x, max.y, 0));
+    }
+
+    // Takes away the frame, its handles and this component
+    public void Remove()
+    {
+        foreach (LineRenderer lr in new[] { top, bottom, left, right })
+            if (lr != null) Destroy(lr.gameObject);
+        if (handles != null)
+            foreach (SpriteRenderer h in handles)
+                if (h != null) Destroy(h.gameObject);
+        handles = null;
+        handlesOn = false;
+        IsShown = false;
+        Destroy(this);
+    }
+
     public void InitBounds(Bounds b)
     {
 
@@ -197,20 +238,25 @@ public class BordersCreator : MonoBehaviour
     }
    
 
-    LineRenderer CreateLine(string name)
+    // local: the points are in the space of the container (InitLocal). Else they are world points of the moment it
+    // is created (the line keeps that world space while the container does not change)
+    LineRenderer CreateLine(string name, bool local = false)
     {
         GameObject go = new GameObject(name);
-        go.transform.SetParent(container);
+        if (local)
+            go.transform.SetParent(container, false);
+        else
+            go.transform.SetParent(container);
 
-        Camera cam = Camera.main;
+        Camera cam = Cam;
 
         float worldHeight = cam.orthographicSize * 2f;
         float worldPerPixel = worldHeight / Screen.height;
 
         float worldWidth = lineWidth * worldPerPixel;
 
-        // compensar el scale del objeto
-        float compensatedWidth = worldWidth / go.transform.lossyScale.x;
+        // compensar el scale del objeto (flipped: negative)
+        float compensatedWidth = worldWidth / Mathf.Max(Mathf.Abs(go.transform.lossyScale.x), 0.0001f);
 
         LineRenderer lr = go.AddComponent<LineRenderer>();
         lr.positionCount = 2;

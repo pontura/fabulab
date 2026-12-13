@@ -24,7 +24,6 @@ namespace Yaguar.StoryMaker.Editor
         [SerializeField] Toggle toggleTransition;
         [SerializeField] GameObject durationBtn;
         [SerializeField] Timeline timeline;
-        [SerializeField, FormerlySerializedAs("videoPlayerFabulab")] VideoPlayer videoPlayer;
         [SerializeField] GameSelector gameSelector;
         [SerializeField] CamerasEditorUI camerasEditorUI;
         [SerializeField] ScenarioCameraManager scenarioCameraManager;
@@ -97,7 +96,6 @@ namespace Yaguar.StoryMaker.Editor
             deleteButton.gameObject.SetActive(enable);
             newButton.gameObject.SetActive(enable);
             toggleTransition.gameObject.SetActive(enable);
-            videoPlayer.Show(!enable);
             durationBtn.gameObject.SetActive(enable);
 
             scenarioCameraManager.Init(enable);

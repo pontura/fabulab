@@ -54,9 +54,6 @@ namespace UI.MainApp.Home.User
         void Reload() {
             scrollRect.StopMovement();
             scrollbar.value = 0;
-            firstImageCache = false;
-            imageCache.Clear();
-            downloading.Clear();
             Init();
         }
 
@@ -82,10 +79,16 @@ namespace UI.MainApp.Home.User
             return null;
         }
 
+        // The folder of the thumbnails of these items (MetadataTypes); none: the buttons show no thumbnail
+        protected virtual MetadataTypes? ThumbType => null;
+
         protected ItemSelectorBtn AddElement(string id) {
             ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
             go.InitForStoryEdition(id, SelectWork);
-            go.SetCreator(GetMeta(id));
+            CharacterMetaData meta = GetMeta(id);
+            go.SetCreator(meta);
+            if (ThumbType.HasValue && meta != null)
+                go.SetThumb(ThumbType.Value, meta);
             return go;
         }
 
@@ -141,26 +144,6 @@ namespace UI.MainApp.Home.User
             data.itemName = Utils.GetUniqueDateTimeId();
             Scenario.Instance.sceneObjectsManager.AddNewSceneObject(data);
             //UIManager.Instance.LoadWork(BoardUI.editingTypes.CHARACTER, id);    
-        }   
-
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            /*FilmData fd = Data.Instance.scenesData.filmsData.Find(x => x.id == isb.Id);
-            if (fd != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {fd.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.stories.ToString(), fd.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (visibleRows * itemsPerRows)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, fd.timestamp, fd.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }*/
         }
     }
 

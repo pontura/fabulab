@@ -1,11 +1,14 @@
 ﻿using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 using Yaguar.Auth;
 
 namespace UI.MainApp.Home.User
 {
+    // A scrollable list of works. The thumbnails are loaded by the buttons themselves (ItemSelectorBtn.SetThumb,
+    // through ThumbnailService): this list only tells each button how near it is to the visible area, measured
+    // with the real rects of the buttons against the viewport (so grids, titles, the "+" button, horizontal or
+    // inverted lists need nothing special).
     public class ThumbsScreen : MonoBehaviour
     {
         public GameButton gameButton;
@@ -13,62 +16,58 @@ namespace UI.MainApp.Home.User
 
         [SerializeField] protected ItemSelectorBtn workBtn_prefab;
         [SerializeField] protected Transform worksContainer;
-
-        [SerializeField] protected bool isHorizontal;
-        [SerializeField] protected bool invertScrollOrder;
         [SerializeField] protected ScrollRect scrollRect;
-        [SerializeField] protected int itemsPerRows;
-        [SerializeField] protected int visibleRows = 5;
-        [SerializeField] protected int cacheSize = 15;
-        [SerializeField] protected int cacheExtraItemsCount = 5;
-        protected Dictionary<int, Texture2D> imageCache;
-        protected HashSet<int> downloading = new HashSet<int>();
-        protected bool firstImageCache;
+
+        // How much of the list is preloaded around the visible area, in viewport sizes
+        [SerializeField] protected float prefetchViewports = 1f;
+
         protected bool firstLoadDone;
+        public bool isActive;
 
-        protected int minIndex = 0;
-        public  bool isActive;
+        const float PeriodicRefresh = 0.3f;
 
-        protected virtual void Start() {            
-            imageCache = new Dictionary<int, Texture2D>();
+        readonly List<ItemSelectorBtn> buttons = new List<ItemSelectorBtn>();
+        readonly Vector3[] corners = new Vector3[4];
+        bool buttonsDirty = true;
+        int refreshUntilFrame = -1;
+        float nextRefresh;
+        int lastChildCount = -1;
+        bool scrollListened;
+
+        protected virtual void Start() {
             FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
+            ListenScroll();
         }
 
         protected virtual void OnDestroy() {
-            FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
+            if (FirebaseAuthManager.Instance != null)
+                FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
+            if (scrollRect != null)
+                scrollRect.onValueChanged.RemoveListener(OnScrollChanged);
         }
 
         protected virtual void OnSignedOut() {
             firstLoadDone = false;
-            ResetCache();
         }
 
+        // A hidden list holds no image (they stay a while in the cache of ThumbnailService). When it is shown again
+        // the first LateUpdate measures them at once
+        protected virtual void OnDisable() {
+            SetAllHidden();
+            nextRefresh = 0;
+            buttonsDirty = true;
+        }
 
         public virtual void Show(bool isOn)
         {
             isActive = isOn;
             gameObject.SetActive(isOn);
-            if (isOn && !firstLoadDone) {                
+            if (isOn && !firstLoadDone) {
                 Init();
             }
         }
-        
-        protected void ResetCache() {
-            firstImageCache = false;
-            if (imageCache == null)
-                imageCache = new Dictionary<int, Texture2D>();
-            imageCache.Clear();
-            downloading.Clear();
-        }
-
-        protected void ResetAndSetScroll() {
-            ResetCache();
-            SetCurrentScrollIndex(scrollRect.normalizedPosition);
-        }
 
         protected virtual void Init() {
-            //Debug.Log("$ Init: " + firstLoadDone);
-
             if (firstLoadDone)
                 return;
 
@@ -79,106 +78,134 @@ namespace UI.MainApp.Home.User
                     if (child.tag != "Persistent")
                         Destroy(child.gameObject);
                 }
-                //                Events.OnLoadingParent(transform, LoadNext);
                 LoadNext();
             }
-        }        
-        
+        }
+
         protected virtual void LoadNext() {
             OnLoadedDone();
         }
 
+        // The buttons are added: the thumbs that are seen are asked for
         protected virtual void OnLoadedDone()
         {
-            if (imageCache == null)
-                imageCache = new Dictionary<int, Texture2D>();
-            scrollRect.onValueChanged.AddListener(OnScrollChanged);
-            SetCurrentScrollIndex(scrollRect.normalizedPosition);
-            Events.OnLoading(false);            
+            ListenScroll();
+            RefreshThumbs();
+            Events.OnLoading(false);
         }
-                
+
         public virtual void OpenWork(string id) {
-            
-        }        
 
-        protected void OnScrollChanged(Vector2 pos) {
-            // Calcular el índice actual visible según posición del scroll
-            if(isActive)
-                SetCurrentScrollIndex(pos);
         }
 
-        protected void SetCurrentScrollIndex(Vector2 pos) {
-            //Debug.Log("% SetCurrentScrollIndex: "+pos);
-            int currentIndex = CalculateCurrentIndex(pos);
-            UpdateCacheOnScroll(currentIndex);
+        // The buttons changed (added, removed, moved) or the list moved: their visibility is measured again during
+        // the next frames (destroyed buttons are gone and the layout is rebuilt by then)
+        protected void RefreshThumbs() {
+            buttonsDirty = true;
+            refreshUntilFrame = Time.frameCount + 2;
         }
 
-        int CalculateCurrentIndex(Vector2 pos) {
-            // Ejemplo simple para scroll horizontal:
-            //Debug.Log("$ " + pos);
-            float position = pos.y;
-            if (isHorizontal)
-                position = pos.x;
-            float normalizedPos = position; // 0 = inicio, 1 = final
-            if (invertScrollOrder)
-                normalizedPos = 1f - position; // 0 = inicio, 1 = final
-            //Debug.Log($"$ {normalizedPos} * ({worksContainer.childCount}  - ({visibleRows} * {itemsPerRows}))");
-            int currentIndex = Mathf.FloorToInt(normalizedPos * (worksContainer.childCount - (visibleRows * itemsPerRows)));
-            return Mathf.Clamp(currentIndex, minIndex, (worksContainer.childCount - (visibleRows * itemsPerRows)));
+        void ListenScroll() {
+            if (scrollListened || scrollRect == null)
+                return;
+            scrollListened = true;
+            scrollRect.onValueChanged.AddListener(OnScrollChanged);
         }
 
-        void UpdateCacheOnScroll(int currentIndex) {            
+        void OnScrollChanged(Vector2 pos) {
+            refreshUntilFrame = Mathf.Max(refreshUntilFrame, Time.frameCount);
+        }
 
-            // Calcular rango simétrico: 5 antes + visibles + 5 después
-            int startIndex = Mathf.Max(minIndex, currentIndex - cacheExtraItemsCount);
-            int endIndex = Mathf.Min(worksContainer.childCount - 1, currentIndex + (visibleRows * itemsPerRows) - 1 + cacheExtraItemsCount);
-
-            //Debug.Log($"$ startIndex: {startIndex} endIndex: {endIndex}");
-
-            // Eliminar las que ya no están en rango
-            var keysToRemove = imageCache.Keys
-                .Where(k => k < startIndex || k > endIndex)
-                .ToList();
-
-            foreach (var key in keysToRemove) {
-                Destroy(imageCache[key]);
-                imageCache.Remove(key);
+        protected virtual void LateUpdate() {
+            if (worksContainer == null)
+                return;
+            if (worksContainer.childCount != lastChildCount) {
+                lastChildCount = worksContainer.childCount;
+                RefreshThumbs();
             }
+            float now = Time.unscaledTime;
+            // Also from time to time: the layout can move the buttons without telling
+            if (Time.frameCount > refreshUntilFrame && now < nextRefresh)
+                return;
+            nextRefresh = now + PeriodicRefresh;
+            UpdateVisibility();
+        }
 
-            // Cargar nuevas imágenes en el rango
-            for (int i = startIndex; i <= endIndex; i++) {
-                //Debug.Log($"$ {i}: ImageCache={imageCache.ContainsKey(i)} dounloading={downloading.Contains(i)}");
-                if (!imageCache.ContainsKey(i) && !downloading.Contains(i)) {
-                    ItemSelectorBtn isb = worksContainer.GetChild(i).GetComponent<ItemSelectorBtn>();
-                    if (isb != null) {
-                        LoadImage(i, isb);
-                    } else {
-                        Debug.Log("Couldn´t find ItemSelectorBtn with index " + i);
-                    }
+        void CollectButtons() {
+            buttonsDirty = false;
+            buttons.Clear();
+            foreach (Transform child in worksContainer) {
+                ItemSelectorBtn btn = child.GetComponent<ItemSelectorBtn>();
+                if (btn != null)
+                    buttons.Add(btn);
+            }
+        }
+
+        void UpdateVisibility() {
+            if (buttonsDirty)
+                CollectButtons();
+            if (buttons.Count == 0)
+                return;
+
+            RectTransform viewport = GetViewport();
+            if (viewport == null) {
+                // Without a scroll everything is seen
+                foreach (ItemSelectorBtn btn in buttons) {
+                    if (btn != null)
+                        btn.SetThumbVisibility(ThumbVisibility.Visible);
                 }
+                return;
+            }
+
+            Rect view = WorldRect(viewport);
+            Rect near = view;
+            near.xMin -= view.width * prefetchViewports;
+            near.xMax += view.width * prefetchViewports;
+            near.yMin -= view.height * prefetchViewports;
+            near.yMax += view.height * prefetchViewports;
+
+            foreach (ItemSelectorBtn btn in buttons) {
+                if (btn == null || !btn.HasThumbSource)
+                    continue;
+                ThumbVisibility v = ThumbVisibility.Hidden;
+                if (btn.gameObject.activeInHierarchy) {
+                    Rect r = WorldRect((RectTransform)btn.transform);
+                    if (r.Overlaps(view))
+                        v = ThumbVisibility.Visible;
+                    else if (r.Overlaps(near))
+                        v = ThumbVisibility.Near;
+                }
+                btn.SetThumbVisibility(v);
             }
         }
 
-        protected virtual void LoadImage(int index, ItemSelectorBtn isb) {
-            /*FilmData fd = Data.Instance.scenesData.filmsData.Find(x => x.id == isb.Id);
-            if (fd != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {fd.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.stories.ToString(), fd.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (visibleRows * itemsPerRows)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, fd.timestamp, fd.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }*/
+        void SetAllHidden() {
+            if (worksContainer == null)
+                return;
+            foreach (Transform child in worksContainer) {
+                ItemSelectorBtn btn = child.GetComponent<ItemSelectorBtn>();
+                if (btn != null)
+                    btn.SetThumbVisibility(ThumbVisibility.Hidden);
+            }
         }
 
+        RectTransform GetViewport() {
+            if (scrollRect == null)
+                return null;
+            return scrollRect.viewport != null ? scrollRect.viewport : (RectTransform)scrollRect.transform;
+        }
+
+        Rect WorldRect(RectTransform rt) {
+            rt.GetWorldCorners(corners);
+            float xMin = corners[0].x, xMax = corners[0].x, yMin = corners[0].y, yMax = corners[0].y;
+            for (int i = 1; i < 4; i++) {
+                xMin = Mathf.Min(xMin, corners[i].x);
+                xMax = Mathf.Max(xMax, corners[i].x);
+                yMin = Mathf.Min(yMin, corners[i].y);
+                yMax = Mathf.Max(yMax, corners[i].y);
+            }
+            return Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+        }
     }
 
 }

@@ -81,6 +81,35 @@ namespace MiniGames
             cam.aspect = 1;
             cam.enabled = true;
             view.texture = renderTexture;
+            this.view = view;
+        }
+
+        // Where the stage is shown (the game screen or the preview of the editor)
+        RawImage view;
+
+        // The point of the stage (local to Content) under that point of the screen (ex: Input.mousePosition). False
+        // when it is not over the view of the stage
+        public bool ScreenToStage(Vector2 screenPoint, out Vector3 local)
+        {
+            local = default;
+            if (cam == null || Content == null || view == null || !view.isActiveAndEnabled)
+                return false;
+            RectTransform rect = view.rectTransform;
+            Canvas canvas = view.canvas;
+            Camera uiCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screenPoint, uiCamera, out Vector2 inRect))
+                return false;
+            Rect r = rect.rect;
+            Vector2 normalized = new Vector2((inRect.x - r.xMin) / r.width, (inRect.y - r.yMin) / r.height);
+            if (normalized.x < 0 || normalized.x > 1 || normalized.y < 0 || normalized.y > 1)
+                return false;
+            // The part of the texture the view shows
+            Rect uv = view.uvRect;
+            Vector2 viewport = new Vector2(uv.x + normalized.x * uv.width, uv.y + normalized.y * uv.height);
+            Vector3 world = cam.ViewportToWorldPoint(new Vector3(viewport.x, viewport.y, -cam.transform.localPosition.z));
+            local = Content.InverseTransformPoint(world);
+            local.z = 0;
+            return true;
         }
 
         // Turns off the camera while the stage is not visible

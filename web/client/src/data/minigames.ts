@@ -50,14 +50,19 @@ export function invalidateMiniGames() {
   cache = null
 }
 
-// The originals of Fabulab (public), the newest first
-export function loadOfficialMiniGames(): Promise<MiniGameMeta[]> {
-  return loadAll().then((all) => all.filter((g) => g.isOfficial && g.isPublic).sort(byNewest))
+// The most liked first; with the same likes, the newest first
+function byLikes(a: MiniGameMeta, b: MiniGameMeta): number {
+  return b.likes - a.likes || byNewest(a, b)
 }
 
-// The public versions made by the users, the newest first
+// The originals of Fabulab (public), the most liked first
+export function loadOfficialMiniGames(): Promise<MiniGameMeta[]> {
+  return loadAll().then((all) => all.filter((g) => g.isOfficial && g.isPublic).sort(byLikes))
+}
+
+// The public versions made by the users, the most liked first
 export function loadCommunityMiniGames(): Promise<MiniGameMeta[]> {
-  return loadAll().then((all) => all.filter((g) => !g.isOfficial && g.isPublic).sort(byNewest))
+  return loadAll().then((all) => all.filter((g) => !g.isOfficial && g.isPublic).sort(byLikes))
 }
 
 // One minigame by its id (null: there is none, ex: the id of a mechanic like runner)

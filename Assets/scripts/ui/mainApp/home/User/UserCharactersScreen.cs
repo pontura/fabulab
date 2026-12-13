@@ -25,9 +25,7 @@ namespace UI.MainApp.Home.User
             if (btn == null)
                 return;
             btn.transform.SetAsFirstSibling();
-            if (firstImageCache) {
-                ResetCache();
-            }
+            RefreshThumbs();
         }
 
         // Adds the button of a character. Returns null when this list does not show it
@@ -46,13 +44,11 @@ namespace UI.MainApp.Home.User
             ItemSelectorBtn[] itemBtns = worksContainer.GetComponentsInChildren<ItemSelectorBtn>();
             ItemSelectorBtn btn = Array.Find(itemBtns, x => x.Id == fd.id);
             if (btn != null) {
-                btn.Init(fd.GetSprite());
+                btn.SetThumb(MetadataTypes.characters, fd); // a newer timestamp loads the new thumb
                 btn.UpdatePublicState();
-                //btn.transform.SetAsFirstSibling();
-                ResetAndSetScroll();
+                RefreshThumbs();
             } else {
                 OnCharacterMetadataAdded(fd);
-                ResetAndSetScroll();
             }
         }
 
@@ -61,7 +57,7 @@ namespace UI.MainApp.Home.User
             ItemSelectorBtn btn = Array.Find(itemBtns, x => x.Id == id);
             if (btn != null) {
                 Destroy(btn.gameObject);
-                ResetAndSetScroll();
+                RefreshThumbs();
             }
         }
 
@@ -100,26 +96,6 @@ namespace UI.MainApp.Home.User
         public virtual void New()
         {
             UIManager.Instance.CreateSelected(2);
-        }
-
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            CharacterMetaData chMD = Data.Instance.charactersData.charactersMetaData.Find(x => x.id == isb.Id);
-            if (chMD != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {chMD.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.characters.ToString(), chMD.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, chMD.timestamp, chMD.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }
         }
     }
 

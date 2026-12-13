@@ -43,13 +43,6 @@ namespace UI
         // The objects of the user, then the public ones of the community
         void ShowObjects()
         {
-            firstImageCache = false;
-            if (imageCache == null)
-                imageCache = new Dictionary<int, Texture2D>();
-            imageCache.Clear();
-            downloading.Clear();
-            Init();
-
             Utils.RemoveAllChildsIn(worksContainer);
             if (addBtn != null) {
                 Button add = Instantiate(addBtn, worksContainer);
@@ -61,6 +54,7 @@ namespace UI
                 {
                     ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
                     go.InitForStoryEdition(cd.id, OpenWork);
+                    go.SetThumb(MetadataTypes.so, so.GetMeta(cd.id));
                 }
             }
             string uid = Data.Instance.userData.userDataInDatabase.uid;
@@ -70,10 +64,11 @@ namespace UI
                     ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
                     go.InitForStoryEdition(meta.id, OpenWork);
                     go.SetCreator(meta);
+                    go.SetThumb(MetadataTypes.so, meta);
                 }
             }
             isActive = true;
-            Invoke(nameof(OnLoadedDone), Time.deltaTime * 3);
+            OnLoadedDone();
         }
 
         void New()
@@ -130,24 +125,5 @@ namespace UI
             }
         }
 
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            PropMetaData pMD = Data.Instance.sObjectsData.metaData.Find(x => x.id == isb.Id);
-            if (pMD != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {pMD.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.so.ToString(), pMD.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, pMD.timestamp, pMD.userID);
-            } else {
-                Debug.LogError("Couldn�t find Film Metadata with ID " + isb.Id);
-            }
-        }
     }
 }

@@ -104,6 +104,162 @@ namespace MiniGames
         public ShooterDesign Clone() => (ShooterDesign)MemberwiseClone();
     }
 
+    // The game design of the memory game (MemotestMiniGame): MiniGameConfig.memotest. The figures of the pairs are the
+    // obstacles of the config, in order (pair 1 = obstacles[0]...): a character or an object each one.
+    // 0 (or empty): the default of the game (MiniGame.FillDefaults)
+    [Serializable]
+    public class MemotestDesign
+    {
+        // How many pairs (cards: twice as many)
+        public int pairCount;
+        // Seconds every card is shown face up when the game starts. Negative: none (0 is the default)
+        public float previewTime;
+        // Seconds two cards that are not a pair stay face up before turning back
+        public float mismatchDelay;
+        // Colors of the cards: names of UIPaletteColors. Empty: the ones of the game
+        public string cardBackColor;
+        public string cardFrontColor;
+        // Animations of the characters of the cards (clips of CharacterAnimsManager.all). Empty: idle
+        public string figuresAnim;
+        // When its pair is found
+        public string matchedAnim;
+
+        public MemotestDesign Clone() => (MemotestDesign)MemberwiseClone();
+    }
+
+    // The game design of the catching game (FallingAssetsMiniGame): MiniGameConfig.falling. Things fall from the top
+    // and the main character catches them moving left and right: the goods give points, the obstacles of the config
+    // (the bad ones) take a life. 0 (or empty): the default of the game (MiniGame.FillDefaults)
+    [Serializable]
+    public class FallingDesign
+    {
+        // What has to be caught: a character or an object each one
+        public List<MiniGameObstacle> goods = new List<MiniGameObstacle>();
+        // Bad ones that can be caught before the game is over
+        public int lives;
+        // How fast the things fall (world units per second)
+        public float fallSpeed;
+        // Seconds between one thing falling and the next one
+        public float spawnInterval;
+        // Percentage of the things that fall that are bad (0..100). Negative: none (0 is the default)
+        public float badPercent;
+        // How fast the main character follows the finger (world units per second)
+        public float playerSpeed;
+        // Difficulty curve: from 1 to maxDifficulty in difficultyTime seconds (things fall more often and faster)
+        public float maxDifficulty;
+        public float difficultyTime;
+        // The main character catches a good one (clip of CharacterAnimsManager.all). Empty: it keeps walking
+        public string catchAnim;
+
+        public FallingDesign Clone() {
+            FallingDesign copy = (FallingDesign)MemberwiseClone();
+            copy.goods = new List<MiniGameObstacle>();
+            foreach (MiniGameObstacle o in goods ?? new List<MiniGameObstacle>())
+                if (o != null)
+                    copy.goods.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
+            return copy;
+        }
+    }
+
+    // The game design of the sequence game (SimonMiniGame): MiniGameConfig.simon. The figures are the obstacles of the
+    // config, in order: they show a sequence (each one moves and its pad lights up) and it has to be repeated touching
+    // them; each round it is one longer. 0 (or empty): the default of the game
+    [Serializable]
+    public class SimonDesign
+    {
+        // How many figures (3 to 6)
+        public int buttonCount;
+        // Mistakes before the game is over
+        public int lives;
+        // Seconds each step of the sequence is shown
+        public float showTime;
+        // The length of the sequence that wins the game. Negative: endless (0 is the default)
+        public int winLength;
+        // What the characters do when they are shown or touched (clip of CharacterAnimsManager.all). Empty: a jump
+        public string showAnim;
+
+        public SimonDesign Clone() => (SimonDesign)MemberwiseClone();
+    }
+
+    // The game design of the jigsaw (PuzzleMiniGame): MiniGameConfig.puzzle. The picture is the background of the
+    // config with the figure on it, cut in pieces that are swapped until it is right. 0: the default of the game
+    [Serializable]
+    public class PuzzleDesign
+    {
+        // Pieces per side (2 to 5)
+        public int gridSize;
+        // Seconds the whole picture is shown before it is cut. Negative: none (0 is the default)
+        public float previewTime;
+        // In the middle of the picture: a character or an object. Null: only the background
+        public MiniGameObstacle figure;
+
+        public PuzzleDesign Clone() {
+            PuzzleDesign copy = (PuzzleDesign)MemberwiseClone();
+            if (figure != null)
+                copy.figure = new MiniGameObstacle { characterId = figure.characterId, objectId = figure.objectId, scale = figure.scale };
+            return copy;
+        }
+    }
+
+    // The game design of the hide and seek game (PeekabooMiniGame): MiniGameConfig.peekaboo. Figures come out of
+    // hiding places for a while: the goods have to be touched (points) before they hide, the bad ones (the obstacles of
+    // the config) never (a life). A good one that hides without being touched takes a life too. 0: the default
+    [Serializable]
+    public class PeekabooDesign
+    {
+        public List<MiniGameObstacle> goods = new List<MiniGameObstacle>();
+        // Hiding places (4, 6 or 9)
+        public int holes;
+        public int lives;
+        // Seconds a figure stays out
+        public float upTime;
+        // Seconds between one figure coming out and the next one
+        public float spawnInterval;
+        // Percentage of the figures that are bad (0..100). Negative: none (0 is the default)
+        public float badPercent;
+        // Difficulty curve: from 1 to maxDifficulty in difficultyTime seconds (they come out more often and for less)
+        public float maxDifficulty;
+        public float difficultyTime;
+        // The hiding place: an object. Empty: a bush drawn by the game
+        public string coverObjectId;
+        // What the characters do when they are touched (clip of CharacterAnimsManager.all). Empty: idle
+        public string hitAnim;
+
+        public PeekabooDesign Clone() {
+            PeekabooDesign copy = (PeekabooDesign)MemberwiseClone();
+            copy.goods = new List<MiniGameObstacle>();
+            foreach (MiniGameObstacle o in goods ?? new List<MiniGameObstacle>())
+                if (o != null)
+                    copy.goods.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
+            return copy;
+        }
+    }
+
+    // The game design of the flying game (FlyerMiniGame): MiniGameConfig.flyer. The main character flies to the right
+    // (touching makes it go up; it falls on its own) through walls made of the obstacles of the config, each one with
+    // a gap. The grabbable of the config comes in some gaps. 0: the default of the game
+    [Serializable]
+    public class FlyerDesign
+    {
+        public int lives;
+        // How fast the world goes by (world units per second)
+        public float scrollSpeed;
+        // How fast it falls (world units per second per second) and the speed up a touch gives
+        public float gravity;
+        public float flapSpeed;
+        // Seconds between one wall and the next one
+        public float wallInterval;
+        // Size of the gap of the walls, in figures of the wall (1 to 4)
+        public float gapSize;
+        // Difficulty curve: from 1 to maxDifficulty in difficultyTime seconds (faster, walls more often)
+        public float maxDifficulty;
+        public float difficultyTime;
+        // What the main character does while it flies (clip of CharacterAnimsManager.all). Empty: idle
+        public string flyAnim;
+
+        public FlyerDesign Clone() => (FlyerDesign)MemberwiseClone();
+    }
+
     // What a minigame shows, saved in minigames/{uid}/{id}. The mechanic (ex: runner) is the game that plays it
     // (MiniGame.Id): every minigame is a copy, made by a user, of one of the minigames Fabulab makes of each mechanic.
     // The fields are the ones every mechanic uses; the game design of each mechanic is in its own object (runner...),
@@ -142,6 +298,21 @@ namespace MiniGames
         // Game design of each mechanic (only the one of its mechanic is set)
         public RunnerDesign runner;
         public ShooterDesign shooter;
+        public MemotestDesign memotest;
+        public FallingDesign falling;
+        public SimonDesign simon;
+        public PuzzleDesign puzzle;
+        public PeekabooDesign peekaboo;
+        public FlyerDesign flyer;
+
+        // The characters and objects of the designs of the mechanics (besides the obstacles)
+        IEnumerable<MiniGameObstacle> DesignFigures() {
+            if (falling?.goods != null)
+                foreach (MiniGameObstacle o in falling.goods) if (o != null) yield return o;
+            if (peekaboo?.goods != null)
+                foreach (MiniGameObstacle o in peekaboo.goods) if (o != null) yield return o;
+            if (puzzle?.figure != null) yield return puzzle.figure;
+        }
 
         // The runners saved before there were mechanics had their design in these fields: read only, moved to
         // runner by Normalize (never written again: their defaults are left out)
@@ -219,6 +390,8 @@ namespace MiniGames
             if (!string.IsNullOrEmpty(playerCharacterId)) yield return playerCharacterId;
             foreach (MiniGameObstacle o in obstacles)
                 if (!o.IsObject && !string.IsNullOrEmpty(o.characterId)) yield return o.characterId;
+            foreach (MiniGameObstacle o in DesignFigures())
+                if (!o.IsObject && !string.IsNullOrEmpty(o.characterId)) yield return o.characterId;
         }
 
         public IEnumerable<string> ObjectIds() {
@@ -234,6 +407,9 @@ namespace MiniGames
             if (shooter != null)
                 foreach (string id in shooter.ObjectIds())
                     yield return id;
+            foreach (MiniGameObstacle o in DesignFigures())
+                if (o.IsObject) yield return o.objectId;
+            if (!string.IsNullOrEmpty(peekaboo?.coverObjectId)) yield return peekaboo.coverObjectId;
         }
 
         public MiniGameConfig Clone() {
@@ -244,6 +420,12 @@ namespace MiniGames
             copy.parallaxObjectIds = new List<string>(parallaxObjectIds ?? new List<string>());
             copy.runner = runner?.Clone();
             copy.shooter = shooter?.Clone();
+            copy.memotest = memotest?.Clone();
+            copy.falling = falling?.Clone();
+            copy.simon = simon?.Clone();
+            copy.puzzle = puzzle?.Clone();
+            copy.peekaboo = peekaboo?.Clone();
+            copy.flyer = flyer?.Clone();
             return copy;
         }
 
@@ -254,6 +436,16 @@ namespace MiniGames
             obstacles.RemoveAll(o => o == null);
             parallaxObjectIds ??= new List<string>();
             parallaxObjectIds.RemoveAll(string.IsNullOrEmpty);
+            if (falling != null) {
+                falling.goods ??= new List<MiniGameObstacle>();
+                falling.goods.RemoveAll(o => o == null || (string.IsNullOrEmpty(o.characterId) && string.IsNullOrEmpty(o.objectId)));
+            }
+            if (peekaboo != null) {
+                peekaboo.goods ??= new List<MiniGameObstacle>();
+                peekaboo.goods.RemoveAll(o => o == null || (string.IsNullOrEmpty(o.characterId) && string.IsNullOrEmpty(o.objectId)));
+            }
+            if (puzzle?.figure != null && string.IsNullOrEmpty(puzzle.figure.characterId) && string.IsNullOrEmpty(puzzle.figure.objectId))
+                puzzle.figure = null;
         }
     }
 

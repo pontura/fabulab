@@ -381,12 +381,11 @@ namespace BoardItems
             listener.OnDataReceived += (id, data, isPatch) => {
                 PropMetaData cmd = metaData.Find(x => x.id == id);
                 if (cmd != null) {
-                    if (isPatch) {
+                    // Updated in place: the list (and whoever holds it) keeps the same object
+                    if (isPatch)
                         StreamPatch.ApplyTo(cmd, data);
-                    } else {
-                        cmd = Newtonsoft.Json.JsonConvert.DeserializeObject<PropMetaData>(data);
-                        cmd.id = id;
-                    }
+                    else
+                        StreamPatch.Replace(cmd, data, typeof(ServerPropMetaData));
 
                     FirebaseStoryMakerDBManager.Instance.DownloadTexture(MetadataTypes.so.ToString(), cmd.id, (tex) => {
                         cmd.thumb = tex;
@@ -396,6 +395,9 @@ namespace BoardItems
                     metaData = metaData.OrderByDescending(x => x.timestamp).ToList();
                     userMetaData = userMetaData.OrderByDescending(x => x.timestamp).ToList();
                 } else {
+                    // Some fields of an item that is not in the list: they are not a whole item
+                    if (isPatch)
+                        return;
                     cmd = Newtonsoft.Json.JsonConvert.DeserializeObject<PropMetaData>(data);
                     cmd.id = id;
                     FirebaseStoryMakerDBManager.Instance.DownloadTexture(MetadataTypes.so.ToString(), cmd.id, (tex) => {

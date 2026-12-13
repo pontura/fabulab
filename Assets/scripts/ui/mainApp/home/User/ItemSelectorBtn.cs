@@ -1,3 +1,4 @@
+using BoardItems;
 using BoardItems.BoardData;
 using BoardItems.Characters;
 using System;
@@ -19,6 +20,43 @@ namespace UI.MainApp.Home.User
 
         protected MetadataTypes metadataType;
         string itemUserId;
+
+        // The thumbnail, loaded by ThumbnailService while the list (ThumbsScreen) sees it
+        ThumbBinding thumbBinding;
+        ThumbBinding Binding => thumbBinding ??= new ThumbBinding(thumb, loading);
+
+        protected virtual void Awake() {
+            // Created before any Init changes the sprite: the one of the prefab is the placeholder
+            _ = Binding;
+        }
+
+        protected virtual void OnDestroy() {
+            thumbBinding?.Release();
+        }
+
+        public bool HasThumbSource => thumbBinding != null && thumbBinding.HasSource;
+
+        public void SetThumb(string folder, string id, string timestamp, string userId) {
+            Binding.SetSource(folder, id, timestamp, userId);
+        }
+
+        public void SetThumb(MetadataTypes type, CharacterMetaData meta) {
+            if (meta == null)
+                Binding.ClearSource();
+            else
+                SetThumb(type.ToString(), meta.id, meta.timestamp, meta.userID);
+        }
+
+        public void SetThumb(FilmData film) {
+            if (film == null)
+                Binding.ClearSource();
+            else
+                SetThumb(MetadataTypes.stories.ToString(), film.id, film.timestamp, film.userID);
+        }
+
+        public void SetThumbVisibility(ThumbVisibility visibility) {
+            thumbBinding?.SetVisibility(visibility);
+        }
 
 
         public void Init(Sprite sprite, System.Action<string> OnClicked) {
@@ -84,13 +122,13 @@ namespace UI.MainApp.Home.User
         }
 
         public void Init(CharacterMetaData cd, MetadataTypes type) {
-            //thumb.sprite = cd.GetSprite();
             SetCreator(cd);
             Id = cd.id;
             metadataType = type;
             itemUserId = cd.userID;
             deleteBtn.gameObject.SetActive(Data.Instance.userData.isAdmin);
             likeBtn.gameObject.SetActive(false);
+            SetThumb(type, cd);
         }
         virtual public void Init(string id, Sprite sprite) {
             thumb.sprite = sprite;
@@ -131,13 +169,6 @@ namespace UI.MainApp.Home.User
         // Greys out the thumb of an item already used (it can still be clicked)
         public void SetUsed(bool used) {
             thumb.color = used ? new Color(0.5f, 0.5f, 0.5f, 0.6f) : Color.white;
-        }
-
-        public void SetSprite(Texture2D tex) {
-            // A failed download gives no texture: keep the empty thumb
-            if (tex != null)
-                thumb.sprite = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), Vector2.zero);
-            loading.SetActive(false);
         }
 
         public virtual void Delete() {

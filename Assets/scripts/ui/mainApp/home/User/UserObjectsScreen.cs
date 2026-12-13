@@ -61,9 +61,7 @@ namespace UI.MainApp.Home.User
             if (fd.type == type) {
                 AddPropMetadata(fd);
                 worksContainer.GetChild(worksContainer.childCount - 1).SetAsFirstSibling();
-                if (firstImageCache) {
-                    ResetCache();
-                }
+                RefreshThumbs();
             }
         }
 
@@ -86,11 +84,9 @@ namespace UI.MainApp.Home.User
                 if (btn != null) {
                     btn.Init(fd, MetadataTypes.so);
                     btn.UpdatePublicState();
-                    //btn.transform.SetAsFirstSibling();
-                    ResetAndSetScroll();
+                    RefreshThumbs();
                 } else {
                     OnPropMetadataAdded(fd);
-                    ResetAndSetScroll();
                 }
             }
         }
@@ -100,7 +96,7 @@ namespace UI.MainApp.Home.User
             ItemSelectorBtn btn = Array.Find(itemBtns, x => x.Id == id);
             if (btn != null) {
                 Destroy(btn.gameObject);
-                Invoke(nameof(ResetAndSetScroll), Time.deltaTime * 3);
+                RefreshThumbs();
             }
         }
 
@@ -137,9 +133,6 @@ namespace UI.MainApp.Home.User
 
         void ResetTab() {
             firstLoadDone = false;
-            firstImageCache = false;
-            imageCache.Clear();
-            downloading.Clear();
             SetType();
             SetTabs();
             scrollbar.value = 1f;
@@ -149,26 +142,6 @@ namespace UI.MainApp.Home.User
         void SetTabs()
         {            
             objectsTypeSelect.SetSelected(type);
-        }
-
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            PropMetaData pMD = Data.Instance.sObjectsData.metaData.Find(x => x.id == isb.Id);
-            if (pMD != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {pMD.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.so.ToString(), pMD.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, pMD.timestamp, pMD.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }
         }
     }
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using BoardItems.BoardData;
+using MiniGames;
 using MiniGames.Editing;
 using Newtonsoft.Json;
 using UI;
@@ -216,10 +217,24 @@ namespace WebEditor
                 return;
             }
             editor.Open(id, found => {
-                if (found)
+                if (found) {
                     WebEditorBridge.Notify("opened", Payload());
-                else
-                    Fail("Minigame not found: " + id);
+                    return;
+                }
+                // The id of a mechanic (ex: fallingassets): its original of Fabulab
+                MiniGamesData.FindOfficial(id, official => {
+                    if (official == null) {
+                        Fail("Minigame not found: " + id + ". If it is a mechanic, it has no official minigame yet: play it"
+                            + " (Default Type = Play Minigame) and upload it (click derecho > Subir como minijuego oficial)");
+                        return;
+                    }
+                    editor.Open(official.id, foundOfficial => {
+                        if (foundOfficial)
+                            WebEditorBridge.Notify("opened", Payload());
+                        else
+                            Fail("Minigame not found: " + official.id);
+                    });
+                });
             });
         }
 

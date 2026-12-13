@@ -1100,14 +1100,48 @@ namespace Yaguar.StoryMaker.DB
                         Texture2D texture = new Texture2D(2, 2);
                         texture.LoadImage(fileContents);
                         Debug.Log("Imagen descargada correctamente");
+                        // Saved first: a failing callback must not leave the image out of the cache. Without the
+                        // server timestamp the version is unknown, and it is not saved (it would hide newer ones)
+                        if (!string.IsNullOrEmpty(serverTimestamp))
+                            Data.Instance.cacheData.SaveImageCache(folder, fileName, fileContents, serverTimestamp);
                         onComplete?.Invoke(texture);
-                        Data.Instance.cacheData.SaveImageCache(folder, fileName, fileContents, serverTimestamp);
                     } catch (Exception ex) {
                         Debug.LogError($"Error en callback: {ex}");
                     }
                 }
                 Debug.Log($"Server DownloadTexture: images/{uid}/{folder}/{fileName}.jpg");
             });
+        }
+
+        // Downloads the bytes of an image (for ThumbnailService, that decodes and caches them).
+        // onDone gets null when it fails; missing tells that the file does not exist (retrying is useless)
+        public void DownloadImageBytes(string folder, string fileName, string userId, System.Action<byte[], bool> onDone) {
+            string uid = userId ?? _uid;
+            string path = $"images/{uid}/{folder}/{fileName}.jpg";
+            const long maxAllowedSize = 5 * 1024 * 1024; // 5 MB
+            StorageReference storageRef = FirebaseStorage.DefaultInstance.GetReference(path);
+            storageRef.GetBytesAsync(maxAllowedSize).ContinueWithOnMainThread(task => {
+                if (task.IsFaulted || task.IsCanceled) {
+                    bool missing = IsNotFound(task.Exception);
+                    if (folder != "profile" && !missing)
+                        Debug.LogWarning($"DownloadImageBytes {path} failed: {task.Exception?.GetBaseException().Message}");
+                    onDone?.Invoke(null, missing);
+                    return;
+                }
+                onDone?.Invoke(task.Result, false);
+            });
+        }
+
+        static bool IsNotFound(Exception e) {
+            if (e == null)
+                return false;
+            string message = e.GetBaseException().Message ?? "";
+            if (e is AggregateException ae) {
+                foreach (Exception inner in ae.Flatten().InnerExceptions)
+                    message += " " + inner.Message;
+            }
+            message = message.ToLowerInvariant();
+            return message.Contains("404") || message.Contains("not found") || message.Contains("does not exist");
         }
 
         public void LoadUserOnboardingsStates(System.Action<UserData.Onboardings> callback) {

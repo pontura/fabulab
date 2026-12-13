@@ -13,5 +13,31 @@ namespace MiniGames
         public const int DashHit = 25;
         // Destroying an enemy (shooter)
         public const int EnemyDestroyed = 30;
+        // Finding a pair (memotest): the faster, the more points. The seconds since the last pair found (or since the
+        // cards were turned), + MistakeSeconds per mistake in them.
+        // Points = max(PairMin, PairMax - PairLostPerSecond * seconds). Ex: 1 s = 90, 4 s = 60, 9 s or more = 10
+        public const int PairMax = 100;
+        public const int PairMin = 10;
+        public const float PairLostPerSecond = 10;
+        // Catching a good one (falling assets)
+        public const int Caught = 10;
+        // Each 2 cards turned that are not a pair (memotest)
+        public const float MistakeSeconds = 3;
+        // A sequence repeated right (simon): per step of it (a sequence of 4: 40)
+        public const int SequenceStep = 10;
+        // A piece put in its place (puzzle), and the bonus of solving it: like a pair of the memotest, by the seconds
+        // it took (PairFound, times SolvedFactor)
+        public const int PiecePlaced = 10;
+        public const int SolvedFactor = 3;
+        // Touching a good one before it hides (peekaboo)
+        public const int Peeked = 10;
+        // Going through a wall (flyer)
+        public const int WallPassed = 10;
+
+        public static int PairFound(float seconds, int mistakes)
+        {
+            float total = seconds + mistakes * MistakeSeconds;
+            return UnityEngine.Mathf.Max(PairMin, UnityEngine.Mathf.RoundToInt(PairMax - PairLostPerSecond * total));
+        }
     }
 }

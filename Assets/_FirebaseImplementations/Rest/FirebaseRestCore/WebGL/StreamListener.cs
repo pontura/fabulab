@@ -3,6 +3,8 @@ using UnityEngine.Networking;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Yaguar.FirebaseRest
 {
@@ -75,8 +77,12 @@ namespace Yaguar.FirebaseRest
             }
         }
 
+        static readonly JsonSerializerSettings JsonSettings = new JsonSerializerSettings { DateParseHandling = DateParseHandling.None };
+
+        // Firebase sends "put" (a value set at path) and "patch" (several children of path set). The path is relative
+        // to the list listened: "/<id>" is a whole item, "/<id>/<field>" one field of it (ex: "/-Nabc/likes" when
+        // somebody likes it). The listeners get the id of the item, and a field change comes as a patch of that item.
         private void ProcessMessage(string chunk) {
-            //Debug.Log("% " + chunk);
             var lines = chunk.Split('\n');
             string eventType = null;
             string json = null;
@@ -87,32 +93,79 @@ namespace Yaguar.FirebaseRest
                 else if (line.StartsWith("data:"))
                     json = line.Substring(5).Trim();
             }
-            //Debug.Log("% eventType: " + eventType);
-            //Debug.Log("% json: " + json);
             if (string.IsNullOrEmpty(json) || json == "{}" || json == "null") return;
-            
-            FirebaseEvent evt = JsonUtility.FromJson<FirebaseEvent>(json);
+            if (eventType != "put" && eventType != "patch") return; // keep-alive, cancel, auth_revoked
 
-            evt.data = ExtractDataBlock(json);
+            // A bad event must not stop the stream: an exception here would end the coroutine that reads it
+            try {
+                JObject evt = JsonConvert.DeserializeObject<JObject>(json, JsonSettings);
+                if (evt == null) return;
+                string[] segments = SplitPath((string)evt["path"]);
+                JToken data = evt["data"];
 
-            //Debug.Log("% evt.path: " + evt.path);
-            //Debug.Log("% evt.data: " + evt.data);
+                var patches = new Dictionary<string, JObject>();
+                var order = new List<string>();
+                if (eventType == "patch") {
+                    JObject children = data as JObject;
+                    if (children == null) return;
+                    foreach (JProperty prop in children.Properties())
+                        Collect(Concat(segments, SplitPath(prop.Name)), prop.Value, patches, order);
+                } else {
+                    if (segments.Length == 0) return; // the whole list (first event): it is loaded apart
+                    Collect(segments, data, patches, order);
+                }
 
-            string childId = evt.path.TrimStart('/');
-
-            //Debug.Log("% childId: " + childId);
-
-            if (string.IsNullOrEmpty(childId))
-                return; // descartar eventos sin path
-
-            Debug.Log("% " + chunk);
-
-            if (evt.data == null || evt.data == "null") {
-                OnRemoved?.Invoke(childId);
-            } else if(!string.IsNullOrEmpty(evt.data)) {
-                OnDataReceived?.Invoke(childId, evt.data, eventType == "patch");                
+                foreach (string id in order)
+                    Raise(() => OnDataReceived?.Invoke(id, patches[id].ToString(Formatting.None), true));
+            } catch (Exception e) {
+                Debug.LogWarning("StreamListener: could not process an event: " + e.Message + "\n" + chunk);
             }
         }
+
+        // A whole item is raised at once; the fields of an item are gathered in one patch
+        void Collect(string[] path, JToken value, Dictionary<string, JObject> patches, List<string> order) {
+            if (path.Length == 0)
+                return;
+            string id = path[0];
+            if (path.Length == 1) {
+                if (value == null || value.Type == JTokenType.Null)
+                    Raise(() => OnRemoved?.Invoke(id));
+                else
+                    Raise(() => OnDataReceived?.Invoke(id, value.ToString(Formatting.None), false));
+                return;
+            }
+            if (path.Length > 2) {
+                // Inside a field (ex: one tag of a list): its whole value is not known here
+                Debug.Log("StreamListener: change inside a field skipped: " + string.Join("/", path));
+                return;
+            }
+            if (!patches.TryGetValue(id, out JObject patch)) {
+                patch = new JObject();
+                patches[id] = patch;
+                order.Add(id);
+            }
+            patch[path[1]] = value ?? JValue.CreateNull();
+        }
+
+        void Raise(Action action) {
+            try {
+                action();
+            } catch (Exception e) {
+                Debug.LogException(e);
+            }
+        }
+
+        static string[] SplitPath(string path) {
+            return string.IsNullOrEmpty(path) ? new string[0] : path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        static string[] Concat(string[] a, string[] b) {
+            string[] all = new string[a.Length + b.Length];
+            a.CopyTo(all, 0);
+            b.CopyTo(all, a.Length);
+            return all;
+        }
+
         public void CloseStream() {
             OnDataReceived = null;
             OnRemoved = null;

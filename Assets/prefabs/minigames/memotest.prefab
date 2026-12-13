@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &8698459347135057560
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3364092344059515106}
+  - component: {fileID: 442557934990564298}
+  m_Layer: 0
+  m_Name: memotest
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3364092344059515106
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8698459347135057560}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &442557934990564298
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8698459347135057560}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09f0271e495c7d74f9de42225dd71805, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Memotest.MemotestMiniGame
+  id: 
+  officialName: Memotest
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  introStoryId: 
+  outroStoryId: 
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  background:
+    vertical: 1
+    backgroundId: 
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 0
+    y: 0
+    scale: 1
+    sortingOrder: -300
+    useBackgroundColor: 1
+  figures: []
+  pairCount: 3
+  previewTime: 1.5
+  mismatchDelay: 0.8
+  cardBackColor: {r: 0.25, g: 0.45, b: 0.85, a: 1}
+  cardFrontColor: {r: 1, g: 1, b: 1, a: 1}
+  figuresAnim: 
+  matchedAnim: 
+  viewMargin: 0.4
+  topMargin: 1
+  gap: 0.15
+  cardAspect: 0.8
+  figureFill: 0.8
+  backBorder: 0.08
+  flipTime: 0.25
+  sortingOrder: 10
+  rewardTime: 1.8
+  rewardStagger: 0.08
+  rewardColor: {r: 1, g: 0.84, b: 0.3, a: 1}
+  fireworks: 4
+  appearTime: 0.3
+  appearStagger: 0.05
+  levelDuration: 0
