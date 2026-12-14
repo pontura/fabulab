@@ -122,6 +122,12 @@ namespace BoardItems.Characters
             anims.Play(anim);
         }
 
+        // An expression of the face (clip of CharacterAnimsManager.emojis). Empty: the default one
+        public void SetExpression(string expression)
+        {
+            if (expressions != null) expressions.Play(expression);
+        }
+
         public void StopAnims() {
             anims.Stop();
             expressions.Stop();

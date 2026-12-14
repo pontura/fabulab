@@ -135,6 +135,10 @@ namespace MiniGames.Puzzle
             charactersAnim = config.charactersAnim;
         }
 
+        // Only the default animation (nothing crashes)
+        public override bool UsesCrashAnim => false;
+        protected override bool OneBackgroundByDefault => true;
+
         public override MiniGameConfig GetConfig()
         {
             MiniGameConfig config = ConfigKeeping(kept);

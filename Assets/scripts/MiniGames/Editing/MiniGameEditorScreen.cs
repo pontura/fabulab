@@ -46,6 +46,11 @@ namespace MiniGames.Editing
         [SerializeField] MiniGameEditorSlot startBackgroundSlot;
         [Tooltip("Background shown at the end of the level: reaching its center ends the game (optional)")]
         [SerializeField] MiniGameEditorSlot endBackgroundSlot;
+        [Tooltip("Optional: what is hidden with the start background, for the games of one background " +
+                 "(MiniGame.UsesStartEndBackgrounds), ex: the slot and its title. Empty: the slot")]
+        [SerializeField] GameObject startBackgroundSection;
+        [Tooltip("Optional: the same for the end background. Empty: the slot")]
+        [SerializeField] GameObject endBackgroundSection;
         [Tooltip("The objects of the background (tab of the backgrounds), shown only for the mechanics that use them")]
         [SerializeField] MiniGameEditorList parallaxList;
         [Tooltip("What is hidden with the parallax list when the mechanic doesn't use it (ex: its title line)")]
@@ -573,6 +578,8 @@ namespace MiniGames.Editing
         readonly List<Setting> mechanicSettings = new List<Setting>();
         // The animations of the characters: hidden for the mechanics without characters (MiniGame.UsesCharacterAnims)
         readonly List<Setting> animationSettings = new List<Setting>();
+        // The expressions of the main character: hidden for the mechanics without one (MiniGame.UsesHeroEmotions)
+        readonly List<Setting> emotionSettings = new List<Setting>();
         Setting levelDurationSetting;
 
         // One copy of the template per setting. The ones every mechanic has are here; the game design of each one is
@@ -599,6 +606,10 @@ namespace MiniGames.Editing
                 () => config.characterHitAnim, v => config.characterHitAnim = v));
             animationSettings.Add(AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
                 () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v));
+            emotionSettings.Add(AddEmotionSetting("Emoción del personaje principal al hacer algo bien", MiniGame.DefaultHappy,
+                () => config.happyEmotion, v => config.happyEmotion = v));
+            emotionSettings.Add(AddEmotionSetting("Emoción del personaje principal al hacer algo mal", MiniGame.DefaultSad,
+                () => config.sadEmotion, v => config.sadEmotion = v));
             AddColorSetting("Color de fondo de la UI",
                 () => config.uiBackgroundColor, v => config.uiBackgroundColor = v);
             AddColorSetting("Color del texto de la UI",
@@ -633,6 +644,27 @@ namespace MiniGames.Editing
 
         // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
         // The first option is the default one (saved empty)
+        // An expression of the face (CharacterAnimsManager.emojis), by the name of its clip: the first option is the
+        // default one (saved empty), then none (MiniGame.NoEmotion), then each one as "<its emoji> (<its clip>)"
+        Setting AddEmotionSetting(string title, string defaultClip, Func<string> get, Action<string> set) {
+            List<string> labels = new List<string> { "Por defecto (" + defaultClip + ")", "Ninguna" };
+            List<string> values = new List<string> { "", MiniGame.NoEmotion };
+            foreach (CharacterAnimsManager.EmojiData emoji in Data.Instance.characterAnimsManager.emojis) {
+                if (emoji == null || emoji.clip == null || values.Contains(emoji.clip.name)) continue;
+                labels.Add(string.IsNullOrEmpty(emoji.name) ? emoji.clip.name : emoji.name + "  (" + emoji.clip.name + ")");
+                values.Add(emoji.clip.name);
+            }
+            return AddSetting(title, () => get() ?? "",
+                value => {
+                    if (value == (get() ?? "")) return false;
+                    set(value);
+                    return true;
+                },
+                affectsPreview: true,
+                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
+                display: LabelOf(values, labels));
+        }
+
         Setting AddAnimationSetting(string title, string defaultLabel, Func<string> get, Action<string> set) {
             List<string> labels = new List<string> { defaultLabel };
             List<string> values = new List<string> { "" };
@@ -692,9 +724,26 @@ namespace MiniGames.Editing
         bool addingMechanicSettings;
 
         void ShowAnimationSettings() {
-            bool anims = Game == null || Game.UsesCharacterAnims;
-            foreach (Setting setting in animationSettings)
-                setting.view.gameObject.SetActive(anims);
+            // In the order of CreateSettings: the default one, the crash of the main one, the crashed ones, the others
+            bool[] shown = {
+                Game == null || Game.UsesCharacterAnims && Game.UsesDefaultAnim,
+                Game == null || Game.UsesCharacterAnims && Game.UsesCrashAnim,
+                Game == null || Game.UsesCharacterAnims && Game.UsesCrashedAnims,
+                Game == null || Game.UsesCharacterAnims && Game.UsesCrashedAnims
+            };
+            for (int i = 0; i < animationSettings.Count; i++)
+                animationSettings[i].view.gameObject.SetActive(i < shown.Length ? shown[i] : shown[0]);
+            bool emotions = Game == null || Game.UsesHeroEmotions;
+            foreach (Setting setting in emotionSettings)
+                setting.view.gameObject.SetActive(emotions);
+            // The games of one background: without the ones of the start and of the end
+            bool startEnd = Game == null || Game.UsesStartEndBackgrounds;
+            GameObject start = startBackgroundSection != null ? startBackgroundSection
+                : startBackgroundSlot != null ? startBackgroundSlot.gameObject : null;
+            GameObject end = endBackgroundSection != null ? endBackgroundSection
+                : endBackgroundSlot != null ? endBackgroundSlot.gameObject : null;
+            if (start != null) start.SetActive(startEnd);
+            if (end != null) end.SetActive(startEnd);
         }
 
         // The settings of the game design of the mechanic of the config being edited. Made again on each opening:

@@ -18,7 +18,10 @@ namespace MiniGames
     {
         public const string Folder = "minigames";
 
-        static string Uid => Data.Instance.userData.userDataInDatabase.uid;
+        // An exception in the code that handles what was read (the web players tell the page, instead of loading forever)
+        public static event Action<Exception> OnError;
+
+        static string Uid =>Data.Instance.userData.userDataInDatabase.uid;
 
         public static bool IsOwn(MiniGameMetaData meta) {
             return meta != null && !string.IsNullOrEmpty(meta.id) && !string.IsNullOrEmpty(Uid) && meta.userID == Uid;
@@ -205,7 +208,13 @@ namespace MiniGames
                     Debug.LogError("[MiniGamesData] GET " + path + " failed: " + task.Exception);
                 else
                     json = task.Result.GetRawJsonValue();
-                onDone(json);
+                // An exception here would stay inside the task, never logged: whoever waits for it would wait forever
+                try {
+                    onDone(json);
+                } catch (Exception e) {
+                    Debug.LogError("[MiniGamesData] Error after reading " + path + ": " + e);
+                    OnError?.Invoke(e);
+                }
             });
         }
 

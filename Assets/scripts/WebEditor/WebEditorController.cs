@@ -40,6 +40,13 @@ namespace WebEditor
 
         void Awake() {
             Events.ShowScreen += OnShowScreen;
+            MiniGamesData.OnError += OnDataError;
+        }
+
+        // Only while opening a minigame to edit (the minigame player has its own)
+        void OnDataError(Exception e) {
+            if (enabled && type == WorkType.minigame && !closed)
+                Fail(e.GetType().Name + ": " + e.Message);
         }
 
         void Start() {
@@ -89,6 +96,7 @@ namespace WebEditor
 
         void OnDestroy() {
             Events.ShowScreen -= OnShowScreen;
+            MiniGamesData.OnError -= OnDataError;
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
         }

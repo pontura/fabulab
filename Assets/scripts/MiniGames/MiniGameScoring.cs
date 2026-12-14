@@ -29,15 +29,23 @@ namespace MiniGames
         // it took (PairFound, times SolvedFactor)
         public const int PiecePlaced = 10;
         public const int SolvedFactor = 3;
-        // Touching a good one before it hides (peekaboo)
-        public const int Peeked = 10;
-        // Going through a wall (flyer)
-        public const int WallPassed = 10;
+        // Touching a good one before it hides (peekaboo): the faster, the more points. By the part of the time it is
+        // out that has passed: at once = PeekedMax, just before hiding = PeekedMin
+        public const int PeekedMax = 50;
+        public const int PeekedMin = 5;
+        // Flying (flyer): per tenth of a second
+        public const int PerTenthFlown = 1;
+        // Each grabbable of a bonus zone (flyer): there are many
+        public const int BonusGrabbable = 10;
 
         public static int PairFound(float seconds, int mistakes)
         {
             float total = seconds + mistakes * MistakeSeconds;
             return UnityEngine.Mathf.Max(PairMin, UnityEngine.Mathf.RoundToInt(PairMax - PairLostPerSecond * total));
         }
+
+        // elapsed01: the part of the time out that had passed when it was touched (0..1)
+        public static int Peeked(float elapsed01) =>
+            UnityEngine.Mathf.RoundToInt(UnityEngine.Mathf.Lerp(PeekedMax, PeekedMin, UnityEngine.Mathf.Clamp01(elapsed01)));
     }
 }

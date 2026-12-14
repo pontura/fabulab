@@ -222,8 +222,10 @@ namespace MiniGames
         public float difficultyTime;
         // The hiding place: an object. Empty: a bush drawn by the game
         public string coverObjectId;
-        // What the characters do when they are touched (clip of CharacterAnimsManager.all). Empty: idle
+        // What the characters do when they are touched (clip of CharacterAnimsManager.all): the goods (hitAnim) and
+        // the bad ones (badHitAnim). Empty: idle
         public string hitAnim;
+        public string badHitAnim;
 
         public PeekabooDesign Clone() {
             PeekabooDesign copy = (PeekabooDesign)MemberwiseClone();
@@ -247,15 +249,25 @@ namespace MiniGames
         // How fast it falls (world units per second per second) and the speed up a touch gives
         public float gravity;
         public float flapSpeed;
-        // Seconds between one wall and the next one
+        // Seconds between one wall and the next one: at random between wallInterval and wallIntervalMax
         public float wallInterval;
+        public float wallIntervalMax;
         // Size of the gap of the walls, in figures of the wall (1 to 4)
         public float gapSize;
+        // Size of the grabbables (1 = most of a slot of the walls; times the scale of the object)
+        public float grabbableScale;
+        // A bonus zone (no walls, full of grabbables) every bonusEveryMin..bonusEveryMax walls (negative: none), for
+        // bonusTime seconds
+        public int bonusEveryMin;
+        public int bonusEveryMax;
+        public float bonusTime;
         // Difficulty curve: from 1 to maxDifficulty in difficultyTime seconds (faster, walls more often)
         public float maxDifficulty;
         public float difficultyTime;
         // What the main character does while it flies (clip of CharacterAnimsManager.all). Empty: idle
         public string flyAnim;
+        // What it does standing on the tower of the start, until the first touch. Empty: idle
+        public string startAnim;
 
         public FlyerDesign Clone() => (FlyerDesign)MemberwiseClone();
     }
@@ -346,6 +358,10 @@ namespace MiniGames
         // Backgrounds and texts of the points won ("+50", MiniGamePointsPopup) and of every MinigameUIContainer
         public string uiBackgroundColor;
         public string uiFontColor;
+        // Expressions of the main character (clips of CharacterAnimsManager.emojis) when it does something right / wrong.
+        // Empty: the default one (MiniGame.DefaultHappy / DefaultSad). MiniGame.NoEmotion: none
+        public string happyEmotion;
+        public string sadEmotion;
         public string playerCharacterId;
         // The main one can be an object instead of a character (it has no animations). Set: it plays with it
         public string playerObjectId;

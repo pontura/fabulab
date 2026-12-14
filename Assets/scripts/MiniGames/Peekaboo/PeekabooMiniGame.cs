@@ -8,7 +8,8 @@ namespace MiniGames.Peekaboo
     // Hide and seek: figures come out of hiding places (4, 6 or 9: bushes, or an object) for a while. The goods
     // (PeekabooDesign.goods) have to be touched before they hide: points. The bad ones (the obstacles of the config)
     // never: touching one takes a life. A good one that hides without being touched takes a life too. Without lives
-    // the game is over; with a level time, it is won when it is over. Score: the goods touched (MiniGameScoring.Peeked)
+    // the game is over; with a level time, it is won when it is over. Score: the goods touched, the faster the more
+    // (MiniGameScoring.Peeked). A touched figure does its animation (hitAnim / badHitAnim) for touchedStay, then hides
     public class PeekabooMiniGame : MiniGame
     {
         [Tooltip("The background, still (Speed Factor is not used): fitted to the width of the view")]
@@ -47,8 +48,12 @@ namespace MiniGames.Peekaboo
         [Tooltip("Difficulty at the end of the curve (1 = it doesn't grow). Difficulty 2: they come out twice as often and for half the time")]
         [SerializeField] float maxDifficulty = 2f;
         [SerializeField] float difficultyTime = 60;
-        [Tooltip("Animation of the characters when they are touched. Empty: idle")]
+        [Tooltip("Animation of the characters to touch when they are touched. Empty: idle")]
         [SerializeField] string hitAnim;
+        [Tooltip("Animation of the characters not to touch when they are touched. Empty: idle")]
+        [SerializeField] string badHitAnim;
+        [Tooltip("Seconds a figure stays out after it is touched (doing its animation), before it hides")]
+        [SerializeField] float touchedStay = 1;
 
         [Header("Layout")]
         [SerializeField] float viewMargin = 0.4f;
@@ -92,7 +97,8 @@ namespace MiniGames.Peekaboo
                 maxDifficulty = maxDifficulty,
                 difficultyTime = difficultyTime,
                 coverObjectId = coverObjectId,
-                hitAnim = hitAnim
+                hitAnim = hitAnim,
+                badHitAnim = badHitAnim
             };
         }
 
@@ -141,7 +147,8 @@ namespace MiniGames.Peekaboo
                 () => Mathf.Max(0, d.badPercent), v => d.badPercent = v > 0 ? Mathf.Min(100, v) : -1);
             settings.Number("Dificultad final (1 = no aumenta, 2 = el doble)", () => d.maxDifficulty, v => { if (v > 0) d.maxDifficulty = Mathf.Max(1, v); });
             settings.Number("Segundos hasta la dificultad final", () => d.difficultyTime, v => { if (v > 0) d.difficultyTime = v; });
-            settings.Animation("Animación al tocarlos", "Quieto", () => d.hitAnim, v => d.hitAnim = v);
+            settings.Animation("Animación al tocar uno correcto", "Quieto", () => d.hitAnim, v => d.hitAnim = v);
+            settings.Animation("Animación al tocar uno incorrecto", "Quieto", () => d.badHitAnim, v => d.badHitAnim = v);
         }
 
         public override void Apply(MiniGameConfig config)
@@ -159,6 +166,7 @@ namespace MiniGames.Peekaboo
             difficultyTime = d.difficultyTime > 0 ? d.difficultyTime : defaults.difficultyTime;
             coverObjectId = d.coverObjectId;
             hitAnim = d.hitAnim;
+            badHitAnim = d.badHitAnim;
             goods = CopyFigures(d.goods);
             bads = CopyFigures(config.obstacles);
             levelDuration = Mathf.Max(0, config.levelDuration);
@@ -167,6 +175,10 @@ namespace MiniGames.Peekaboo
             objectsScale = config.ObjectsScale;
             charactersAnim = config.charactersAnim;
         }
+
+        // Only the default animation: the ones of the touches are of its own (hitAnim, badHitAnim)
+        public override bool UsesCrashAnim => false;
+        protected override bool OneBackgroundByDefault => true;
 
         public override MiniGameConfig GetConfig()
         {
@@ -186,7 +198,8 @@ namespace MiniGames.Peekaboo
                 maxDifficulty = maxDifficulty,
                 difficultyTime = difficultyTime,
                 coverObjectId = coverObjectId,
-                hitAnim = hitAnim
+                hitAnim = hitAnim,
+                badHitAnim = badHitAnim
             };
             config.obstacles = CopyFigures(bads);
             config.Normalize();
@@ -210,6 +223,8 @@ namespace MiniGames.Peekaboo
             public float t;             // 0..1 of rising / hiding; seconds while up
             public float stay;          // seconds it stays up
             public float shake;         // > 0: the cover shakes
+            public float outTime;       // seconds since it began to come out (the score of a touch)
+            public float window;        // seconds it is out if nobody touches it
         }
 
         class PooledFigure
@@ -360,6 +375,8 @@ namespace MiniGames.Peekaboo
             h.state = State.Rising;
             h.t = 0;
             h.stay = upTime / Difficulty;
+            h.outTime = 0;
+            h.window = popTime + h.stay;
             h.figure.SetActive(true);
             h.figure.PlayAnim(charactersAnim);
             h.shake = 1;
@@ -390,6 +407,7 @@ namespace MiniGames.Peekaboo
                 coverT.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(h.shake * Mathf.PI * 4) * 6 * h.shake);
 
             if (h.state == State.Empty || h.figure == null) return;
+            if (!h.touched) h.outTime += dt;
             h.figure.Fit(FigureBox(h), h.figure.configScale);
             switch (h.state) {
                 case State.Rising:
@@ -451,20 +469,23 @@ namespace MiniGames.Peekaboo
                     continue;
                 h.touched = true;
                 Vector3 at = h.figure.pivot.position;
+                // Out (all the way) doing its animation for a while, then it hides
+                h.state = State.Up;
+                h.t = 0;
+                h.stay = Mathf.Max(0, touchedStay);
+                h.shake = 1;
                 if (h.good) {
                     stage.PlayEffect(MiniGameEffect.Grab, at, h.figure.scale);
-                    bonus += MiniGameScoring.Peeked;
-                    ReportPointsWon(MiniGameScoring.Peeked, at);
-                    if (!string.IsNullOrEmpty(hitAnim)) h.figure.PlayAnim(hitAnim);
-                    // A moment out, then it hides
-                    h.state = State.Up;
-                    h.stay = h.t + 0.25f;
+                    // The faster, the more points
+                    int points = MiniGameScoring.Peeked(h.outTime / Mathf.Max(0.01f, h.window));
+                    bonus += points;
+                    ReportPointsWon(points, at);
+                    h.figure.PlayAnim(hitAnim);
                 } else {
                     stage.PlayEffect(MiniGameEffect.Crash, at, h.figure.scale);
-                    StartHiding(h);
+                    h.figure.PlayAnim(badHitAnim);
                     LoseLife(at);
                 }
-                h.shake = 1;
                 return;
             }
         }

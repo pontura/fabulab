@@ -119,6 +119,7 @@ namespace MiniGames.Simon
         }
 
         public override bool UsesCharacterAnims => false;
+        protected override bool OneBackgroundByDefault => true;
 
         public override void Apply(MiniGameConfig config)
         {

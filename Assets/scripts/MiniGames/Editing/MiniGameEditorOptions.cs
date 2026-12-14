@@ -18,6 +18,8 @@ namespace MiniGames.Editing
         public MiniGameOptionKind kind;
         public string id;
         public string name;
+        // To filter them (SearchBar)
+        public List<string> tags;
         public string userID;
         public string timestamp;
         public bool isOwn;
@@ -132,7 +134,7 @@ namespace MiniGames.Editing
         static IEnumerable<MiniGameOption> ToOptions<T>(IEnumerable<T> metas, bool isOwn, string folder, MiniGameOptionKind kind) where T : CharacterMetaData {
             return metas.Select(m => new MiniGameOption {
                 kind = kind,
-                id = m.id, name = m.name ?? "", userID = isOwn ? Uid : m.userID, timestamp = m.timestamp,
+                id = m.id, name = m.name ?? "", tags = m.tags, userID = isOwn ? Uid : m.userID, timestamp = m.timestamp,
                 isOwn = isOwn, folder = folder, thumb = m.thumb
             });
         }
@@ -140,7 +142,7 @@ namespace MiniGames.Editing
         static MiniGameOption FromFilm(FilmData f, bool isOwn, string folder) {
             return new MiniGameOption {
                 kind = MiniGameOptionKind.Story,
-                id = f.id, name = f.name ?? "", userID = isOwn ? Uid : f.userID, timestamp = f.timestamp,
+                id = f.id, name = f.name ?? "", tags = f.tags, userID = isOwn ? Uid : f.userID, timestamp = f.timestamp,
                 isOwn = isOwn, folder = folder, thumb = f.thumb
             };
         }
