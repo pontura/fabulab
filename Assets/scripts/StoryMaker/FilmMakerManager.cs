@@ -178,10 +178,10 @@ namespace Yaguar.StoryMaker.Editor
             timeline.Refresh();
         }
 
-        // Deletes the current keyframe
+        // Deletes the current keyframe (any one, the first too), while the story has another one
         public void Delete()
         {
-            if (playback.IsPlaying)
+            if (playback.IsPlaying || scenesManager.Scenes.Count < 2)
                 return;
 
             if (Scenario.Instance != null)

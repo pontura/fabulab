@@ -55,6 +55,8 @@ namespace MiniGames.Editing
         [SerializeField] MiniGameEditorList parallaxList;
         [Tooltip("What is hidden with the parallax list when the mechanic doesn't use it (ex: its title line)")]
         [SerializeField] GameObject[] parallaxExtras = new GameObject[0];
+        [Tooltip("Story of the poster (Splash), shown with PLAY")]
+        [SerializeField] MiniGameEditorSlot splashSlot;
         [SerializeField] MiniGameEditorSlot introSlot;
         [Tooltip("Story played after losing")]
         [SerializeField] MiniGameEditorSlot outroSlot;
@@ -126,6 +128,14 @@ namespace MiniGames.Editing
             SetUpBackgroundSlot(startBackgroundSlot, "Fondo de inicio", () => config.startBackgroundId, id => config.startBackgroundId = id);
             SetUpBackgroundSlot(endBackgroundSlot, "Fondo de final", () => config.endBackgroundId, id => config.endBackgroundId = id);
             CreateSettings();
+            if (splashSlot != null) {
+                const string splashTitle = "Splash";
+                splashSlot.UseCreate();
+                splashSlot.OnPick += () => Pick(MiniGameOptionKind.Story, splashTitle, o => { config.splashStoryId = o.id; Changed(false); });
+                splashSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.splashStoryId = id; return false; }, splashTitle);
+                splashSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.splashStoryId, id => { config.splashStoryId = id; return false; }, splashTitle);
+                splashSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.splashStoryId, id => { config.splashStoryId = id; return false; }, splashTitle);
+            }
             if (introSlot != null) {
                 introSlot.UseCreate();
                 introSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de intro", o => { config.introStoryId = o.id; Changed(false); });
@@ -538,6 +548,7 @@ namespace MiniGames.Editing
             if (startBackgroundSlot != null) startBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.startBackgroundId));
             if (endBackgroundSlot != null) endBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.endBackgroundId));
             ShowSettings();
+            if (splashSlot != null) splashSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.splashStoryId));
             if (introSlot != null) introSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.introStoryId));
             if (outroSlot != null) outroSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.outroStoryId));
             if (winSlot != null) winSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.winStoryId));

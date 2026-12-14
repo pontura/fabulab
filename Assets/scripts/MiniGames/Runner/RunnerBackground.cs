@@ -155,8 +155,9 @@ namespace MiniGames.Runner
             }
             if (!string.IsNullOrEmpty(backgroundId)) {
                 Tile first = CreateTile(backgroundId, true);
-                // Enough tiles to cover the view plus one more, so there is never a hole while they loop
-                int count = Mathf.CeilToInt(halfWidth * 2 / first.width) + 1;
+                // Enough tiles to cover the view plus one more, so there is never a hole while they loop. A background
+                // that doesn't move (ex: the simon) is only one
+                int count = speedFactor == 0 ? 1 : Mathf.CeilToInt(halfWidth * 2 / first.width) + 1;
                 for (int i = 0; i < count; i++) {
                     Tile tile = i == 0 ? first : CreateTile(backgroundId, true);
                     tile.SetLeft(left, y);

@@ -8,8 +8,10 @@ using UnityEngine.UI;
 namespace MiniGames
 {
     // Screen that hosts a minigame. Flow:
-    // 1. Poster: first frame of the intro story (a story of the user), paused + PLAY
-    // 2. Intro: that story plays from its second frame + SKIP INTRO
+    // 1. Poster: the splash story (a story of the user) plays + PLAY. Without one, the first frame of the intro
+    //    story, paused + PLAY
+    // 2. PLAY: the intro story plays (from its second frame if it was the poster) + SKIP INTRO. Without an intro,
+    //    straight to the game
     // 3. The game
     // 4. After losing: game over cutscene (a story of the user) + GAME OVER. After reaching the end of the level:
     //    game win cutscene + YOU WIN. Both go back to the poster when the cutscene ends (or the button is clicked)
@@ -227,7 +229,10 @@ namespace MiniGames
             }
         }
 
-        // 1. Poster: the first frame of the intro story, paused
+        // The poster is the splash story (else the first frame of the intro, already loaded for PLAY)
+        bool posterIsSplash;
+
+        // 1. Poster: the splash story playing. Without one, the first frame of the intro story, paused
         void ShowPoster()
         {
             SetStep(Step.Poster);
@@ -235,6 +240,16 @@ namespace MiniGames
             miniGame.Stop();
             stage.Clear();
             stage.ResetBackgroundColor();
+
+            string splashId = miniGame.SplashStoryId;
+            posterIsSplash = MiniGameCutscene.Exists(splashId);
+            if (posterIsSplash) {
+                // It plays once and stays on its last frame until PLAY
+                cutscene.Play(splashId, view, null, ShowCutsceneView);
+                return;
+            }
+            if (!string.IsNullOrEmpty(splashId))
+                Debug.LogWarning("MiniGameScreen: splash story not found: " + splashId);
 
             string storyId = miniGame.IntroStoryId;
             if (MiniGameCutscene.Exists(storyId)) {
@@ -249,10 +264,26 @@ namespace MiniGames
             }
         }
 
-        // 2. Intro: plays the story loaded in the poster, from its second keyframe (the first one is the poster,
-        // already seen). A story of one keyframe has nothing more: straight to the game
+        // 2. Intro. After the splash: the intro story from its start, or the game if there is none. Else it plays the
+        // intro loaded in the poster, from its second keyframe (the first one is the poster, already seen). A story of
+        // one keyframe has nothing more: straight to the game
         void StartIntro()
         {
+            if (posterIsSplash) {
+                posterIsSplash = false;
+                string introId = miniGame.IntroStoryId;
+                if (!MiniGameCutscene.Exists(introId)) {
+                    if (!string.IsNullOrEmpty(introId))
+                        Debug.LogWarning("MiniGameScreen: intro story not found: " + introId);
+                    StopCutscene();
+                    StartGame();
+                    return;
+                }
+                SetStep(Step.Intro);
+                // The splash stays shown until the intro is ready
+                cutscene.Play(introId, view, EndIntro, ShowCutsceneView);
+                return;
+            }
             if (!cutscene.IsActive) {
                 StartGame();
                 return;
@@ -292,7 +323,8 @@ namespace MiniGames
             if (!miniGame.Won && score != null)
                 score.gameObject.SetActive(false);
             CheckHiScore(_score);
-            Invoke(nameof(StartOutro), gameOverDelay);
+            // A game that already showed its end goes on at once
+            Invoke(nameof(StartOutro), miniGame.FinishedAtOnce ? 0 : gameOverDelay);
         }
 
         // Compares the score with the best one saved of the user (read again: it could have changed elsewhere),

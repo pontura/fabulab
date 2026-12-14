@@ -5,7 +5,10 @@ namespace MiniGames
     // White shapes drawn once in code (1 world unit wide, pivot at the center), tinted by each renderer
     public static class MiniGameShapes
     {
-        const int Size = 64;
+        // Big enough for a shape that fills a good part of the view (ex: the pads of the simon) without pixels
+        const int Size = 256;
+        // Samples per pixel along each axis: soft edges for every shape (ex: the heart, drawn as inside / outside)
+        const int Supersample = 3;
 
         static Sprite heart;
         static Sprite circle;
@@ -35,16 +38,24 @@ namespace MiniGames
         // alpha(x, y): x, y from 0 to 1
         static Sprite Draw(string name, System.Func<float, float, float> alpha)
         {
-            Texture2D tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) {
+            // Mipmaps: also smooth when it is shown small (ex: the hearts)
+            Texture2D tex = new Texture2D(Size, Size, TextureFormat.RGBA32, true) {
                 name = name,
-                wrapMode = TextureWrapMode.Clamp
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Trilinear
             };
             Color[] pixels = new Color[Size * Size];
+            const float samples = Supersample * Supersample;
             for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
-                    pixels[y * Size + x] = new Color(1, 1, 1, alpha((x + 0.5f) / Size, (y + 0.5f) / Size));
+                for (int x = 0; x < Size; x++) {
+                    float a = 0;
+                    for (int sy = 0; sy < Supersample; sy++)
+                        for (int sx = 0; sx < Supersample; sx++)
+                            a += alpha((x + (sx + 0.5f) / Supersample) / Size, (y + (sy + 0.5f) / Supersample) / Size);
+                    pixels[y * Size + x] = new Color(1, 1, 1, a / samples);
+                }
             tex.SetPixels(pixels);
-            tex.Apply();
+            tex.Apply(true, true);
             return Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), Size);
         }
 

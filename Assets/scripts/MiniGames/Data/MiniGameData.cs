@@ -268,6 +268,8 @@ namespace MiniGames
         public string flyAnim;
         // What it does standing on the tower of the start, until the first touch. Empty: idle
         public string startAnim;
+        // What it does when it loses (the last life): it jumps a bit and falls out of the view. Empty: the crash one
+        public string loseAnim;
 
         public FlyerDesign Clone() => (FlyerDesign)MemberwiseClone();
     }
@@ -370,6 +372,8 @@ namespace MiniGames
         public List<string> parallaxObjectIds = new List<string>();
         // The object to collect in the lanes: going through it gives points (MiniGameScoring). Empty: none
         public string grabbableObjectId;
+        // The poster (splash): shown with PLAY before the intro. Empty: the first frame of the intro is the poster
+        public string splashStoryId;
         public string introStoryId;
         // Played after losing (game over)
         public string outroStoryId;

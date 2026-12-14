@@ -52,7 +52,9 @@ namespace MiniGames
         [SerializeField] string playerCharacterId;
         [Tooltip("Object that plays the game instead of a character (no animations). Empty = a character")]
         [SerializeField] string playerObjectId;
-        [Tooltip("Story played before the game. Its first frame is the game poster")]
+        [Tooltip("The poster (Splash), shown with PLAY. Empty: the first frame of the intro story")]
+        [SerializeField] string splashStoryId;
+        [Tooltip("Story played after PLAY, before the game. Without a splash, its first frame is the poster")]
         [SerializeField] string introStoryId;
         [Tooltip("Story played after losing (game over)")]
         [SerializeField] string outroStoryId;
@@ -125,6 +127,7 @@ namespace MiniGames
 
         public string PlayerCharacterId => playerCharacterId;
         public string PlayerObjectId => playerObjectId;
+        public string SplashStoryId => splashStoryId;
         public string IntroStoryId => introStoryId;
         public string OutroStoryId => outroStoryId;
         public string WinStoryId => winStoryId;
@@ -143,6 +146,7 @@ namespace MiniGames
         {
             playerCharacterId = config.playerCharacterId;
             playerObjectId = config.playerObjectId;
+            splashStoryId = config.splashStoryId;
             introStoryId = config.introStoryId;
             outroStoryId = config.outroStoryId;
             winStoryId = config.winStoryId;
@@ -275,6 +279,7 @@ namespace MiniGames
             config.mechanic = b.mechanic;
             config.playerCharacterId = b.playerCharacterId;
             config.playerObjectId = b.playerObjectId;
+            config.splashStoryId = b.splashStoryId;
             config.introStoryId = b.introStoryId;
             config.outroStoryId = b.outroStoryId;
             config.winStoryId = b.winStoryId;
@@ -291,6 +296,7 @@ namespace MiniGames
                 mechanic = Id,
                 playerCharacterId = playerCharacterId,
                 playerObjectId = playerObjectId,
+                splashStoryId = splashStoryId,
                 introStoryId = introStoryId,
                 outroStoryId = outroStoryId,
                 winStoryId = winStoryId,
@@ -412,9 +418,13 @@ namespace MiniGames
         }
 
         // won: reached the end of the level. Otherwise the player lost
-        protected void Finish(bool won = false)
+        // The game already showed its end (ex: the flyer falling out of the view): the final story starts at once
+        public bool FinishedAtOnce { get; private set; }
+
+        protected void Finish(bool won = false, bool atOnce = false)
         {
             Won = won;
+            FinishedAtOnce = atOnce;
             Stop();
             OnFinished?.Invoke(Score);
         }

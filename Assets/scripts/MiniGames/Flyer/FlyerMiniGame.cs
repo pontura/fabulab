@@ -52,6 +52,12 @@ namespace MiniGames.Flyer
         [SerializeField] string flyAnim;
         [Tooltip("Animation of the main character standing on the tower of the start, until the first touch. Empty: idle")]
         [SerializeField] string startAnim;
+        [Tooltip("Animation of the main character when it loses (the last life). Empty: the crash one")]
+        [SerializeField] string loseAnim;
+        [Tooltip("Speed of the little jump up when it loses, part of the speed of a flap")]
+        [SerializeField] float loseJump = 0.6f;
+        [Tooltip("Degrees per second it turns while it falls out of the view")]
+        [SerializeField] float loseSpin = 120;
 
         [Header("Main character")]
         [Tooltip("Where it flies, from the left edge of the view")]
@@ -120,7 +126,8 @@ namespace MiniGames.Flyer
                 maxDifficulty = maxDifficulty,
                 difficultyTime = difficultyTime,
                 flyAnim = flyAnim,
-                startAnim = startAnim
+                startAnim = startAnim,
+                loseAnim = loseAnim
             };
         }
 
@@ -189,6 +196,7 @@ namespace MiniGames.Flyer
             settings.Number("Segundos hasta la dificultad final", () => d.difficultyTime, v => { if (v > 0) d.difficultyTime = v; });
             settings.Animation("Animación al esperar el comienzo (sobre la torre)", "Quieto", () => d.startAnim, v => d.startAnim = v);
             settings.Animation("Animación al volar", "Quieto", () => d.flyAnim, v => d.flyAnim = v);
+            settings.Animation("Animación al perder", "La del choque", () => d.loseAnim, v => d.loseAnim = v);
         }
 
         public override void Apply(MiniGameConfig config)
@@ -212,6 +220,7 @@ namespace MiniGames.Flyer
             difficultyTime = d.difficultyTime > 0 ? d.difficultyTime : defaults.difficultyTime;
             flyAnim = d.flyAnim;
             startAnim = d.startAnim;
+            loseAnim = d.loseAnim;
             wallFigures = CopyFigures(config.obstacles);
             RemoveCharacters(wallFigures);
             grabbableObjectId = config.grabbableObjectId;
@@ -259,7 +268,8 @@ namespace MiniGames.Flyer
                 maxDifficulty = maxDifficulty,
                 difficultyTime = difficultyTime,
                 flyAnim = flyAnim,
-                startAnim = startAnim
+                startAnim = startAnim,
+                loseAnim = loseAnim
             };
             config.obstacles = CopyFigures(wallFigures);
             RemoveCharacters(config.obstacles);
@@ -304,6 +314,7 @@ namespace MiniGames.Flyer
         int bonus;
         float halfSize;
         bool levelOver;
+        bool losing;           // the last life was lost: it falls out of the view
 
         float SlotSize => halfSize * 2 / Mathf.Max(3, slots);
 
@@ -347,6 +358,7 @@ namespace MiniGames.Flyer
             playTime = 0;
             bonus = 0;
             levelOver = false;
+            losing = false;
             ResetScore();
             IsPlaying = true;
         }
@@ -370,6 +382,10 @@ namespace MiniGames.Flyer
             float dt = Time.deltaTime;
             hearts.Tick(dt);
             player.Fit(Vector2.one * playerSize, playerScale);
+            if (losing) {
+                UpdateLosing(dt);
+                return;
+            }
 
             bool touch = Input.GetMouseButtonDown(0) && stage.ScreenToStage(Input.mousePosition, out _)
                 || Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow);
@@ -451,7 +467,7 @@ namespace MiniGames.Flyer
 
         void Hit(Vector3 at)
         {
-            if (Time.time < invulnerableUntil || !IsPlaying) return;
+            if (Time.time < invulnerableUntil || !IsPlaying || losing) return;
             stage.PlayEffect(MiniGameEffect.Crash, at, 1);
             PlayEmotion(player.character, false);
             livesLeft--;
@@ -462,10 +478,37 @@ namespace MiniGames.Flyer
                 flyAnimOn = false;
             }
             if (livesLeft <= 0) {
-                Finish();
+                StartLosing();
                 return;
             }
             invulnerableUntil = Time.time + invulnerableTime;
+        }
+
+        // --- Losing: a little jump up, then it falls out of the view by the bottom, and the game is over ---
+
+        void StartLosing()
+        {
+            losing = true;
+            velocity = flapSpeed * Mathf.Max(0, loseJump);
+            player.SetVisible(true);
+            string anim = string.IsNullOrEmpty(loseAnim) ? playerHitAnim : loseAnim;
+            if (player.character != null && !string.IsNullOrEmpty(anim))
+                player.PlayAnim(anim);
+            flyAnimOn = false;
+        }
+
+        // Everything else stays still while it falls (the walls and the background stop; it falls through them)
+        void UpdateLosing(float dt)
+        {
+            velocity -= gravity * dt;
+            Vector3 pos = player.pivot.localPosition;
+            pos.y += velocity * dt;
+            player.pivot.localPosition = new Vector3(PlayerXLocal, pos.y, 0);
+            player.pivot.localRotation *= Quaternion.Euler(0, 0, -loseSpin * dt);
+            SetPlayerScale();
+            // Out of the view by the bottom (with some room: it is rotated)
+            if (pos.y < -halfSize - playerSize)
+                Finish(false, atOnce: true);
         }
 
         // --- Walls ---

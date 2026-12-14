@@ -8,7 +8,8 @@ namespace MiniGames.Simon
     // Sequence game: 3 to 6 figures on colored pads. They show a sequence (each one jumps and its pad lights up) and it
     // has to be repeated touching them; each round it is one longer. A mistake takes a life and the same sequence is
     // shown again; without lives the game is over. Reaching the length that wins: a reward and the game is won.
-    // Score: each sequence repeated right (MiniGameScoring.SequenceStep per step)
+    // Score: each right touch, by its speed (MiniGameScoring.SequenceTap), and each sequence repeated right, much more
+    // (MiniGameScoring.SequenceStep per step)
     public class SimonMiniGame : MiniGame
     {
         [Tooltip("The background, still (Speed Factor is not used): fitted to the width of the view")]
@@ -182,6 +183,8 @@ namespace MiniGames.Simon
         float nextAt;
         int livesLeft;
         int bonus;
+        // When the last right touch was (or when the sequence ended being shown): the score of the next one
+        float lastTapAt;
         int fireworksLeft;
         float nextFirework;
 
@@ -325,6 +328,7 @@ namespace MiniGames.Simon
             if (step >= sequence.Count) {
                 phase = Phase.Input;
                 step = 0;
+                lastTapAt = Time.time;
                 return;
             }
             Light(pads[sequence[step]], showTime * 0.7f);
@@ -351,6 +355,12 @@ namespace MiniGames.Simon
             if (touched == null) return;
             Light(touched, touchLight);
             if (pads.IndexOf(touched) == sequence[step]) {
+                // By speed: the faster after the touch before, the more points
+                int points = MiniGameScoring.SequenceTap(Time.time - lastTapAt);
+                lastTapAt = Time.time;
+                bonus += points;
+                SetScore(bonus);
+                ReportPointsWon(points, touched.root.position);
                 step++;
                 if (step >= sequence.Count) OnSequenceDone();
             } else {
@@ -371,8 +381,10 @@ namespace MiniGames.Simon
             int points = MiniGameScoring.SequenceStep * sequence.Count;
             bonus += points;
             SetScore(bonus);
-            Pad last = pads[sequence[sequence.Count - 1]];
-            ReportPointsWon(points, last.root.position);
+            // In the middle of the pads: the last one already shows the points of its touch
+            Vector3 middle = Vector3.zero;
+            foreach (Pad p in pads) middle += p.root.position;
+            ReportPointsWon(points, middle / Mathf.Max(1, pads.Count));
             foreach (Pad p in pads)
                 stage.PlayEffect(MiniGameEffect.Grab, p.root.position, p.size * 0.5f);
             if (winLength > 0 && sequence.Count >= winLength) {
