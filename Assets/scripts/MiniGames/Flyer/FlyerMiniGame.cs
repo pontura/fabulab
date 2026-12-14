@@ -468,9 +468,10 @@ namespace MiniGames.Flyer
         void Hit(Vector3 at)
         {
             if (Time.time < invulnerableUntil || !IsPlaying || losing) return;
-            stage.PlayEffect(MiniGameEffect.Crash, at, 1);
             PlayEmotion(player.character, false);
             livesLeft--;
+            // The last life: the death of the main character
+            stage.PlayEffect(livesLeft <= 0 ? MiniGameEffect.Destroy : MiniGameEffect.Crash, at, 1);
             hearts.Show(livesLeft);
             if (player.character != null && !string.IsNullOrEmpty(playerHitAnim)) {
                 player.PlayAnim(playerHitAnim);

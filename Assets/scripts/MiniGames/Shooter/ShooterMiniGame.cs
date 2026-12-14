@@ -559,9 +559,9 @@ namespace MiniGames.Shooter
 
         void OnShipHit(Vector3 enemyCenter, CharacterManager hitCharacter)
         {
-            stage.PlayEffect(MiniGameEffect.Crash, ShipCenter, ship.localScale.x);
             PlayEmotion(character, false);
             // Ship 2 or 3: back to the one before (it blinks a while). Ship 1: the game is over
+            stage.PlayEffect(shipLevel > 0 ? MiniGameEffect.Crash : MiniGameEffect.Destroy, ShipCenter, ship.localScale.x);
             if (shipLevel > 0) {
                 SetShipLevel(shipLevel - 1);
                 invulnerableUntil = Time.time + invulnerableTime;

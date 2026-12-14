@@ -534,7 +534,8 @@ namespace MiniGames.Runner
         // hitCharacter: the character of the obstacles it hit (null: an object)
         void OnHit(CharacterManager hitCharacter)
         {
-            stage.PlayEffect(MiniGameEffect.Crash, player.position, EffectScale);
+            // Any hit ends the game: the death of the main character
+            stage.PlayEffect(MiniGameEffect.Destroy, player.position, EffectScale);
             PlayEmotion(character, false);
             string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
             if (!string.IsNullOrEmpty(playerHitAnim) && character != null)

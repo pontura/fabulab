@@ -6,9 +6,10 @@ namespace MiniGames
     // The particle effects of the minigames (the same for all of them)
     public enum MiniGameEffect
     {
-        Crash,    // the main character hits something and loses
-        Grab,     // the main character collects a grabbable
-        Explosion // an enemy is destroyed (ex: shot in the shooter)
+        Crash,     // the main character hits something and loses a life (the game goes on)
+        Grab,      // the main character collects a grabbable
+        Explosion, // an enemy is destroyed (ex: shot in the shooter)
+        Destroy    // the main character dies: the hit that ends the game
     }
 
     // Particle effects shown in the stage (MiniGameStage.PlayEffect): prefabs with particle systems
@@ -22,6 +23,9 @@ namespace MiniGames
         [SerializeField] GameObject grab;
         [Tooltip("Ex: prefabs/eyecandy/explosionFX_1. Empty: the crash one")]
         [SerializeField] GameObject explosion;
+        [Tooltip("The death of the main character, the hit that ends the game (the others are crash). " +
+                 "Ex: prefabs/eyecandy/destroyFX_1. Empty: the crash one")]
+        [SerializeField] GameObject destroy;
         [Tooltip("Size of every effect (1 = the size of the prefab)")]
         [SerializeField] float size = 0.5f;
         [Tooltip("Added to the drawing order of the particles, so they are over the characters and objects")]
@@ -34,6 +38,7 @@ namespace MiniGames
             GameObject prefab = effect switch {
                 MiniGameEffect.Grab => grab,
                 MiniGameEffect.Explosion => explosion != null ? explosion : crash,
+                MiniGameEffect.Destroy => destroy != null ? destroy : crash,
                 _ => crash
             };
             if (prefab == null) return;

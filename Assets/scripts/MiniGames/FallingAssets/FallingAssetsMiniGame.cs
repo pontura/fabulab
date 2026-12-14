@@ -527,8 +527,9 @@ namespace MiniGames.FallingAssets
         {
             Vector3 at = item.figure.Center;
             item.figure.SetActive(false);
-            stage.PlayEffect(MiniGameEffect.Crash, at, PlayerScale);
             livesLeft--;
+            // The last life: the death of the main character
+            stage.PlayEffect(livesLeft <= 0 ? MiniGameEffect.Destroy : MiniGameEffect.Crash, at, PlayerScale);
             hearts.Show(livesLeft);
             PlayEmotion(character, false);
             if (character != null && !string.IsNullOrEmpty(playerHitAnim)) {
