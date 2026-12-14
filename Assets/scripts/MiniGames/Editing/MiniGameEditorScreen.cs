@@ -148,6 +148,13 @@ namespace MiniGames.Editing
                 introSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.introStoryId, id => { config.introStoryId = id; return false; });
             if (outroSlot != null)
                 outroSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.outroStoryId, id => { config.outroStoryId = id; return false; });
+            // Duplicate: edits a copy (a new story of the user), the minigame uses it once saved
+            if (introSlot != null)
+                introSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.introStoryId, id => { config.introStoryId = id; return false; }, "Historia de intro");
+            if (outroSlot != null)
+                outroSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.outroStoryId, id => { config.outroStoryId = id; return false; }, "Historia de game over");
+            if (winSlot != null)
+                winSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.winStoryId, id => { config.winStoryId = id; return false; }, "Historia de game win");
 
             if (slotPartTemplate != null) slotPartTemplate.SetActive(false);
             if (parallaxList != null)
@@ -430,10 +437,8 @@ namespace MiniGames.Editing
 
         // Like Edit, but it edits a copy: the work opens as a new one (like "Duplicar" in the detail of a work,
         // InfoDataScreen.DuplicateWork), so saving it makes a new work of the user that keeps the creators of the
-        // original, and the original is never changed. Once saved, the minigame uses the copy. Characters, objects
-        // and backgrounds only
+        // original, and the original is never changed. Once saved, the minigame uses the copy
         void Duplicate(MiniGameOptionKind kind, string id, Func<string, bool> assign, string title = null) {
-            if (kind == MiniGameOptionKind.Story) return;
             OpenWork(kind, id, assign, duplicate: true, title);
         }
 
@@ -456,14 +461,14 @@ namespace MiniGames.Editing
                 };
                 changedBeforeCreating = UIManager.Instance.hasUnsavedChanges;
                 MiniGameCreation.Begin(kind, tagId, title);
-                if (!OpenInEditor(kind, id)) {
+                if (!OpenInEditor(kind, id, duplicate)) {
                     creating = null;
                     MiniGameCreation.End();
                     Events.OnPopupTopSignalText("No se pudo abrir");
                     return;
                 }
-                // Opened as a new work (after LoadWork, that clears these)
-                if (duplicate) {
+                // Opened as a new work (after LoadWork, that clears these). A story, by OpenInEditor
+                if (duplicate && kind != MiniGameOptionKind.Story) {
                     if (kind == MiniGameOptionKind.Character) {
                         Data.Instance.charactersData.SetCurrentID("");
                         Data.Instance.charactersData.CopySourceId = id;
@@ -475,7 +480,7 @@ namespace MiniGames.Editing
             });
         }
 
-        static bool OpenInEditor(MiniGameOptionKind kind, string id) {
+        static bool OpenInEditor(MiniGameOptionKind kind, string id, bool duplicate) {
             switch (kind) {
                 case MiniGameOptionKind.Character:
                     UIManager.Instance.LoadWork(BoardUI.editingTypes.CHARACTER, id);
@@ -489,7 +494,7 @@ namespace MiniGames.Editing
                     UIManager.Instance.LoadWork(BoardUI.editingTypes.OBJECT, id);
                     return true;
                 default:
-                    return UIManager.Instance.OpenStoryForEdition(id);
+                    return UIManager.Instance.OpenStoryForEdition(id, asCopy: duplicate);
             }
         }
 

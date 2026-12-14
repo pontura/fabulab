@@ -407,7 +407,9 @@ namespace UI
         }
         // Opens a story in the story editor to edit it (like InfoDataScreen.OpenWork). One of another user is saved
         // as a new story of the user (StoryEditorScreen.InitSaving). False when the story is not loaded
-        public bool OpenStoryForEdition(string id) {
+        // asCopy: opened as a new story (like "Duplicar", InfoDataScreen.DuplicateWork): saving it makes a new story of
+        // the user that keeps the creators of this one, and this one is never changed
+        public bool OpenStoryForEdition(string id, bool asCopy = false) {
             ScenesData scenes = Data.Instance.scenesData;
             bool own = scenes.userFilmsData.Exists(f => f.id == id);
             if (!own && !scenes.filmsData.Exists(f => f.id == id))
@@ -418,6 +420,9 @@ namespace UI
                     scenes.LoadUserFilm(id);
                 else
                     scenes.LoadFilm(id);
+                // Without an id the story editor saves it as a new one (StoryEditorScreen.InitSaving)
+                if (asCopy)
+                    ScenesManager.Instance.currentFDataID = "";
                 boardUI.SetEditingType(editingTypes.NONE);
                 Events.ShowScreen(UIManager.screenType.StoryMaker);
                 Invoke(nameof(SetNewStoryEditionState), Time.deltaTime * 2);
