@@ -9,7 +9,7 @@ Reproducción de archivos MIDI con una SoundFont (SF2) en Unity:
 
 Plan completo: `_MidiMusicLibrary/MidiMusicLibrary_Plan.md` (fuera del repo).
 
-**Estado: etapa 3 (paridad web).** Nativo y WebGL ofrecen las mismas funciones, con las diferencias de web que se listan más abajo.
+**Estado: etapa 4 (historias).** Nativo y WebGL ofrecen las mismas funciones, con las diferencias de web que se listan más abajo. Las historias de Fabulab ya pueden tener música y efectos por cuadro.
 
 ## Uso
 
@@ -40,7 +40,7 @@ MidiCue paraGuardar = player.GetCurrentCue(MidiMusicPlayer.MusicSlot);
 
 - **Slots:** cada slot es un reproductor independiente. Por convención el 0 es música y el 1 efectos; la cantidad se configura en `Settings.slotCount`. Cada slot puede salir a su propio grupo del mixer (`slotMixerGroups`).
 - **Play no bloquea:** si la pieza o su paquete no están cargados, los carga y suena al terminar (`CueStarted` avisa). Un `Play` o `Stop` posterior en el mismo slot cancela el pendiente.
-- **Tiempo en segundos:** la conversión desde keyframes de una historia queda del lado de la integración (etapa 4).
+- **Tiempo en segundos.** Para algo armado por cuadros (una historia), `KeyframeMusicTimeline` resuelve qué pieza suena en cada cuadro y en qué segundo de ella. La música elegida en un cuadro sigue hasta que otro la cambie (`Silence` = "-" la corta, `Keep` = "" no cambia nada); elegir la misma pieza otra vez no la reinicia. Cada cuadro puede tener además un efecto al empezar. En Fabulab lo usa `Assets/scripts/StoryMaker/StoryMusic.cs`.
 - **Loop:** si el MIDI tiene marcadores `loopStart` / `loopEnd`, el loop es entre ellos; si no, el archivo entero.
 - **Memoria:** los paquetes quedan cargados hasta `UnloadUnusedBanks()`, salvo los `preload`, que no se descargan nunca.
 - **Calidad automática (solo nativo, `Settings.autoQuality`, activada por defecto):**
@@ -79,6 +79,7 @@ Runtime/
     MusicCatalog.cs           catálogo: paquetes y piezas
     QualityBenchmark.cs       medición para la calidad automática
     MidiFileUtil.cs           marcadores de loop para web, canales por pista
+    KeyframeMusicTimeline.cs  música y efectos por cuadro (historias)
   MidiMusicPlayer.cs          fachada: catálogo, preparación, slots, eventos
   IMidiMusicBackend.cs        contrato de los motores + MidiMusicSettings
   Loading/FileCache.cs        lectura local/remota con caché en disco

@@ -44,6 +44,7 @@ namespace Yaguar.StoryMaker.Editor
                     playbackComponent.KeyframeDurationProvider = timeline.GetKeyframeDuration;
                     playbackComponent.KeyframeShown += OnKeyframeShown;
                     playbackComponent.Finished += OnPlaybackFinished;
+                    StoryMusic.AttachTo(playbackComponent);
                 }
                 return playbackComponent;
             }

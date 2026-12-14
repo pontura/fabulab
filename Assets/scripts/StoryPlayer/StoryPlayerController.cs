@@ -26,6 +26,8 @@ namespace StoryPlayer
         [SerializeField] bool autoPlay = true;
         [Tooltip("Seconds without the story loaded before telling the page it failed")]
         [SerializeField] float loadTimeout = 40;
+        [Tooltip("Seconds autoplay waits for the music of the story to load. Past it, the story plays and the music joins when it is loaded")]
+        [SerializeField] float musicLoadTimeout = 8;
 
         [Header("Playback (copied from the story editor by the scene builder)")]
         [SerializeField] ScenarioCameraManager scenarioCameraManager;
@@ -34,6 +36,7 @@ namespace StoryPlayer
         [SerializeField] float minKeyframeDuration = 0.05f;
 
         StoryPlayback playback;
+        StoryMusic music;
         StoryRestLoader loader;
         Coroutine loading;
         Coroutine watchdog;
@@ -61,6 +64,7 @@ namespace StoryPlayer
         void Awake() {
             playback = GetComponent<StoryPlayback>();
             playback.Finished += OnFinished;
+            music = StoryMusic.AttachTo(playback);
             loader = new StoryRestLoader(this, databaseUrl);
         }
 
@@ -247,8 +251,26 @@ namespace StoryPlayer
                 duration = playback.TotalDuration
             }));
 
-            if (autoPlay)
+            loading = StartCoroutine(PrepareMusic(story.film.id));
+        }
+
+        // Loads the music of the story before playing it, so it starts with the first keyframe
+        IEnumerator PrepareMusic(string storyId) {
+            bool done = false;
+            StartCoroutine(Run(music.Prepare(), () => done = true));
+            float limit = Time.realtimeSinceStartup + musicLoadTimeout;
+            while (!done && Time.realtimeSinceStartup < limit)
+                yield return null;
+            loading = null;
+            if (!done)
+                Debug.LogWarning("[StoryPlayer] The music of story " + storyId + " is still loading, playing without waiting");
+            if (autoPlay && loadedStoryId == storyId && !playback.IsPlaying)
                 Play();
+        }
+
+        static IEnumerator Run(IEnumerator routine, Action onDone) {
+            yield return routine;
+            onDone();
         }
 
         static void CacheOthers<T>(List<T> cache, List<T> loaded, Action<List<T>> setCache) where T : SOPartData {

@@ -35,6 +35,10 @@ namespace Yaguar.StoryMaker.Editor
         public event Action<int> KeyframeShown;
         // The playback reached the end of the story. It is already stopped
         public event Action Finished;
+        // Play started, from Timer (after showing its first keyframe)
+        public event Action Started;
+        // The playback stopped (paused, navigated or finished)
+        public event Action Stopped;
 
         const float defaultZoom = 60;
         Coroutine pauseRoutine;
@@ -77,12 +81,16 @@ namespace Yaguar.StoryMaker.Editor
             if (Scenario.Instance != null)
                 Scenario.Instance.ResetScenario();
             ShowKeyframe(CurrentKeyframe);
+            Started?.Invoke();
         }
 
         public void Stop() {
             StopRoutines();
+            bool wasPlaying = IsPlaying;
             State = states.STOPPED;
             iTween.Stop();
+            if (wasPlaying)
+                Stopped?.Invoke();
         }
 
         // Advances the clock while playing, showing the next keyframe when its time comes

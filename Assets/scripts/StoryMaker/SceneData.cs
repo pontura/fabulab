@@ -189,6 +189,11 @@ namespace Yaguar.StoryMaker.Editor
         public float duration;
         public string lightingId;
         public int lightingValue;
+        // Music from this keyframe on (Yaguar.MidiMusic catalog id): empty keeps what was playing, "-" silences it
+        // (KeyframeMusicTimeline). Stories saved before it existed have none
+        public string musicId;
+        // Effect of the catalog played once when the keyframe starts, or empty
+        public string sfxId;
         [SerializeField] List<SceneElement> scenesElements = new List<SceneElement>();
 
         // A deep copy: editing the copy never changes this scene
@@ -201,6 +206,8 @@ namespace Yaguar.StoryMaker.Editor
             nuevo.duration = duration;
             nuevo.lightingId = lightingId;
             nuevo.lightingValue = lightingValue;
+            nuevo.musicId = musicId;
+            nuevo.sfxId = sfxId;
             nuevo.camData = new CamData();
             nuevo.camData.pos = camData.pos;
             nuevo.camData.zoom = camData.zoom;

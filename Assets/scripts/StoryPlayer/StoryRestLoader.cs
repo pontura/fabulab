@@ -275,6 +275,8 @@ namespace StoryPlayer
                 sdf.duration = Num(child, "duration", ScenesManager.Instance.Keyframe_default_duration);
                 sdf.lightingId = Str(child["lightingId"]);
                 sdf.lightingValue = (int)Num(child, "lightingValue", 0);
+                sdf.musicId = Str(child["musicId"]);
+                sdf.sfxId = Str(child["sfxId"]);
                 sdf.camData.pos.x = Num(child, "camData_pos_x", 0);
                 sdf.camData.pos.y = Num(child, "camData_pos_y", 0);
                 sdf.camData.zoom = (int)Num(child, "camData_zoom", 0);

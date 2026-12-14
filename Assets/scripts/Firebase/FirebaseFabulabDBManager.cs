@@ -865,6 +865,10 @@ namespace Yaguar.StoryMaker.DB
                                 sdf.lightingId = child.Child("lightingId").Value as string;
                             if (child.HasChild("lightingValue"))
                                 sdf.lightingValue = int.Parse(child.Child("lightingValue").Value as string);
+                            if (child.HasChild("musicId"))
+                                sdf.musicId = child.Child("musicId").Value as string;
+                            if (child.HasChild("sfxId"))
+                                sdf.sfxId = child.Child("sfxId").Value as string;
                             if (child.HasChild("camData_pos_x"))
                                 sdf.camData.pos.x = float.Parse(child.Child("camData_pos_x").Value as string, System.Globalization.CultureInfo.InvariantCulture);
                             if (child.HasChild("camData_pos_y"))

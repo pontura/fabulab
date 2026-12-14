@@ -144,7 +144,12 @@ namespace Yaguar.StoryMaker.Editor
                 json += "\"" + nameof(SceneData.duration) + "\":\"" + scenes[i].duration.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\",";
                 json += "\"" + nameof(SceneData.lightingId) + "\":\"" + scenes[i].lightingId + "\",";
                 json += "\"" + nameof(SceneData.lightingValue) + "\":\"" + scenes[i].lightingValue + "\",";
-                
+                // Only when set: the stories without music stay as before
+                if (!string.IsNullOrEmpty(scenes[i].musicId))
+                    json += "\"" + nameof(SceneData.musicId) + "\":\"" + JsonId(scenes[i].musicId) + "\",";
+                if (!string.IsNullOrEmpty(scenes[i].sfxId))
+                    json += "\"" + nameof(SceneData.sfxId) + "\":\"" + JsonId(scenes[i].sfxId) + "\",";
+
                 if(scenes[i].camData.HasData())
                 {                    
                     json += "\"" + "camData_zoom" + "\":\"" + scenes[i].camData.zoom + "\",";
@@ -167,6 +172,11 @@ namespace Yaguar.StoryMaker.Editor
             }
             json += "]";
             return json;
+        }
+
+        // Catalog ids are plain, but a quote or a backslash would break the JSON
+        static string JsonId(string id) {
+            return id.Replace("\\", "").Replace("\"", "");
         }
 
         // Edits of the active scene. The scenes are the source of truth: every edit made in the
