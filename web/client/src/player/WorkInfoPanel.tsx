@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { loadMiniGameCredits, loadStoryCredits, type Credit } from '../data/credits'
 import type { LikeKind } from '../data/likes'
-import { findMiniGame } from '../data/minigames'
+import { findMiniGame, loadCreatorVersions, type MiniGameMeta } from '../data/minigames'
 import { findStory } from '../data/stories'
 import type { EditorWorkType } from '../editor/EditorOverlay'
 import { CreatorsList } from '../home/CreatorsList'
@@ -19,7 +19,7 @@ interface PanelWork {
   userID: string
   creators: string[]
   timestamp: string
-  // Without them, no likes (the minigames have none)
+  // Without them, no likes
   likes?: number
 }
 
@@ -38,7 +38,7 @@ const kinds = {
   minigame: {
     find: findMiniGame as (id: string) => Promise<PanelWork | null>,
     credits: loadMiniGameCredits,
-    likeKind: null,
+    likeKind: 'minigames' as LikeKind | null,
     editor: 'minigame' as EditorWorkType,
     label: 'Sobre este juego',
     untitled: 'Sin nombre',
@@ -52,16 +52,20 @@ interface Props {
   workId: string
   // The player is closed before the editor opens
   onCloseForEditor: () => void
+  // Minigames: plays the version one of its creators made ("Jugar" next to each one that has one)
+  onPlay?: (id: string) => void
 }
 
 // Shown next to the story or minigame being played: its name, its likes (and liking it), everyone that made it and,
 // for a work of another user, "Modificar" (the editor saves it as a new work of the user), like the popup of the
 // creators. Nothing while it loads, or when the work is not a saved one (ex: the original of a minigame mechanic)
-export function WorkInfoPanel({ kind, workId, onCloseForEditor }: Props) {
+export function WorkInfoPanel({ kind, workId, onCloseForEditor, onPlay }: Props) {
   const config = kinds[kind]
   const [work, setWork] = useState<PanelWork | null>(null)
   // The works of other users it uses
   const [credits, setCredits] = useState<Credit[]>([])
+  // Minigames: the version each of the other creators made (uid -> id)
+  const [versions, setVersions] = useState<Record<string, string>>({})
   // Wide windows have room next to the player: everything is shown. Elsewhere the panel is over the work, so it
   // starts folded (name and likes) and opens on demand
   const [expanded, setExpanded] = useState(() => window.matchMedia(WIDE).matches)
@@ -71,22 +75,27 @@ export function WorkInfoPanel({ kind, workId, onCloseForEditor }: Props) {
     let current = true
     setWork(null)
     setCredits([])
+    setVersions({})
     config
       .find(workId)
       .then((found) => {
         if (!current) return
         setWork(found)
-        if (found)
-          config
-            .credits(found.userID, found.id)
-            .then((list) => current && setCredits(list))
-            .catch((e) => console.error('Could not load the credits', e))
+        if (!found) return
+        config
+          .credits(found.userID, found.id)
+          .then((list) => current && setCredits(list))
+          .catch((e) => console.error('Could not load the credits', e))
+        if (kind === 'minigame')
+          loadCreatorVersions(found as MiniGameMeta)
+            .then((map) => current && setVersions(map))
+            .catch((e) => console.error('Could not load the versions of the creators', e))
       })
       .catch((e) => console.error('Could not load the work', e))
     return () => {
       current = false
     }
-  }, [config, workId])
+  }, [config, kind, workId])
 
   if (!work) return null
 
@@ -118,7 +127,7 @@ export function WorkInfoPanel({ kind, workId, onCloseForEditor }: Props) {
       {/* Folded: hidden by the CSS (always shown in wide windows) */}
       <div className="story-info-body">
         <h3 className="story-info-subtitle">{config.makers}</h3>
-        <CreatorsList creators={creators} timestamp={work.timestamp} />
+        <CreatorsList creators={creators} timestamp={work.timestamp} versions={versions} onPlay={onPlay} />
 
         {credits.length > 0 && (
           <>

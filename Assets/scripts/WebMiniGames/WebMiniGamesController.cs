@@ -8,24 +8,40 @@ using Yaguar.Auth;
 
 namespace WebMiniGames
 {
-    // Entry point of the scene MiniGames (Unity WebGL opened by web/client in /minigames). Instead of the home of
+    // Plays the minigames in the build of the editor (WebEditorController adds it when the URL has ?game=). Instead of the home of
     // the app it opens the minigame screen (MiniGameScreen), with the characters and stories of the user signed in
     // in the web page (FirebaseRestHostSession). When the app goes back to its home (back button) the minigames
     // are over and the page is told so.
-    // Messages to the page (WebMiniGamesBridge): loading, opened, closed, error
+    // Messages to the page (WebMiniGamesBridge): loading, opened ({ game }: the id its best scores are saved with),
+    // hiscore (HiScoreResult, after each game), closed, error
     public class WebMiniGamesController : MonoBehaviour
     {
+        [Tooltip("Unity editor only (there is no URL there): what ?game=<id> would ask, ex: shooter, or the id of a saved " +
+                 "minigame. Empty: the default game of the MiniGameScreen")]
+        [SerializeField] string gameInEditor;
+
+        // What to play, when whoever adds this component already knows it (WebEditorController: the build of the
+        // editor also plays the minigames). Null: the ?game= of the URL
+        public string Asked { get; set; }
+
         bool opened;
         bool closed;
+        MiniGameScreen screen;
 
         void Awake() {
             Events.ShowScreen += OnShowScreen;
+            MiniGamesData.OnError += OnDataError;
+        }
+
+        void OnDataError(Exception e) {
+            if (!closed)
+                Fail(e.GetType().Name + ": " + e.Message);
         }
 
         void Start() {
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
-            Step("Cargando tus personajes e historias…");
+            Step("Cargando el juego…");
         }
 
         // Tells the page what the loading is doing now (shown under its spinner)
@@ -35,8 +51,15 @@ namespace WebMiniGames
 
         void OnDestroy() {
             Events.ShowScreen -= OnShowScreen;
+            MiniGamesData.OnError -= OnDataError;
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
+            if (screen != null)
+                screen.OnHiScoreChecked -= OnHiScoreChecked;
+        }
+
+        static void OnHiScoreChecked(HiScoreResult result) {
+            WebMiniGamesBridge.Notify("hiscore", JsonConvert.SerializeObject(result));
         }
 
         // The app shows its home once the user data is loaded (UIManager.Init), and again when the minigames are left
@@ -59,47 +82,61 @@ namespace WebMiniGames
         }
 
         // The game asked by the page (?game=<id>): a minigame saved by a user (MiniGamesData), or the id of a mechanic
-        // (MiniGame.Id, ex: runner) to play its original of Fabulab. Without it, the one of the game of the screen
+        // (MiniGame.Id, ex: runner) to play its original of Fabulab. Without it, the default game of the screen.
+        // The build has every mechanic: the screen plays the one of the minigame
         IEnumerator OpenNextFrame() {
             yield return null;
-            MiniGameScreen screen = FindFirstObjectByType<MiniGameScreen>(FindObjectsInactive.Include);
-            MiniGame game = screen != null ? screen.Game : null;
-            if (game == null) {
+            screen = FindFirstObjectByType<MiniGameScreen>(FindObjectsInactive.Include);
+            if (screen == null || screen.Game == null) {
                 Fail("The scene has no minigame");
                 yield break;
             }
-            string asked = GetUrlParameter("game");
+            string asked = Asked ?? GetUrlParameter("game");
+#if UNITY_EDITOR
+            if (string.IsNullOrEmpty(asked))
+                asked = gameInEditor;
+#endif
             Step("Cargando el juego…");
-            if (string.IsNullOrEmpty(asked) || asked == game.Id) {
-                // The id of the mechanic: its original of Fabulab. Until there is one, what the inspector sets
-                MiniGamesData.FindOfficial(game.Id, official => {
+            string mechanic = string.IsNullOrEmpty(asked) ? screen.Game.Id : asked;
+            if (screen.SelectGame(mechanic)) {
+                // The id of a mechanic: its original of Fabulab. Until there is one, what the inspector sets
+                MiniGamesData.FindOfficial(mechanic, official => {
                     if (official == null) {
-                        Play(game.Id);
+                        Play(mechanic);
                         return;
                     }
-                    LoadAndPlay(game, official.id);
+                    LoadAndPlay(official.id);
                 });
                 yield break;
             }
-            LoadAndPlay(game, asked);
+            LoadAndPlay(asked);
         }
 
-        void LoadAndPlay(MiniGame game, string asked) {
+        void LoadAndPlay(string asked) {
             MiniGamesData.Load(asked, (meta, config) => {
                 if (meta == null || config == null) {
                     Fail("Minigame not found: " + asked);
                     return;
                 }
-                if (!string.IsNullOrEmpty(config.mechanic) && config.mechanic != game.Id) {
-                    Fail("The minigame " + asked + " is a " + config.mechanic + ", this build plays " + game.Id);
+                // Saved before there were several mechanics: the default one
+                string mechanic = string.IsNullOrEmpty(config.mechanic) ? screen.Game.Id : config.mechanic;
+                if (!screen.SelectGame(mechanic)) {
+                    Fail("The minigame " + asked + " is a " + mechanic + ", this build has no such mechanic");
                     return;
                 }
-                game.Apply(config);
+                screen.Game.Apply(config);
                 Play(asked);
             });
         }
 
         void Play(string gameId) {
+            // The best scores are kept by the id played: the saved minigame (also the original of a mechanic), or the
+            // mechanic while it has no original. A guest of the page plays without saving them (the ranking would
+            // show users without a name); the page still gets the id, to show the ranking
+            bool guest = FirebaseAuthManager.Instance != null && FirebaseAuthManager.Instance.IsAnonymousUser();
+            screen.ScoreId = guest ? null : gameId;
+            screen.OnHiScoreChecked -= OnHiScoreChecked;
+            screen.OnHiScoreChecked += OnHiScoreChecked;
             // Same as the minigames button of the app
             UIManager.Instance.MiniGames();
             WebMiniGamesBridge.Notify("opened", JsonConvert.SerializeObject(new { game = gameId }));

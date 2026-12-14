@@ -213,6 +213,13 @@ namespace UI
             }
         }
         void NewObject() { NewObject(SObjectData.types.generic); }
+
+        // A new object, made from the background being edited (BackgroundObjectCreation): unlike CreateSelected, it
+        // keeps the work of the story being edited, if the background is one
+        public void NewObjectForBackground() {
+            Data.Instance.sObjectsData.SetCurrentID("");
+            NewObject(SObjectData.types.generic);
+        }
         void NewBG() { NewObject(SObjectData.types.background); }
 
         public void Albums() {
@@ -295,7 +302,18 @@ namespace UI
             else
                 print("BACK");
             inputManager.Back();
-            
+
+            // An object made from a background: back to the background, without it
+            if (BackgroundObjectCreation.IsActive) {
+                if (hasUnsavedChanges)
+                    Events.OnConfirm("Vas a perder el objeto nuevo", "Volver al fondo", "Seguir editando", back => {
+                        if (back) BackgroundObjectCreation.Cancel();
+                    });
+                else
+                    BackgroundObjectCreation.Cancel();
+                return;
+            }
+
             StoryEditorScreen storyEditorScreen = GetComponentInChildren<StoryEditorScreen>();
             if ( storyEditorScreen != null && storyEditorScreen.saveMenu.isOn)
             {
@@ -389,7 +407,9 @@ namespace UI
         }
         // Opens a story in the story editor to edit it (like InfoDataScreen.OpenWork). One of another user is saved
         // as a new story of the user (StoryEditorScreen.InitSaving). False when the story is not loaded
-        public bool OpenStoryForEdition(string id) {
+        // asCopy: opened as a new story (like "Duplicar", InfoDataScreen.DuplicateWork): saving it makes a new story of
+        // the user that keeps the creators of this one, and this one is never changed
+        public bool OpenStoryForEdition(string id, bool asCopy = false) {
             ScenesData scenes = Data.Instance.scenesData;
             bool own = scenes.userFilmsData.Exists(f => f.id == id);
             if (!own && !scenes.filmsData.Exists(f => f.id == id))
@@ -400,6 +420,9 @@ namespace UI
                     scenes.LoadUserFilm(id);
                 else
                     scenes.LoadFilm(id);
+                // Without an id the story editor saves it as a new one (StoryEditorScreen.InitSaving)
+                if (asCopy)
+                    ScenesManager.Instance.currentFDataID = "";
                 boardUI.SetEditingType(editingTypes.NONE);
                 Events.ShowScreen(UIManager.screenType.StoryMaker);
                 Invoke(nameof(SetNewStoryEditionState), Time.deltaTime * 2);

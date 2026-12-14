@@ -10,11 +10,13 @@ interface Props {
   timestamp?: string
   // Opens the work to modify it, saved as a new work of the user. Without it, no button (ex: an own work)
   onModify?: () => void
+  // Pressing a creator opens its page
+  onOpenUser?: (uid: string) => void
   onClose: () => void
 }
 
 // Everyone that took part in a work: picture, name and, for the last one, when it modified it
-export function CreatorsDialog({ title, creators, timestamp, onModify, onClose }: Props) {
+export function CreatorsDialog({ title, creators, timestamp, onModify, onOpenUser, onClose }: Props) {
   const panel = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function CreatorsDialog({ title, creators, timestamp, onModify, onClose }
           Quiénes hicieron “{title}”
         </h2>
 
-        <CreatorsList creators={creators} timestamp={timestamp} />
+        <CreatorsList creators={creators} timestamp={timestamp} onOpenUser={onOpenUser} />
 
         {onModify && (
           <>

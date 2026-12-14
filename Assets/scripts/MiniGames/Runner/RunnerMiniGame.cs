@@ -13,12 +13,33 @@ namespace MiniGames.Runner
         [SerializeField] RunnerLanes lanes = new RunnerLanes();
         [SerializeField] SwipeDetector swipe = new SwipeDetector();
         [SerializeField] RunnerObstacles obstacles = new RunnerObstacles();
+        [Tooltip("Minigame editor: slots of characters and of objects for the obstacles (each one can be left empty)")]
+        [SerializeField] int obstacleCharacterSlots = 4;
+        [SerializeField] int obstacleObjectSlots = 4;
+
+        public override bool UsesParallax => true;
+        public override bool UsesHeroEmotions => true;
+
+        // The tab "Juego": the main character or object, the obstacles and the object to collect
+        public override void DescribeParts(MiniGameConfig config, IMiniGameParts parts)
+        {
+            // One or the other: picking a character empties the object; emptying the object goes back to the character
+            parts.Character("Personaje principal", () => config.PlayerIsObject ? null : config.playerCharacterId, id => {
+                config.playerCharacterId = id;
+                config.playerObjectId = null;
+            });
+            parts.Object("Objeto principal", () => config.playerObjectId, id => config.playerObjectId = id);
+            DescribeObstacles(config, parts, "Obstáculo", obstacleCharacterSlots, obstacleObjectSlots);
+            parts.Object("Objeto agarrable", () => config.grabbableObjectId, id => config.grabbableObjectId = id);
+        }
         [SerializeField] RunnerBackground background = new RunnerBackground();
         [SerializeField] RunnerParallax parallax = new RunnerParallax();
         [SerializeField] float characterX = -2;
         [Tooltip("Scale of the main character (1 = the default size)")]
         [SerializeField] float playerScale = 1;
         [SerializeField] int startLane = 1;
+        [Tooltip("Under the main one, the obstacles and the grabbables (not the parallax)")]
+        [SerializeField] RunnerShadowStyle shadows = new RunnerShadowStyle();
         [SerializeField] float laneChangeDuration = 0.18f;
 
         [Header("Speed (world units per second)")]
@@ -37,6 +58,9 @@ namespace MiniGames.Runner
         [Tooltip("Speed of the characters walking towards the player (world units per second, on top of the speed " +
                  "of the game). 0 = they walk in place")]
         [SerializeField] float charactersSpeed = 2;
+        [Tooltip("Speed of the objects that move on their own (when their direction is not still), on top of the " +
+                 "speed of the game")]
+        [SerializeField] float objectsSpeed = 2;
 
         [Header("Animations of the main character (states of its animator)")]
         [Tooltip("Played once between walking and running")]
@@ -66,8 +90,9 @@ namespace MiniGames.Runner
         [SerializeField] float dashForwardX = 1.2f;
 
         [Header("Collision and score")]
-        [Tooltip("Horizontal distance between the character and an obstacle of the same lane that counts as a hit")]
-        [SerializeField] float hitDistance = 0.8f;
+        [Tooltip("Part of each piece of the main character or object that counts as a hit (1 = the whole piece; less " +
+                 "forgives the edges). It touches an obstacle of its lane when a piece of it touches a piece of the obstacle")]
+        [SerializeField] float pieceHitFactor = 0.85f;
         [Tooltip("Height over the feet of the main character where the points won are shown (\"+50\"), at its scale")]
         [SerializeField] float pointsHeight = 2.5f;
         // The points are the same for every minigame: MiniGameScoring
@@ -76,8 +101,35 @@ namespace MiniGames.Runner
         [SerializeField] bool showLaneGuides = true;
         [Tooltip("Vertical offset of the guides relative to the lane Y (the character pivot)")]
         [SerializeField] float guideOffsetY = 0;
-        [SerializeField] Color guideColorA = new Color(1, 1, 1, 0.35f);
-        [SerializeField] Color guideColorB = new Color(1, 1, 1, 0.15f);
+        [Tooltip("Part of the height of each lane that is drawn with its color (the rest, between two lanes, is the separation)")]
+        [Range(0.1f, 1)]
+        [SerializeField] float laneFill = 0.9f;
+        [Tooltip("The looks each minigame can pick in its settings (by name). The first one: the default")]
+        [SerializeField] List<RunnerLanePreset> lanePresets = new List<RunnerLanePreset> {
+            new RunnerLanePreset { name = "Clásico" },
+            new RunnerLanePreset { name = "Pasto", evenLaneColor = new Color(0.45f, 0.75f, 0.35f, 0.6f),
+                oddLaneColor = new Color(0.35f, 0.65f, 0.28f, 0.6f), separationColor = new Color(0.25f, 0.45f, 0.2f, 0.7f) },
+            new RunnerLanePreset { name = "Ruta", evenLaneColor = new Color(0.3f, 0.3f, 0.32f, 0.7f),
+                oddLaneColor = new Color(0.3f, 0.3f, 0.32f, 0.7f), separationColor = new Color(1, 1, 1, 0.85f) }
+        };
+        // Name of the one used now (empty or not found: the first one)
+        string lanePreset;
+
+        RunnerLanePreset CurrentLanePreset {
+            get {
+                RunnerLanePreset found = lanePresets.Find(p => p != null && p.name == lanePreset);
+                return found ?? (lanePresets.Count > 0 ? lanePresets[0] : new RunnerLanePreset());
+            }
+        }
+
+        string[] LanePresetNames => lanePresets.FindAll(p => p != null).ConvertAll(p => p.name).ToArray();
+
+        // A saved name, or the first one when it is empty or no longer in the list
+        string ResolveLanePreset(string name) {
+            if (lanePresets.Exists(p => p != null && p.name == name)) return name;
+            RunnerLanePreset first = lanePresets.Find(p => p != null);
+            return first != null ? first.name : "";
+        }
 
         // The main one: a character, or an object (PlayerObjectId) without animations.
         // player: what moves (the character itself, or the pivot at the bottom of the object)
@@ -85,7 +137,11 @@ namespace MiniGames.Runner
         CharacterManager character; // null when it is an object
         Transform playerObject;     // the object inside its pivot (null when it is a character)
         SortingGroup playerSorting;
+        RunnerShadow playerShadow; // null: the shadows are off
         float baseScale;
+        // The pieces of the main one (objects: its items; characters: all their sprites), measured every frame
+        SpriteRenderer[] playerPieces;
+        readonly HitShape playerShape = new HitShape();
 
         int lane;
         float fromY, toY;
@@ -110,57 +166,102 @@ namespace MiniGames.Runner
 
         // The whole dash: it goes through the characters
         bool IsDashing => dashTime >= 0 && dashTime < dashDuration;
+        // Scale of the particle effects: the one of the main character (playerScale and the depth of its lane)
+        float EffectScale => (baseScale > 0 ? player.localScale.x / baseScale : 1) * (playerScale > 0 ? playerScale : 1);
         // X of the character now (forward during the dash)
         float CharacterX => characterX + dashForwardX * dashForward;
 
         // The inspector values, before any config is applied: the defaults of the values a config can leave at 0
         bool defaultsKept;
         int defaultLaneCount;
-        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed;
+        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed, defaultObjectsSpeed;
 
         void KeepDefaults()
         {
             if (defaultsKept) return;
             defaultsKept = true;
+            defaultObjectsSpeed = objectsSpeed;
             defaultLaneCount = lanes.Count;
             defaultStartSpeed = startSpeed;
             defaultMaxSpeed = maxSpeed;
             defaultDashSpeed = dashSpeed;
         }
 
+        // The design of the runner in a config (created if it has none: the defaults of the game)
+        static RunnerDesign Design(MiniGameConfig config)
+        {
+            return config.runner ??= new RunnerDesign();
+        }
+
         public override void FillDefaults(MiniGameConfig config)
         {
             KeepDefaults();
-            if (config.laneCount <= 0) config.laneCount = defaultLaneCount;
-            if (config.startSpeed <= 0) config.startSpeed = defaultStartSpeed;
-            if (config.maxSpeed <= 0) config.maxSpeed = defaultMaxSpeed;
-            if (config.dashSpeed <= 0) config.dashSpeed = defaultDashSpeed;
-            if (config.playerScale <= 0) config.playerScale = 1;
-            if (config.charactersScale <= 0) config.charactersScale = 1;
-            if (config.objectsScale <= 0) config.objectsScale = 1;
-            // The objects without a scale of their own keep 0: they use the general one
+            base.FillDefaults(config);
+            RunnerDesign design = Design(config);
+            if (design.laneCount <= 0) design.laneCount = defaultLaneCount;
+            if (design.startSpeed <= 0) design.startSpeed = defaultStartSpeed;
+            if (design.maxSpeed <= 0) design.maxSpeed = defaultMaxSpeed;
+            if (design.dashSpeed <= 0) design.dashSpeed = defaultDashSpeed;
+            if (design.objectsSpeed <= 0) design.objectsSpeed = defaultObjectsSpeed;
+            design.charactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
+            design.objectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
+            design.lanePreset = ResolveLanePreset(design.lanePreset);
+        }
+
+        public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
+        {
+            RunnerDesign design = Design(config);
+            settings.Number("Cantidad de carriles (" + RunnerLanes.MinCount + " a " + RunnerLanes.MaxCount + ")",
+                () => design.laneCount,
+                v => design.laneCount = Mathf.Clamp(Mathf.RoundToInt(v), RunnerLanes.MinCount, RunnerLanes.MaxCount));
+            string[] presetNames = LanePresetNames;
+            if (presetNames.Length > 1)
+                settings.Choice("Estilo de los carriles", presetNames, presetNames,
+                    () => ResolveLanePreset(design.lanePreset), v => design.lanePreset = v);
+            settings.Number("Velocidad inicial", () => design.startSpeed, v => { if (v > 0) design.startSpeed = v; });
+            settings.Number("Velocidad máxima", () => design.maxSpeed, v => { if (v > 0) design.maxSpeed = v; });
+            settings.Number("Duración del dash (segundos, 0 = sin dash)",
+                () => design.dashDuration, v => design.dashDuration = Mathf.Max(0, v));
+            settings.Number("Velocidad máxima del dash", () => design.dashSpeed, v => { if (v > 0) design.dashSpeed = v; });
+            settings.Number("Velocidad de los personajes (0 = caminan en el lugar)",
+                () => design.charactersSpeed, v => design.charactersSpeed = Mathf.Max(0, v));
+            settings.Choice("Dirección de los personajes", RunnerDirections.Labels, RunnerDirections.Values,
+                () => RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left),
+                v => design.charactersDirection = v);
+            settings.Number("Velocidad de los objetos (si se mueven)",
+                () => design.objectsSpeed, v => { if (v > 0) design.objectsSpeed = v; });
+            settings.Choice("Dirección de los objetos", RunnerDirections.Labels, RunnerDirections.Values,
+                () => RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still),
+                v => design.objectsDirection = v);
+            settings.Animation("Animación de los personajes atravesados por el dash", "Siguen caminando",
+                () => design.characterDashedAnim, v => design.characterDashedAnim = v);
         }
 
         public override void Apply(MiniGameConfig config)
         {
             KeepDefaults();
             base.Apply(config);
-            lanes.Count = config.laneCount > 0 ? config.laneCount : defaultLaneCount;
-            startSpeed = config.startSpeed > 0 ? config.startSpeed : defaultStartSpeed;
-            maxSpeed = config.maxSpeed > 0 ? config.maxSpeed : defaultMaxSpeed;
-            dashSpeed = config.dashSpeed > 0 ? config.dashSpeed : defaultDashSpeed;
+            RunnerDesign design = config.runner ?? new RunnerDesign();
+            lanes.Count = design.laneCount > 0 ? design.laneCount : defaultLaneCount;
+            startSpeed = design.startSpeed > 0 ? design.startSpeed : defaultStartSpeed;
+            maxSpeed = design.maxSpeed > 0 ? design.maxSpeed : defaultMaxSpeed;
+            dashSpeed = design.dashSpeed > 0 ? design.dashSpeed : defaultDashSpeed;
+            dashDuration = Mathf.Max(0, design.dashDuration);
+            charactersSpeed = Mathf.Max(0, design.charactersSpeed);
+            objectsSpeed = design.objectsSpeed > 0 ? design.objectsSpeed : defaultObjectsSpeed;
+            obstacles.CharactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
+            obstacles.ObjectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
+            lanePreset = ResolveLanePreset(design.lanePreset);
+            characterDashedAnim = design.characterDashedAnim;
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
             obstacles.CharactersScale = config.charactersScale;
             obstacles.ObjectsScale = config.objectsScale;
             background.BackgroundId = config.backgroundId;
-            background.StartBackgroundId = config.startBackgroundId;
-            background.EndBackgroundId = config.endBackgroundId;
+            background.StartBackgroundId = StartBackground(config);
+            background.EndBackgroundId = EndBackground(config);
             levelDuration = Mathf.Max(0, config.levelDuration);
-            dashDuration = Mathf.Max(0, config.dashDuration);
-            charactersSpeed = Mathf.Max(0, config.charactersSpeed);
             playerHitAnim = config.playerHitAnim;
             characterHitAnim = config.characterHitAnim;
-            characterDashedAnim = config.characterDashedAnim;
             obstacles.CharactersAnim = config.charactersAnim;
             othersOnCrashAnim = config.othersOnCrashAnim;
             parallax.ObjectIds = config.parallaxObjectIds;
@@ -179,18 +280,24 @@ namespace MiniGames.Runner
             config.startBackgroundId = background.StartBackgroundId;
             config.endBackgroundId = background.EndBackgroundId;
             config.levelDuration = levelDuration;
-            config.dashDuration = dashDuration;
-            config.dashSpeed = dashSpeed;
             config.playerScale = playerScale;
             config.charactersScale = obstacles.CharactersScale;
             config.objectsScale = obstacles.ObjectsScale;
-            config.charactersSpeed = charactersSpeed;
-            config.laneCount = lanes.Count;
-            config.startSpeed = startSpeed;
-            config.maxSpeed = maxSpeed;
+            config.runner = new RunnerDesign {
+                laneCount = lanes.Count,
+                startSpeed = startSpeed,
+                maxSpeed = maxSpeed,
+                dashDuration = dashDuration,
+                dashSpeed = dashSpeed,
+                charactersSpeed = charactersSpeed,
+                charactersDirection = obstacles.CharactersDirection,
+                objectsDirection = obstacles.ObjectsDirection,
+                objectsSpeed = objectsSpeed,
+                lanePreset = lanePreset,
+                characterDashedAnim = characterDashedAnim
+            };
             config.playerHitAnim = playerHitAnim;
             config.characterHitAnim = characterHitAnim;
-            config.characterDashedAnim = characterDashedAnim;
             config.charactersAnim = obstacles.CharactersAnim;
             config.othersOnCrashAnim = othersOnCrashAnim;
             config.parallaxObjectIds = new List<string>(parallax.ObjectIds);
@@ -209,7 +316,7 @@ namespace MiniGames.Runner
             background.Init(stage);
             if (showLaneGuides)
                 CreateLaneGuides();
-            parallax.Init(stage);
+            parallax.Init(stage, background.SortingOrder);
 
             running = false;
             playTime = 0;
@@ -230,8 +337,11 @@ namespace MiniGames.Runner
                 baseScale = player.localScale.x * scaleFactor;
             }
             playerSorting = DepthSortedGroup.AddTo(player.gameObject);
+            playerPieces = null;
+            playerShape.Clear();
 
-            obstacles.Init(stage, lanes, GetObstacleIds());
+            playerShadow = shadows.Create(stage, player.name + "_shadow");
+            obstacles.Init(stage, lanes, GetObstacleIds(), shadows);
 
             swipe.Reset();
             SetLane(lanes.Clamp(startLane), true);
@@ -252,6 +362,7 @@ namespace MiniGames.Runner
             character = null;
             playerObject = null;
             playerSorting = null;
+            playerShadow = null; // the stage destroys it
         }
 
         void Update()
@@ -282,27 +393,33 @@ namespace MiniGames.Runner
             }
             float step = Mathf.Lerp(speed, Mathf.Max(dashSpeed, speed), dashAmount) * Time.deltaTime;
             distance += step;
-            obstacles.Tick(step, charactersSpeed * Time.deltaTime);
+            obstacles.Tick(step, charactersSpeed * Time.deltaTime, objectsSpeed * Time.deltaTime);
             background.Tick(step);
             parallax.Tick(step, background.LoopLeft, background.LoopRight);
 
             // During the dash it goes through the characters, but an object kills it anyway
+            MeasurePlayer();
+            playerShadow?.Place(player, playerPieces, baseScale > 0 ? player.localScale.x / baseScale : 1,
+                playerSorting.sortingOrder);
             int currentLane = GetCurrentLane();
-            if (obstacles.Hits(currentLane, CharacterX, hitDistance, IsDashing, out CharacterManager hitCharacter)) {
+            if (obstacles.Hits(currentLane, playerShape, IsDashing, out CharacterManager hitCharacter)) {
                 OnHit(hitCharacter);
                 return;
             }
             // Going through characters with the dash: points (and their animation, if it has one)
             if (IsDashing)
-                obstacles.Dash(currentLane, CharacterX, hitDistance, c => {
+                obstacles.Dash(currentLane, playerShape, c => {
                     AddPoints(MiniGameScoring.DashHit);
+                    PlayEmotion(character, true);
                     if (!string.IsNullOrEmpty(characterDashedAnim))
                         c.SetAnim(characterDashedAnim);
                 });
             // The grabbables it goes through are collected
-            int collected = obstacles.Collect(currentLane, CharacterX, hitDistance);
-            for (int i = 0; i < collected; i++)
+            obstacles.Collect(currentLane, playerShape, position => {
                 AddPoints(MiniGameScoring.Grabbable);
+                PlayEmotion(character, true);
+                stage.PlayEffect(MiniGameEffect.Grab, position, EffectScale);
+            });
             UpdateScore();
 
             // The time of the level is over: no more obstacles, and the end background comes in
@@ -312,6 +429,16 @@ namespace MiniGames.Runner
             }
             if (background.ReachedEnd(CharacterX))
                 OnLevelEnd();
+        }
+
+        // Where the pieces of the main one are drawn now. An object looks for its items every frame (they load later)
+        void MeasurePlayer()
+        {
+            if (playerObject != null || playerPieces == null || playerPieces.Length == 0)
+                playerPieces = playerObject != null
+                    ? BottomPivot.GetRenderers(playerObject, itemsOnly: true)
+                    : BottomPivot.GetRenderers(player, itemsOnly: false);
+            playerShape.Measure(playerPieces, pieceHitFactor);
         }
 
         // --- Score (MiniGameScoring): the distance traveled + the bonus points ---
@@ -414,6 +541,9 @@ namespace MiniGames.Runner
         // hitCharacter: the character of the obstacles it hit (null: an object)
         void OnHit(CharacterManager hitCharacter)
         {
+            // Any hit ends the game: the death of the main character
+            stage.PlayEffect(MiniGameEffect.Destroy, player.position, EffectScale);
+            PlayEmotion(character, false);
             string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
             if (!string.IsNullOrEmpty(playerHitAnim) && character != null)
                 character.SetAnim(playerHitAnim);
@@ -494,16 +624,27 @@ namespace MiniGames.Runner
                 playerSorting.sortingOrder = lanes.GetSortingOrder(lane);
         }
 
+        // The lanes with the colors of the preset of the minigame, and the separation between each two of them
         void CreateLaneGuides()
         {
+            RunnerLanePreset preset = CurrentLanePreset;
             float width = stage.CameraSize * 2 + 2;
-            float height = lanes.LaneHeight * 0.9f;
+            float laneHeight = lanes.LaneHeight;
+            float height = laneHeight * laneFill;
             for (int i = 0; i < lanes.Count; i++) {
                 SpriteRenderer sr = stage.CreatePlaceholder(
                     "LaneGuide_" + i,
-                    i % 2 == 0 ? guideColorA : guideColorB,
+                    i % 2 == 0 ? preset.evenLaneColor : preset.oddLaneColor,
                     new Vector3(0, lanes.GetY(i) + guideOffsetY, 1),
                     new Vector3(width, height, 1));
+                sr.sortingOrder = -100;
+            }
+            float gap = laneHeight - height;
+            if (gap <= 0.001f || preset.separationColor.a <= 0) return;
+            for (int i = 0; i < lanes.Count - 1; i++) {
+                float y = (lanes.GetY(i) + lanes.GetY(i + 1)) * 0.5f + guideOffsetY;
+                SpriteRenderer sr = stage.CreatePlaceholder("LaneSeparation_" + i, preset.separationColor,
+                    new Vector3(0, y, 1), new Vector3(width, gap, 1));
                 sr.sortingOrder = -100;
             }
         }

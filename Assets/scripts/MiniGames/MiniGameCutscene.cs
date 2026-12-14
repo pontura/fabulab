@@ -24,6 +24,9 @@ namespace MiniGames
         [SerializeField] float offsetY = 11.35f;
         [Tooltip("Aspect of the full frame of the camera the region is taken from")]
         [SerializeField] float referenceAspect = 16f / 9f;
+        [Tooltip("Size of the region (around its center): >1 shows more of the story. The story editor shows more " +
+                 "than the region of the story player: ~1.17 frames it as the story editor does")]
+        [SerializeField] float frameScale = 1.17f;
 
         RenderTexture renderTexture;
         Camera scenarioCam;
@@ -35,6 +38,7 @@ namespace MiniGames
         Rect previousRegion;
         float previousOffsetY, previousAspect;
         Action onOver;
+        Action onReady;
         Coroutine routine;
         bool isReady;
         bool playWhenReady;
@@ -53,10 +57,11 @@ namespace MiniGames
             return scenesData.userFilmsData.Exists(x => x.id == storyId) || scenesData.filmsData.Exists(x => x.id == storyId);
         }
 
-        // Loads and plays a story. onOver is called when the story ends by itself
-        public void Play(string storyId, RawImage view, Action onOver)
+        // Loads and plays a story. onOver is called when the story ends by itself, onReady when its first frame
+        // is in the texture
+        public void Play(string storyId, RawImage view, Action onOver, Action onReady = null)
         {
-            Load(storyId, view);
+            Load(storyId, view, onReady);
             PlayLoaded(onOver);
         }
 
@@ -74,8 +79,9 @@ namespace MiniGames
                 playWhenReady = true;
         }
 
-        // Loads a story and shows its first frame, paused
-        public void Load(string storyId, RawImage view)
+        // Loads a story and shows its first frame, paused. No loading panel: the caller keeps showing what it
+        // showed until onReady (the first frame is in the texture)
+        public void Load(string storyId, RawImage view, Action onReady = null)
         {
             if (IsActive)
                 Release();
@@ -86,6 +92,7 @@ namespace MiniGames
             playWhenReady = false;
             playFrom = 1;
             onOver = null;
+            this.onReady = onReady;
 
             if (renderTexture == null) {
                 renderTexture = new RenderTexture(textureSize, textureSize, 24) { name = "MiniGameCutsceneRT" };
@@ -93,7 +100,6 @@ namespace MiniGames
             }
             view.texture = renderTexture;
 
-            Events.OnLoading(true);
             StoryMakerEvents.OnLoadFilm += OnLoadFilm;
             StoryMakerEvents.OnMovieOver += OnMovieOver;
 
@@ -125,6 +131,7 @@ namespace MiniGames
             isReady = false;
             playWhenReady = false;
             onOver = null;
+            onReady = null;
             StoryMakerEvents.OnLoadFilm -= OnLoadFilm;
             StoryMakerEvents.OnMovieOver -= OnMovieOver;
             if (routine != null) {
@@ -134,7 +141,6 @@ namespace MiniGames
             StoryMakerEvents.OnTimelinePlay(false);
             StoryMakerEvents.SetEditing(false);
             ReleaseCamera();
-            Events.OnLoading(false);
         }
 
         // The camera of the stories renders into the texture the same region the story player shows
@@ -152,9 +158,17 @@ namespace MiniGames
                 previousAspect = regionRenderer.ReferenceAspect;
             }
             regionRenderer.ReferenceAspect = referenceAspect;
-            regionRenderer.Region = region;
+            regionRenderer.Region = ScaledRegion();
             regionRenderer.OffsetY = offsetY;
             regionRenderer.Target = renderTexture;
+        }
+
+        // The region times frameScale, with the same center
+        Rect ScaledRegion()
+        {
+            float s = Mathf.Max(0.1f, frameScale);
+            Vector2 size = region.size * s;
+            return new Rect(region.center - size * 0.5f, size);
         }
 
         void ReleaseCamera()
@@ -193,10 +207,14 @@ namespace MiniGames
 
             TakeCamera(Scenario.Instance.Cam);
             StoryMakerEvents.RewindStory(); // shows the first keyframe, stopped
-            Events.OnLoading(false);
             routine = null;
 
             isReady = true;
+            Action ready = onReady;
+            onReady = null;
+            ready?.Invoke();
+            if (!IsActive)
+                yield break;
             if (playWhenReady)
                 StartPlayback();
         }

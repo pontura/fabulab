@@ -78,6 +78,7 @@ namespace UI.MainApp.Home.User
                 ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
                 go.Init(fd.id, null);
                 go.GetComponent<ItemSelectorStory>().SetContent(fd, this, false);
+                go.SetThumb(fd);
             }
         }
 
@@ -96,9 +97,7 @@ namespace UI.MainApp.Home.User
                     lastAdded.SetSiblingIndex(index + 1);
                 }
             }
-            if (firstImageCache) {
-                ResetCache();
-            }
+            RefreshThumbs();
         }
 
         protected override void OnFilmMetadataUpdated(FilmData fd) {
@@ -108,11 +107,11 @@ namespace UI.MainApp.Home.User
             if (btn != null) {                
                 btn.Init(fd.id, null);
                 btn.SetContent(fd, this, false);
-                //btn.transform.SetAsFirstSibling();
-                ResetAndSetScroll();
+                btn.SetThumb(fd);
+                RefreshThumbs();
             } else {
                 OnFilmMetadataAdded(fd);
-                ResetAndSetScroll();
+                RefreshThumbs();
             }
         }
         public override void OpenWork(string id) 

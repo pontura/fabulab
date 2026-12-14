@@ -6,21 +6,19 @@ using UnityEngine.Rendering;
 namespace MiniGames.Runner
 {
     // Background layer at the top: the objects of the list are repeated in order (A, B, A, B...)
-    // and move slower than the game, looping when they leave the view
+    // and move slower than the game, looping when they leave the view. Always drawn below the background
     [Serializable]
     public class RunnerParallax
     {
         [Tooltip("Ids of the objects that loop in the background")]
         [SerializeField] List<string> objectIds = new List<string>();
         [Tooltip("Speed relative to the game speed (1 = same speed as the obstacles)")]
-        [SerializeField] float speedFactor = 0.3f;
+        [SerializeField] float speedFactor = 0.5f;
         [Tooltip("Y of the line where the objects stand")]
         [SerializeField] float y = 2.5f;
         [SerializeField] float scale = 0.6f;
         [Tooltip("Horizontal distance between objects")]
         [SerializeField] float spacing = 5;
-        [Tooltip("Drawn behind the lanes and the obstacles")]
-        [SerializeField] int sortingOrder = -200;
 
         class Item
         {
@@ -48,8 +46,11 @@ namespace MiniGames.Runner
         readonly List<Item> items = new List<Item>();
         float halfWidth;
 
-        public void Init(MiniGameStage stage)
+        // backgroundSortingOrder: the one of the background. The objects are always drawn below it (seen through
+        // its transparent parts)
+        public void Init(MiniGameStage stage, int backgroundSortingOrder)
         {
+            int sortingOrder = backgroundSortingOrder - 1;
             items.Clear();
             List<string> ids = objectIds.FindAll(id => !string.IsNullOrEmpty(id));
             if (ids.Count == 0 || spacing <= 0)

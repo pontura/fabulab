@@ -8,7 +8,10 @@ namespace Yaguar.StoryMaker.Editor
         GameObject asset;
         [SerializeField] GameObject prop_to_instantiate;
         [field: SerializeField] public SceneObjectManager objectManager { private set; get; }
-        
+
+        // It fills the scene: it is not scaled nor rotated with handles
+        protected override bool HasHandles => false;
+
         public override void OnInit() {
 
 

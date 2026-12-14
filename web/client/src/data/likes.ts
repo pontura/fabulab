@@ -4,7 +4,7 @@ import { db } from '../firebase'
 // Likes, as the app does them (UserData.OnLikeUpdate, FirebaseFabulabDBManager):
 //   users/{uid}/likes/{workId} = ""       the works the user liked (only once each)
 //   metadata/{kind}/{workId}/likes       how many likes the work has, changed with a transaction (never below 0)
-export type LikeKind = 'stories' | 'characters' | 'so'
+export type LikeKind = 'stories' | 'characters' | 'so' | 'minigames'
 
 // The ids of the works the user liked
 export async function loadLikedIds(uid: string): Promise<Set<string>> {

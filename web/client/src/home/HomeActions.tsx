@@ -7,9 +7,11 @@ interface HomeActions {
   uid: string | null
   // Opens a work in the editor (a guest is asked to sign in first). One of another user is saved as a new one
   openEditor: (request: EditorRequest) => void
+  // Opens the page of a user (?user=<uid>)
+  openUser: (uid: string) => void
 }
 
-export const HomeActionsContext = createContext<HomeActions>({ uid: null, openEditor: () => {} })
+export const HomeActionsContext = createContext<HomeActions>({ uid: null, openEditor: () => {}, openUser: () => {} })
 
 export function useHomeActions(): HomeActions {
   return useContext(HomeActionsContext)

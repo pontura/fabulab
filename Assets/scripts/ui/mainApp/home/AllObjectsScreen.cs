@@ -30,16 +30,15 @@ namespace UI.MainApp.Home.User
                 if (btn != null) {
                     if (!fd.isPublic) {
                         Destroy(btn.gameObject);
-                        Invoke(nameof(ResetAndSetScroll), Time.deltaTime * 3);
+                        RefreshThumbs();
                     } else {
                         btn.Init(fd, MetadataTypes.so, OpenWork);
-                        //btn.transform.SetAsFirstSibling();
-                        ResetAndSetScroll();
+                        RefreshThumbs();
                     }
                 } else {
                     if (fd.isPublic) {
                         AddPropMetadata(fd);
-                        ResetAndSetScroll();
+                        RefreshThumbs();
                     }
                 }
             }

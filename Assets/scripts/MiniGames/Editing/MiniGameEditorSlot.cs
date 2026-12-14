@@ -18,21 +18,29 @@ namespace MiniGames.Editing
         [SerializeField] Button clearButton;
         [Tooltip("Opens the work in its editor (shown when there is one)")]
         [SerializeField] Button editButton;
+        [Tooltip("Optional: edits a copy of the work (saved as a new work of the user, the original is kept). Shown " +
+                 "when there is one and the slot can duplicate it")]
+        [SerializeField] Button duplicateButton;
         [SerializeField] string emptyText = "Elegir";
         [SerializeField] string createText = "CREAR";
 
         bool createMode;
         bool createOnlyWhenEmpty;
         bool noClear;
+        // Shown in the label instead of the name of the work (ex: "Nave", "Enemigo")
+        string title;
 
         public event Action OnPick;
         public event Action OnClear;
         public event Action OnCreate;
         public event Action OnEdit;
+        // Without listeners the duplicate button is not shown
+        public event Action OnDuplicate;
 
         void Awake() {
             if (pickButton != null) pickButton.onClick.AddListener(() => OnPick?.Invoke());
             if (editButton != null) editButton.onClick.AddListener(() => OnEdit?.Invoke());
+            if (duplicateButton != null) duplicateButton.onClick.AddListener(() => OnDuplicate?.Invoke());
             if (clearButton != null) clearButton.onClick.AddListener(() => {
                 if (createMode) OnCreate?.Invoke();
                 else OnClear?.Invoke();
@@ -61,14 +69,29 @@ namespace MiniGames.Editing
             if (clearButton != null) clearButton.gameObject.SetActive(false);
         }
 
+        // Whether the second button can leave it empty (it changes with the mechanic: ex: the ship of the shooter is
+        // the main one, it can't be left empty). Applied on the next Show
+        public void SetClearable(bool clearable) {
+            noClear = !clearable;
+        }
+
+        // The label shows this title instead of the name of the work
+        public void SetTitle(string text) {
+            title = text;
+            if (view.label != null && !string.IsNullOrEmpty(title)) view.label.text = title;
+        }
+
         public void Show(MiniGameOption option) {
             view.Show(option, emptyText);
+            if (view.label != null && !string.IsNullOrEmpty(title)) view.label.text = title;
             if (clearButton != null)
                 clearButton.gameObject.SetActive(createMode
                     ? !createOnlyWhenEmpty || option == null
                     : !noClear && option != null);
             if (editButton != null)
                 editButton.gameObject.SetActive(option != null);
+            if (duplicateButton != null)
+                duplicateButton.gameObject.SetActive(option != null && OnDuplicate != null);
         }
     }
 }

@@ -19,12 +19,51 @@ namespace BoardItems
         {
             COLORS,
             ACTIONS,
-            BG_COLORS
+            BG_COLORS,
+            PICK_COLOR // colors of a palette, the one chosen is given to who opened it (see InitColorPicker)
         }
+        PalettesManager.colorNames[] pickColors;
+        System.Action<PalettesManager.colorNames> OnColorPicked;
+        System.Action OnPickCanceled;
+
         private void Start()
         {
         }
         public void Init(ItemData itemData, Vector3 pos, types type)
+        {
+            CancelPendingPick();
+            Open(itemData, pos, type);
+        }
+        // Shows the colors of a palette: choosing one calls onPicked, closing without choosing calls onCanceled
+        public void InitColorPicker(PalettesManager.paletteNames palette, Vector3 pos,
+            System.Action<PalettesManager.colorNames> onPicked, System.Action onCanceled)
+        {
+            CancelPendingPick();
+            pickColors = Data.Instance.palettesManager.GetPaletteData(palette).colors;
+            OnColorPicked = onPicked;
+            OnPickCanceled = onCanceled;
+            Open(null, pos, types.PICK_COLOR);
+        }
+        // Closes the color picker without calling its callbacks
+        public void CloseColorPicker()
+        {
+            if (type != types.PICK_COLOR || !gameObject.activeSelf) return;
+            ClearPick();
+            gameObject.SetActive(false);
+        }
+        // Another menu opening over a pending color picker cancels it
+        void CancelPendingPick()
+        {
+            System.Action canceled = OnPickCanceled;
+            ClearPick();
+            canceled?.Invoke();
+        }
+        void ClearPick()
+        {
+            OnColorPicked = null;
+            OnPickCanceled = null;
+        }
+        void Open(ItemData itemData, Vector3 pos, types type)
         {
             AudioManager.Instance.uiSfxManager.Play("pop", 0.5f);
             Utils.RemoveAllChildsIn(container);
@@ -50,6 +89,10 @@ namespace BoardItems
                         print(colorNames);
                         AddButton(s, Data.Instance.palettesManager.GetColorsByName(colorNames));
                     }
+                    break;
+                case types.PICK_COLOR:
+                    foreach (PalettesManager.colorNames colorNames in pickColors)
+                        AddButton(Instantiate(colorImage), Data.Instance.palettesManager.GetColorsByName(colorNames));
                     break;
                 case types.ACTIONS:
                     foreach (AnimationsManager.anim animName in itemData.anims)
@@ -95,10 +138,22 @@ namespace BoardItems
                     AnimationsManager.AnimData animData = Data.Instance.animationsManager.GetAnimByName(itemData.anims[id]);
                     Events.AnimateItem(animData);
                     break;
+                case types.PICK_COLOR:
+                    System.Action<PalettesManager.colorNames> picked = OnColorPicked;
+                    ClearPick();
+                    gameObject.SetActive(false);
+                    picked?.Invoke(pickColors[id]);
+                    break;
             }
         }
         public void Close()
         {
+            if (type == types.PICK_COLOR)
+            {
+                gameObject.SetActive(false);
+                CancelPendingPick();
+                return;
+            }
             gameObject.SetActive(false);
             inputManager.OnCloseTools(InputManager.states.IDLE);
         }

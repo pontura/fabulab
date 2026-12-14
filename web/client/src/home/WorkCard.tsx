@@ -18,7 +18,7 @@ interface Props {
   timestamp?: string
   // Objects only: SObjectData.types (1: background)
   type?: number
-  // Without it, no likes are shown (works that have none, like the minigames)
+  // Without it, no likes are shown
   likes?: number
   isPublic?: boolean
   folder: ImageFolder
@@ -53,7 +53,7 @@ export function WorkCard({
   const loadThumb = useCallback(() => imageUrl(userID, folder, id), [userID, folder, id])
   const title = name.trim() || (folder === 'stories' ? 'Sin título' : 'Sin nombre')
   const [showCreators, setShowCreators] = useState(false)
-  const { uid, openEditor } = useHomeActions()
+  const { uid, openEditor, openUser } = useHomeActions()
   // A work of another user can be modified: the editor saves it as a new one of the user
   const modifyRequest = userID !== uid ? editorRequestFor(folder, id, type) : null
   // Works saved before there were creators: their author
@@ -112,6 +112,10 @@ export function WorkCard({
                 }
               : undefined
           }
+          onOpenUser={(creator) => {
+            setShowCreators(false)
+            openUser(creator)
+          }}
           onClose={() => setShowCreators(false)}
         />
       )}

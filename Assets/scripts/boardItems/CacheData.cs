@@ -55,7 +55,7 @@ public class CacheData : MonoBehaviour
     void Start()
     {
         filmsCache = new Dictionary<string, List<SceneData>>();
-        cacheDir = Application.persistentDataPath + "/imageCache";
+        cacheDir = ThumbnailService.CacheDir;
         CleanCache();
     }            
 
@@ -118,60 +118,19 @@ public class CacheData : MonoBehaviour
         });
     }
 
+    // Loads an image through ThumbnailService (shared, cached in memory and on disk, deduplicated).
+    // The texture is shared with the rest of the app: do not destroy it or change its pixels.
+    // A null serverTimestamp accepts any cached version
     public void LoadImage(string folder, string id, Action<Texture2D> onComplete, string serverTimestamp, string userId = null) {
-
-        if(serverTimestamp==null)
-            serverTimestamp = DateTime.Now.ToUniversalTime().ToString("o");
-
-        string folderPath = cacheDir + "/" + folder;
-        Directory.CreateDirectory(folderPath);
-        string path = Path.Combine(folderPath, $"{id}.jpg");
-        string metaPath = Path.Combine(folderPath, $"{id}.meta");        
-
-        ImageMeta meta = null;
-        if (File.Exists(metaPath)) {
-            meta = JsonUtility.FromJson<ImageMeta>(File.ReadAllText(metaPath));
-        }
-
-        bool needDownload = true;
-
-        if (File.Exists(path) && meta != null) {
-            
-            if (!(String.Compare(meta.serverTimestamp, serverTimestamp) < 0)) { 
-                byte[] fileContents = File.ReadAllBytes(path);
-                Texture2D tex = new Texture2D(2, 2);
-                tex.LoadImage(fileContents);
-
-                // Actualizar último acceso
-                meta.lastAccess = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                File.WriteAllText(metaPath, JsonUtility.ToJson(meta));
-
-                onComplete?.Invoke(tex);
-                needDownload = false;
-               // Debug.Log($"% Loaded ImageCache from {path}");
-            }
-        }
-
-        if (needDownload) {
-            FirebaseStoryMakerDBManager.Instance.DownloadTexture(folder, id, onComplete, serverTimestamp, userId);            
-        }
+        ThumbnailService.Instance.Load(folder, id, serverTimestamp, userId, onComplete);
     }
 
     public void SaveImageCache(string folder, string filename, byte[] fileContents, string serverTimestamp) {
-        string folderPath = cacheDir + "/" + folder;
-        Directory.CreateDirectory(folderPath);
-        string path = Path.Combine(folderPath, $"{filename}.jpg");
-        string metaPath = Path.Combine(folderPath, $"{filename}.meta");
-
-        Debug.Log($"% SaveImageCache to {path}");
-        File.WriteAllBytes(path, fileContents);
-       
-        // Guardar meta actualizado
-        ImageMeta meta = meta = new ImageMeta {
-            serverTimestamp = serverTimestamp,
-            lastAccess = DateTimeOffset.UtcNow.ToUnixTimeSeconds()
-        };
-        File.WriteAllText(metaPath, JsonUtility.ToJson(meta));
+        try {
+            ThumbnailService.Instance.Store(folder, filename, fileContents, serverTimestamp);
+        } catch (Exception ex) {
+            Debug.LogWarning($"SaveImageCache {folder}/{filename}: {ex.Message}");
+        }
     }
 
     public void CleanCache() {

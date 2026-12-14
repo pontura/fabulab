@@ -28,33 +28,83 @@ namespace UI
             Utils.RemoveAllChildsIn(worksContainer);
             OpenColors();
         }
+        // The "+" first (like in the story editor: create a new object, or use one of another user)
+        [SerializeField] Button addBtn;
+
+        // Only the public objects of other users ("Elegir de otros" of the "+")
+        bool onlyOthers;
+
         public void SetObjects()
         {
-            firstImageCache = false;
-            if (imageCache == null)
-                imageCache = new Dictionary<int, Texture2D>();
-            imageCache.Clear();
-            downloading.Clear();
-            Init();
+            onlyOthers = false;
+            ShowObjects();
+        }
 
+        // The objects of the user, then the public ones of the community
+        void ShowObjects()
+        {
             Utils.RemoveAllChildsIn(worksContainer);
-            List<SObjectData> generics = Data.Instance.sObjectsData.GetDataByType(SObjectData.types.generic);
-            foreach (SObjectData cd in generics)
+            if (addBtn != null) {
+                Button add = Instantiate(addBtn, worksContainer);
+                add.onClick.AddListener(New);
+            }
+            SObjectsData so = Data.Instance.sObjectsData;
+            if (!onlyOthers) {
+                foreach (SObjectData cd in so.GetDataByType(SObjectData.types.generic))
+                {
+                    ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
+                    go.InitForStoryEdition(cd.id, OpenWork);
+                    go.SetThumb(MetadataTypes.so, so.GetMeta(cd.id));
+                }
+            }
+            string uid = Data.Instance.userData.userDataInDatabase.uid;
+            foreach (PropMetaData meta in so.metaData)
             {
-                ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
-                print("go " + go);
-                go.InitForStoryEdition(cd.id, OpenWork);
+                if (meta.isPublic && meta.type == SObjectData.types.generic && meta.userID != uid && so.GetSO(meta.id) == null) {
+                    ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
+                    go.InitForStoryEdition(meta.id, OpenWork);
+                    go.SetCreator(meta);
+                    go.SetThumb(MetadataTypes.so, meta);
+                }
             }
             isActive = true;
-            Invoke(nameof(OnLoadedDone), Time.deltaTime * 3);
+            OnLoadedDone();
         }
+
+        void New()
+        {
+            Events.OnConfirm("Agregar un objeto al fondo", "Crear uno nuevo", "Elegir de otros", create => {
+                if (create)
+                    BackgroundObjectCreation.Begin();
+                else {
+                    onlyOthers = true;
+                    ShowObjects();
+                }
+            });
+        }
+
+        // An object of another user is loaded first: the background keeps it by its id (Items.OpenWork loads it
+        // again when the background is opened)
         public override void OpenWork(string id)
         {
             print("abre " + id);
             SOPartData o = Data.Instance.sObjectsData.GetSO(id);
+            if (o != null)
+                AddToBackground(o);
+            else
+                Data.Instance.sObjectsData.LoadOthersObject(id, others => {
+                    if (others != null)
+                        AddToBackground(others);
+                });
+        }
+
+        void AddToBackground(SOPartData o)
+        {
             GameObject go = new GameObject();
             BoardItemManager boardItemManager_to_add = go.AddComponent<BoardItemManager>();
             UIManager.Instance.boardUI.items.AddSceneObjectTo(o, boardItemManager_to_add, target);
+            Destroy(go);
+            Events.SetChangesMade(true);
         }
 
         public void Reset()
@@ -75,24 +125,5 @@ namespace UI
             }
         }
 
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            PropMetaData pMD = Data.Instance.sObjectsData.metaData.Find(x => x.id == isb.Id);
-            if (pMD != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {pMD.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.so.ToString(), pMD.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, pMD.timestamp, pMD.userID);
-            } else {
-                Debug.LogError("Couldn�t find Film Metadata with ID " + isb.Id);
-            }
-        }
     }
 }

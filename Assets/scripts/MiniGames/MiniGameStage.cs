@@ -20,6 +20,8 @@ namespace MiniGames
         [SerializeField] Color backgroundColor = new Color(0.75f, 0.9f, 1f);
         [SerializeField] int textureSize = 1024;
         [SerializeField] float characterScale = 1;
+        [Header("Particle effects (the same for every minigame)")]
+        [SerializeField] MiniGameEffects effects = new MiniGameEffects();
 
         Camera cam;
         RenderTexture renderTexture;
@@ -79,6 +81,35 @@ namespace MiniGames
             cam.aspect = 1;
             cam.enabled = true;
             view.texture = renderTexture;
+            this.view = view;
+        }
+
+        // Where the stage is shown (the game screen or the preview of the editor)
+        RawImage view;
+
+        // The point of the stage (local to Content) under that point of the screen (ex: Input.mousePosition). False
+        // when it is not over the view of the stage
+        public bool ScreenToStage(Vector2 screenPoint, out Vector3 local)
+        {
+            local = default;
+            if (cam == null || Content == null || view == null || !view.isActiveAndEnabled)
+                return false;
+            RectTransform rect = view.rectTransform;
+            Canvas canvas = view.canvas;
+            Camera uiCamera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screenPoint, uiCamera, out Vector2 inRect))
+                return false;
+            Rect r = rect.rect;
+            Vector2 normalized = new Vector2((inRect.x - r.xMin) / r.width, (inRect.y - r.yMin) / r.height);
+            if (normalized.x < 0 || normalized.x > 1 || normalized.y < 0 || normalized.y > 1)
+                return false;
+            // The part of the texture the view shows
+            Rect uv = view.uvRect;
+            Vector2 viewport = new Vector2(uv.x + normalized.x * uv.width, uv.y + normalized.y * uv.height);
+            Vector3 world = cam.ViewportToWorldPoint(new Vector3(viewport.x, viewport.y, -cam.transform.localPosition.z));
+            local = Content.InverseTransformPoint(world);
+            local.z = 0;
+            return true;
         }
 
         // Turns off the camera while the stage is not visible
@@ -120,6 +151,14 @@ namespace MiniGames
             if (Content == null) return;
             foreach (Transform child in Content)
                 Destroy(child.gameObject);
+        }
+
+        // A burst of particles at that world position (ex: where the character crashed). scale: of the effect (ex: the
+        // scale of the character). Removed with the rest of the stage when it is cleared
+        public void PlayEffect(MiniGameEffect effect, Vector3 worldPosition, float scale = 1)
+        {
+            if (Content == null) return;
+            effects.Play(effect, Content, worldPosition, scale);
         }
 
         // Instantiates a character and loads its parts (same flow used by the story avatars)
@@ -164,7 +203,29 @@ namespace MiniGames
         // The loading places the items of the inner objects using world positions, so it only works in the
         // place of the stories: the background is loaded there, in a copy of the story background container,
         // and then moved to the stage (everything inside keeps its layout)
+        // The frame of a background (what its thumbnail shows): the container where a background is drawn in the editor,
+        // 7 x 7 around the origin (animations/cameraZooms/SOContainer/background: m_Size of "container"; scaled x8 in
+        // the editor it is the 56 x 56 square the screenshot captures, screenshot/background). The objects of a
+        // background are placed in frameSpace at the positions they had in that container
+        // (BoardItemManager.SetInteractableObject), so the frame is that square there.
+        // sizeFactor / offsetY: to calibrate it against the thumbnails (RunnerBackground)
+        public const float EditorFrameSize = 7;
+
+        public static Rect BackgroundFrame(Transform frameSpace, Transform target, float sizeFactor = 1, float offsetY = 0)
+        {
+            float half = EditorFrameSize * 0.5f * Mathf.Max(0.01f, sizeFactor);
+            Vector3 min = target.InverseTransformPoint(frameSpace.TransformPoint(new Vector3(-half, offsetY - half, 0)));
+            Vector3 max = target.InverseTransformPoint(frameSpace.TransformPoint(new Vector3(half, offsetY + half, 0)));
+            return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+        }
+
         public Transform SpawnBackground(string backgroundId, Vector3 localPosition, float scale)
+        {
+            return SpawnBackground(backgroundId, localPosition, scale, out _);
+        }
+
+        // frameSpace: where the items of the background are placed (BackgroundFrame)
+        public Transform SpawnBackground(string backgroundId, Vector3 localPosition, float scale, out Transform frameSpace)
         {
             Transform storyContainer = Scenario.Instance != null ? Scenario.Instance.sceneObjectsManager.BgContainer : null;
             Vector3 storyLocalPos = storyContainer != null ? storyContainer.localPosition : new Vector3(0, 19, 0);
@@ -196,6 +257,7 @@ namespace MiniGames
             PlayState(bg, "background");
             Events.LoadBgForStory(bg, backgroundId, container, bg.GetContainer());
             SetStatic(bg);
+            frameSpace = bg.GetContainer();
 
             // Moves it to the stage. The offset cancels the position of the container inside the stories,
             // so the root is the origin of the background

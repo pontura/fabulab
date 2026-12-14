@@ -20,6 +20,16 @@
         		".write": "$uid === auth.uid || 'K4TkdHr6QCNOPMATDGSHQuXLIkO2' === auth.uid"
       		}
      },
+     "minigameScores": {
+        ".read": true,
+        "$gameId": {
+          ".indexOn": ["score"],
+          "$uid": {
+            ".write": "$uid === auth.uid",
+            ".validate": "newData.hasChildren(['score']) && newData.child('score').isNumber() && newData.child('score').val() >= 0"
+          }
+        }
+     },
      "storyAssets": {
         ".read": true,
         "$uid": {
@@ -103,6 +113,9 @@
             ".indexOn": ["userID"],
             "$mWorkKeys": {
               ".write": "(!data.exists() && newData.child('userID').val() == auth.uid) || (data.child('userID').val() == auth.uid && newData.child('userID').val() == auth.uid) || 'K4TkdHr6QCNOPMATDGSHQuXLIkO2' === auth.uid",
+              "likes": {
+                ".write": "auth != null && data.parent().exists()"
+              },
               "isOfficial": {
                 ".validate": "newData.val() != true || 'K4TkdHr6QCNOPMATDGSHQuXLIkO2' === auth.uid"
               }

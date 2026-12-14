@@ -10,7 +10,7 @@ type Status = 'checking' | 'loading' | 'ready' | 'error' | 'missing' | 'signedOu
 // The user signed in here, given to Unity (FirebaseRestHostSession reads it from this window)
 declare global {
   interface Window {
-    fabulabHostSession?: { refreshToken: string; uid: string; email: string | null }
+    fabulabHostSession?: { refreshToken: string; uid: string; email: string | null; anonymous: boolean }
   }
 }
 
@@ -28,9 +28,23 @@ interface Props {
   layout?: 'full' | 'player'
   // player only: shown next to the frame (ex: the name and creators of the minigame)
   info?: ReactNode
+  // Every message of the build (also the ones handled here), with its payload
+  onMessage?: (event: string, payload: unknown) => void
+  // Guests (anonymous users) open it too, as themselves (the minigames). Else they are asked to sign in (the editor)
+  allowGuests?: boolean
 }
 
-export function UnityAppOverlay({ url, source, label, texts, onClose, layout = 'full', info }: Props) {
+export function UnityAppOverlay({
+  url,
+  source,
+  label,
+  texts,
+  onClose,
+  layout = 'full',
+  info,
+  onMessage: onAppMessage,
+  allowGuests = false,
+}: Props) {
   const isPlayer = layout === 'player'
   const iframe = useRef<HTMLIFrameElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
@@ -49,8 +63,8 @@ export function UnityAppOverlay({ url, source, label, texts, onClose, layout = '
       return
     }
     const user = auth.currentUser
-    // Guests (anonymous users) are asked to sign in before opening it
-    if (!user || user.isAnonymous) {
+    // Guests (anonymous users) are asked to sign in before opening it, unless they can use it
+    if (!user || (user.isAnonymous && !allowGuests)) {
       setStatus('signedOut')
       return
     }
@@ -61,14 +75,19 @@ export function UnityAppOverlay({ url, source, label, texts, onClose, layout = '
     isUnityBuild(url).then((built) => {
       if (!current) return
       if (!built) return setStatus('missing')
-      window.fabulabHostSession = { refreshToken: user.refreshToken, uid: user.uid, email: user.email }
+      window.fabulabHostSession = {
+        refreshToken: user.refreshToken,
+        uid: user.uid,
+        email: user.email,
+        anonymous: user.isAnonymous,
+      }
       setStatus('loading')
       setSrc(url)
     })
     return () => {
       current = false
     }
-  }, [url])
+  }, [url, allowGuests])
 
   useEffect(() => {
     const origin = url ? new URL(url, window.location.href).origin : null
@@ -94,6 +113,7 @@ export function UnityAppOverlay({ url, source, label, texts, onClose, layout = '
         return
       }
       if (data.source !== source) return
+      if (data.event) onAppMessage?.(data.event, data.payload)
       switch (data.event) {
         case 'loading':
           if (data.payload?.message) {
@@ -115,7 +135,7 @@ export function UnityAppOverlay({ url, source, label, texts, onClose, layout = '
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [url, source, label, onClose])
+  }, [url, source, label, onClose, onAppMessage])
 
   useEffect(() => {
     if (!open) return

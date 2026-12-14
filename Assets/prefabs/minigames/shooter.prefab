@@ -1,0 +1,136 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2930714668954416984
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4904291841180546557}
+  - component: {fileID: 8925775243968718431}
+  m_Layer: 0
+  m_Name: shooter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4904291841180546557
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2930714668954416984}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &8925775243968718431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2930714668954416984}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d91c8fb304b435a41bb9bd16978db1aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Shooter.ShooterMiniGame
+  id: 
+  officialName: 
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  introStoryId: 
+  outroStoryId: 
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  background:
+    vertical: 1
+    backgroundId: 
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 0.7
+    y: 0
+    scale: 1
+    sortingOrder: -300
+    useBackgroundColor: 1
+  enemies:
+    maxPoolSize: 24
+    scale: 0.5
+    minPerSpawn: 1
+    maxPerSpawn: 5
+    firstSpawnDelay: 1.5
+    sideMargin: 0.8
+    margin: 1.5
+    pieceHitFactor: 0.85
+    placeholderColor: {r: 0.9, g: 0.45, b: 0.35, a: 1}
+    sortingOrder: 10
+    zigzagAmplitude: 1.5
+    zigzagFrequency: 0.6
+    diveSideSpeed: 2
+    sideSpeedFactor: 1.5
+    sideFallFactor: 0.3
+    sideStartHeight: {x: 0.1, y: 0.8}
+    uTurnCenterY: -1.3
+    uTurnMinRadius: 1
+    sweepMinSide: 0.5
+    turnSpeed: 10
+    fireInterval: 2.5
+    fireInsideMargin: 0.5
+    grabbableChance: 0.25
+    grabbableSpeedFactor: 0.233
+    powerUpStops:
+    - -0.2
+    - 0.8
+    - 0
+    powerUpZigzagAmplitude: 1
+    powerUpZigzagFrequency: 0.167
+  enemyObjectSlots: 4
+  shipStartY: -3.2
+  shipScale: 0.5
+  shipMargin: 0.6
+  dragSensitivity: 1
+  shipPieceHitFactor: 0.85
+  invulnerableTime: 1.5
+  flyAnim: 
+  shipSortingOrder: 20
+  bulletColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  enemyBulletColor: {r: 1, g: 0.3, b: 0.3, a: 1}
+  bulletSize: {x: 0.12, y: 0.4}
+  maxBullets: 40
+  enemyBulletSpeed: 6
+  doubleShotSpacing: 0.35
+  spreadAngle: 15
+  ship2ObjectId: 
+  ship3ObjectId: 
+  bombObjectId: 
+  teleportObjectId: 
+  strongObjectId: 
+  teleportSpeed: 30
+  afterTeleportInvulnerableTime: 0.5
+  scrollSpeed: 3
+  shipSpeed: 12
+  fireRate: 4
+  bulletSpeed: 12
+  spawnInterval: 1.2
+  enemySpeed: 2.5
+  enemyPattern: mixed
+  enemyLife: 1
+  maxDifficulty: 3
+  difficultyTime: 60
+  difficultySpeedShare: 0.4
+  levelDuration: 0
+  playerHitAnim: 
+  characterHitAnim: 
+  othersOnCrashAnim: 
+  playerScale: 1

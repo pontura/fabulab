@@ -63,6 +63,11 @@ namespace BoardItems
             //AudioManager.Instance.sfxManager.SetPitch((newAngle % 360) * 0.0056f);
         }
 
+        public void SetRotationValue(float angle) {
+            data.rotation = new Vector3(0, 0, angle);
+            transform.localEulerAngles = data.rotation;
+        }
+
         public void FlipX() {
             data.flipX = !data.flipX;
             if (data.flipX)
@@ -92,6 +97,19 @@ namespace BoardItems
             else
                 transform.localScale = data.scale;
             // AudioManager.Instance.sfxManager.SetPitch(Data.Instance.settings.maxScale - Mathf.Abs(nenewValue));
+        }
+        // Smallest scale of the handles: just before the item disappears (0 would collapse it)
+        public const float minHandleScale = 0.01f;
+        // Sets the scale (keeping its sign). No maximum
+        public void SetScaleValue(float value) {
+            float sign = value < 0 ? -1 : 1;
+            float abs = Mathf.Max(Mathf.Abs(value), minHandleScale);
+            float newValue = abs * sign;
+            data.scale = new Vector3(newValue, newValue, 1);
+            if (data.flipX)
+                transform.localScale = new Vector3(data.scale.x * -1, data.scale.y, data.scale.z);
+            else
+                transform.localScale = data.scale;
         }
         float timer;
         public void StartBeingDrag() {
@@ -173,9 +191,22 @@ namespace BoardItems
         Animation anim;
         BordersCreator borders;
         public void SetTools(bool isOn, AnimationClip clip = null) {
-            SetBorders(isOn);
+            SetBorders(isOn, isOn);
         }
-        void SetBorders(bool isOn) {
+        // Corner handle under screenPos, -1: none (see BordersCreator.GetHandleAt)
+        public int GetHandleAt(Vector2 screenPos, Camera cam) {
+            return borders == null ? -1 : borders.GetHandleAt(screenPos, cam);
+        }
+        // World position of the corner of a handle (see BordersCreator.GetCorner)
+        public Vector3 GetHandleCorner(int i) {
+            return borders.GetCorner(i);
+        }
+        // Round handles: rotate mode. Square: scale mode
+        public void SetHandlesRound(bool round) {
+            if (borders != null)
+                borders.SetHandlesRound(round);
+        }
+        void SetBorders(bool isOn, bool withHandles = false) {
             if (!UIManager.Instance.inputManager.groupOn) {
                 Events.SetTools(isOn);
                 print("Events.SetTools " + isOn);
@@ -188,6 +219,7 @@ namespace BoardItems
                 }
 
                 borders.Show(isOn);
+                borders.ShowHandles(isOn && withHandles);
             }
         }
 

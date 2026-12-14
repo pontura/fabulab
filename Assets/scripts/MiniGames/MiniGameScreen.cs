@@ -8,8 +8,10 @@ using UnityEngine.UI;
 namespace MiniGames
 {
     // Screen that hosts a minigame. Flow:
-    // 1. Poster: first frame of the intro story (a story of the user), paused + PLAY
-    // 2. Intro: that story plays from its second frame + SKIP INTRO
+    // 1. Poster: the splash story (a story of the user) plays + PLAY. Without one, the first frame of the intro
+    //    story, paused + PLAY
+    // 2. PLAY: the intro story plays (from its second frame if it was the poster) + SKIP INTRO. Without an intro,
+    //    straight to the game
     // 3. The game
     // 4. After losing: game over cutscene (a story of the user) + GAME OVER. After reaching the end of the level:
     //    game win cutscene + YOU WIN. Both go back to the poster when the cutscene ends (or the button is clicked)
@@ -21,10 +23,49 @@ namespace MiniGames
         [SerializeField] RawImage view;
         [Tooltip("Shows the game")]
         [SerializeField] RawImage gameview;
+        [Tooltip("The game played when nothing asks for a mechanic (and the one played now, once one is selected)")]
         [SerializeField] MiniGame miniGame;
+        [Tooltip("The other mechanics of the build (one MiniGame each): SelectGame plays the one of a minigame")]
+        [SerializeField] List<MiniGame> otherGames = new List<MiniGame>();
 
         public MiniGame Game => miniGame;
         public MiniGameStage Stage => stage;
+
+        // Every mechanic of the build
+        public IEnumerable<MiniGame> Games
+        {
+            get
+            {
+                List<MiniGame> all = new List<MiniGame>();
+                if (miniGame != null) all.Add(miniGame);
+                foreach (MiniGame g in otherGames)
+                    if (g != null && !all.Contains(g)) all.Add(g);
+                return all;
+            }
+        }
+
+        // The game of a mechanic (MiniGame.Id). Null: the build has none
+        public MiniGame FindGame(string mechanic)
+        {
+            foreach (MiniGame g in Games)
+                if (g.Id == mechanic) return g;
+            return null;
+        }
+
+        // From now on Game is the one of this mechanic. Only while the screen is closed. False: the build has none
+        public bool SelectGame(string mechanic)
+        {
+            MiniGame found = FindGame(mechanic);
+            if (found == null) return false;
+            if (found == miniGame) return true;
+            if (step != Step.Closed) {
+                Debug.LogError("MiniGameScreen: the mechanic cannot change while the screen is open");
+                return false;
+            }
+            miniGame.Stop();
+            miniGame = found;
+            return true;
+        }
 
         // A picture of what the screen shows now (the poster or a cutscene, or the game). Null when it is closed
         public Texture2D CaptureView()
@@ -57,6 +98,25 @@ namespace MiniGames
         [SerializeField] MiniGamePointsPopup pointsPopupPrefab;
         [Tooltip("Seconds after losing before the final cutscene starts")]
         [SerializeField] float gameOverDelay = 1.5f;
+
+        [Header("Hi-score")]
+        [Tooltip("Optional: shown after each game, saying whether the score beat the best one of the user")]
+        [SerializeField] MinigameUIContainer hiScore;
+        [Tooltip("{0}: the new best score")]
+        [SerializeField] string newHiScoreText = "NEW HI-SCORE! {0}";
+        [Tooltip("{0}: the best score, not beaten")]
+        [SerializeField] string hiScoreText = "HI-SCORE: {0}";
+
+        // The id the best scores of this minigame are saved with (the saved minigame, or the mechanic). Null: the
+        // scores are not saved (ex: the app, the minigame editor)
+        public string ScoreId { get; set; }
+
+        // Called after each game once the best score was checked (and saved, if it was beaten)
+        public event System.Action<HiScoreResult> OnHiScoreChecked;
+
+        string hiScoreMessage;
+        // Each check: an answer of an older one is ignored
+        int hiScoreRequest;
 
         // Used when the user has no characters (same template used to create a new character)
         [SerializeField] string defaultCharacterId = "-On3wQ6Vy9jnpMtTTgWb";
@@ -132,6 +192,8 @@ namespace MiniGames
         void Close()
         {
             step = Step.Closed;
+            hiScoreRequest++;
+            hiScoreMessage = null;
             CancelInvoke();
             StopAllCoroutines();
             miniGame.OnScoreChanged -= OnScoreChanged;
@@ -167,7 +229,10 @@ namespace MiniGames
             }
         }
 
-        // 1. Poster: the first frame of the intro story, paused
+        // The poster is the splash story (else the first frame of the intro, already loaded for PLAY)
+        bool posterIsSplash;
+
+        // 1. Poster: the splash story playing. Without one, the first frame of the intro story, paused
         void ShowPoster()
         {
             SetStep(Step.Poster);
@@ -176,11 +241,20 @@ namespace MiniGames
             stage.Clear();
             stage.ResetBackgroundColor();
 
+            string splashId = miniGame.SplashStoryId;
+            posterIsSplash = MiniGameCutscene.Exists(splashId);
+            if (posterIsSplash) {
+                // It plays once and stays on its last frame until PLAY
+                cutscene.Play(splashId, view, null, ShowCutsceneView);
+                return;
+            }
+            if (!string.IsNullOrEmpty(splashId))
+                Debug.LogWarning("MiniGameScreen: splash story not found: " + splashId);
+
             string storyId = miniGame.IntroStoryId;
             if (MiniGameCutscene.Exists(storyId)) {
-                stage.SetRendering(false);
-                ShowMovieView(true);
-                cutscene.Load(storyId, view);
+                // What was shown stays until the story is ready (no loading panel between the steps)
+                cutscene.Load(storyId, view, ShowCutsceneView);
             } else {
                 // Without an intro story, PLAY is shown over the empty stage and starts the game
                 if (!string.IsNullOrEmpty(storyId))
@@ -190,10 +264,26 @@ namespace MiniGames
             }
         }
 
-        // 2. Intro: plays the story loaded in the poster, from its second keyframe (the first one is the poster,
-        // already seen). A story of one keyframe has nothing more: straight to the game
+        // 2. Intro. After the splash: the intro story from its start, or the game if there is none. Else it plays the
+        // intro loaded in the poster, from its second keyframe (the first one is the poster, already seen). A story of
+        // one keyframe has nothing more: straight to the game
         void StartIntro()
         {
+            if (posterIsSplash) {
+                posterIsSplash = false;
+                string introId = miniGame.IntroStoryId;
+                if (!MiniGameCutscene.Exists(introId)) {
+                    if (!string.IsNullOrEmpty(introId))
+                        Debug.LogWarning("MiniGameScreen: intro story not found: " + introId);
+                    StopCutscene();
+                    StartGame();
+                    return;
+                }
+                SetStep(Step.Intro);
+                // The splash stays shown until the intro is ready
+                cutscene.Play(introId, view, EndIntro, ShowCutsceneView);
+                return;
+            }
             if (!cutscene.IsActive) {
                 StartGame();
                 return;
@@ -216,6 +306,8 @@ namespace MiniGames
         // 3. Game
         void StartGame()
         {
+            hiScoreRequest++;
+            hiScoreMessage = null;
             SetStep(Step.Playing);
             stage.Clear();
             stage.ResetBackgroundColor();
@@ -230,7 +322,56 @@ namespace MiniGames
             // Lost: the score is hidden at once (reaching the end of the level keeps it)
             if (!miniGame.Won && score != null)
                 score.gameObject.SetActive(false);
-            Invoke(nameof(StartOutro), gameOverDelay);
+            CheckHiScore(_score);
+            // A game that already showed its end goes on at once
+            Invoke(nameof(StartOutro), miniGame.FinishedAtOnce ? 0 : gameOverDelay);
+        }
+
+        // Compares the score with the best one saved of the user (read again: it could have changed elsewhere),
+        // saves it if it is better and says so
+        void CheckHiScore(int newScore)
+        {
+            string gameId = ScoreId;
+            if (string.IsNullOrEmpty(gameId)) return;
+            int request = ++hiScoreRequest;
+            MiniGamesData.LoadHiScore(gameId, (ok, previous) => {
+                if (request != hiScoreRequest) return;
+                if (!ok) {
+                    Debug.LogWarning("MiniGameScreen: the best score could not be read, the new one is not saved");
+                    return;
+                }
+                if (previous.HasValue && newScore <= previous.Value) {
+                    ShowHiScore(new HiScoreResult(gameId, newScore, previous, false));
+                    return;
+                }
+                MiniGamesData.SaveHiScore(gameId, newScore, saved => {
+                    if (request != hiScoreRequest) return;
+                    if (!saved) {
+                        // Not saved: the best one is still the previous one (if any)
+                        if (previous.HasValue)
+                            ShowHiScore(new HiScoreResult(gameId, newScore, previous, false));
+                        return;
+                    }
+                    ShowHiScore(new HiScoreResult(gameId, newScore, previous, true));
+                });
+            });
+        }
+
+        void ShowHiScore(HiScoreResult result)
+        {
+            hiScoreMessage = string.Format(result.improved ? newHiScoreText : hiScoreText, result.best);
+            UpdateHiScoreView();
+            OnHiScoreChecked?.Invoke(result);
+        }
+
+        // Shown at the end of the game and in its final cutscene
+        void UpdateHiScoreView()
+        {
+            if (hiScore == null) return;
+            bool show = hiScoreMessage != null && (step == Step.Playing || step == Step.Outro);
+            hiScore.gameObject.SetActive(show);
+            if (show && hiScore.fieldTitle != null)
+                hiScore.fieldTitle.text = hiScoreMessage;
         }
 
         // 4. Final cutscene
@@ -247,10 +388,9 @@ namespace MiniGames
                     Debug.LogWarning("MiniGameScreen: final story not found: " + storyId);
                 return;
             }
-            stage.SetRendering(false);
-            ShowMovieView(true);
-            // When it ends, back to the poster with PLAY (GAME OVER skips it)
-            cutscene.Play(storyId, view, EndOutro);
+            // The game stays shown until the story is ready. When it ends, back to the poster with PLAY
+            // (GAME OVER skips it)
+            cutscene.Play(storyId, view, EndOutro, ShowCutsceneView);
         }
 
         void EndOutro()
@@ -267,6 +407,14 @@ namespace MiniGames
             // The cutscenes add the StoryMaker screen to the back history: back from here goes home
             UIManager.Instance.AddBackTo(UIManager.screenType.Home, true);
             UIManager.Instance.AddBackTo(UIManager.screenType.MiniGame);
+        }
+
+        // The loaded cutscene has its first frame ready: it replaces the game
+        void ShowCutsceneView()
+        {
+            if (step == Step.Closed) return;
+            stage.SetRendering(false);
+            ShowMovieView(true);
         }
 
         // Shows the stories RawImage or the game RawImage
@@ -290,6 +438,7 @@ namespace MiniGames
                 actionLabel.text = text;
             if (score != null)
                 score.gameObject.SetActive(step == Step.Playing || (step == Step.Outro && miniGame.Won));
+            UpdateHiScoreView();
         }
 
         void OnPointsWon(int points, Vector3 worldPosition)
@@ -329,6 +478,28 @@ namespace MiniGames
         {
             if (step != Step.Closed && stage != null)
                 stage.Close();
+        }
+    }
+
+    // How a game went against the best score of the user
+    public class HiScoreResult
+    {
+        public string game;
+        public int score;
+        // The best one before this game (null: there was none)
+        public int? previous;
+        // The score is the new best one (saved)
+        public bool improved;
+        // The best one now
+        public int best;
+
+        public HiScoreResult(string game, int score, int? previous, bool improved)
+        {
+            this.game = game;
+            this.score = score;
+            this.previous = previous;
+            this.improved = improved;
+            best = improved || !previous.HasValue ? score : previous.Value;
         }
     }
 }

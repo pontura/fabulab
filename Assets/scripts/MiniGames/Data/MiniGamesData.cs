@@ -18,7 +18,10 @@ namespace MiniGames
     {
         public const string Folder = "minigames";
 
-        static string Uid => Data.Instance.userData.userDataInDatabase.uid;
+        // An exception in the code that handles what was read (the web players tell the page, instead of loading forever)
+        public static event Action<Exception> OnError;
+
+        static string Uid =>Data.Instance.userData.userDataInDatabase.uid;
 
         public static bool IsOwn(MiniGameMetaData meta) {
             return meta != null && !string.IsNullOrEmpty(meta.id) && !string.IsNullOrEmpty(Uid) && meta.userID == Uid;
@@ -151,6 +154,48 @@ namespace MiniGames
             });
         }
 
+        // The best score of each user in each minigame: minigameScores/{gameId}/{uid} = { score, timestamp }
+        public const string ScoresFolder = "minigameScores";
+
+        // The best score of the signed in user in a minigame. ok false: it could not be read (nothing must be
+        // overwritten then). best null: the user has none yet
+        public static void LoadHiScore(string gameId, Action<bool, int?> onDone) {
+            string uid = Uid;
+            if (string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(gameId)) {
+                onDone(false, null);
+                return;
+            }
+            string path = ScoresFolder + "/" + gameId + "/" + uid + "/score";
+            FirebaseDatabase.DefaultInstance.GetReference(path).GetValueAsync().ContinueWithOnMainThread(task => {
+                if (task.IsFaulted || task.IsCanceled) {
+                    Debug.LogError("[MiniGamesData] GET " + path + " failed: " + task.Exception);
+                    onDone(false, null);
+                    return;
+                }
+                int? best = null;
+                object value = task.Result.Value;
+                if (value != null) {
+                    try {
+                        best = Convert.ToInt32(value);
+                    } catch (Exception e) {
+                        Debug.LogError("[MiniGamesData] Invalid score in " + path + ": " + e.Message);
+                    }
+                }
+                onDone(true, best);
+            });
+        }
+
+        // Saves the best score of the signed in user in a minigame (whoever calls it checked that it is better)
+        public static void SaveHiScore(string gameId, int score, Action<bool> onDone) {
+            string uid = Uid;
+            if (string.IsNullOrEmpty(uid) || string.IsNullOrEmpty(gameId)) {
+                onDone(false);
+                return;
+            }
+            string json = JsonConvert.SerializeObject(new { score, timestamp = DateTime.UtcNow.ToString("o") });
+            Write("PUT", ScoresFolder + "/" + gameId + "/" + uid, json, onDone);
+        }
+
         // The thumbnail of a minigame
         public static void LoadThumb(MiniGameMetaData meta, Action<Texture2D> onDone) {
             Data.Instance.cacheData.LoadImage(Folder, meta.id, onDone, meta.timestamp, meta.userID);
@@ -163,7 +208,13 @@ namespace MiniGames
                     Debug.LogError("[MiniGamesData] GET " + path + " failed: " + task.Exception);
                 else
                     json = task.Result.GetRawJsonValue();
-                onDone(json);
+                // An exception here would stay inside the task, never logged: whoever waits for it would wait forever
+                try {
+                    onDone(json);
+                } catch (Exception e) {
+                    Debug.LogError("[MiniGamesData] Error after reading " + path + ": " + e);
+                    OnError?.Invoke(e);
+                }
             });
         }
 

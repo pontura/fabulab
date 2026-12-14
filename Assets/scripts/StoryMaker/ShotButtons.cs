@@ -18,25 +18,22 @@ namespace Yaguar.StoryMaker.Editor
 
         Animation anim;
         bool opened;
-        public void SetFirstFrame(bool isFirstFrame)
+        // Any frame can be deleted (the first one too) while the story has 2 or more
+        void UpdateDeleteButton()
         {
-            deleteBtn.gameObject.SetActive(!isFirstFrame);            
+            deleteBtn.gameObject.SetActive(ScenesManager.Instance.Scenes.Count >= 2);
         }
-        
+
         public void Show(bool isOn)
         {
             if(isOn)
-            {
-                int frame = ScenesManager.Instance.currentSceneId;
-                SetFirstFrame(frame <2);
-            }
+                UpdateDeleteButton();
             panel.SetActive(isOn);
         }
         public void OnMarkerUpdated(float timer_pos)
         {
             if(opened) return;
-            int frame = ScenesManager.Instance.currentSceneId;
-                SetFirstFrame(frame <2);
+            UpdateDeleteButton();
             if(anim == null)
                 anim = GetComponent<Animation>();
             anim.Play();
@@ -46,11 +43,13 @@ namespace Yaguar.StoryMaker.Editor
         {
             filmMakerManager.New();
             shotSubButtons.Reset();
+            UpdateDeleteButton();
         }
          public void DeleteShot()
         {
             filmMakerManager.Delete();
             shotSubButtons.Reset();
+            UpdateDeleteButton();
         }
         public void DurationBtnClicked()
         {

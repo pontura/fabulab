@@ -12,7 +12,6 @@ namespace UI.MainApp.Home.User
         protected override void Start()
         {
             base.Start();
-            minIndex = 1;
             Cancel();
             Events.UseOthersCharacter += UseOthersCharacter;
             StoryMakerEvents.OnStoryChanged += RefreshUsedCharacters;
@@ -60,6 +59,8 @@ namespace UI.MainApp.Home.User
             return Data.Instance.charactersData.GetMeta(id);
         }
 
+        protected override MetadataTypes? ThumbType => MetadataTypes.characters;
+
         public override void OpenWork(string id)
         {
             SOAvatarData data = new SOAvatarData();
@@ -100,26 +101,6 @@ namespace UI.MainApp.Home.User
             GetComponent<AddNew>().Show(false, null);
             Cancel();
             UseOthersWork(id);
-        }
-
-        protected override void LoadImage(int index, ItemSelectorBtn isb) {
-            CharacterMetaData chMD = Data.Instance.charactersData.charactersMetaData.Find(x => x.id == isb.Id);
-            if (chMD != null) {
-                downloading.Add(index);
-                Debug.Log($"$ DownloadTexture index: {index} Id: {chMD.id}");
-                Data.Instance.cacheData.LoadImage(BoardItems.BoardData.MetadataTypes.characters.ToString(), chMD.id, (tex) => {
-                    downloading.Remove(index);
-                    isb.SetSprite(tex);
-                    imageCache[index] = tex;
-                    Debug.Log($"ImageCache: {imageCache.Count}");
-                    if (!firstImageCache && imageCache.Count >= (cacheSize - cacheExtraItemsCount)) {
-                        firstImageCache = true;
-                        Events.OnLoading(false);
-                    }
-                }, chMD.timestamp, chMD.userID);
-            } else {
-                Debug.LogError("Couldn´t find Film Metadata with ID " + isb.Id);
-            }
         }
     }
 

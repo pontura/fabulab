@@ -212,12 +212,11 @@ namespace BoardItems
                 //Debug.Log($"OnDataReceived  id: {id}, data: {data} isPatch:{isPatch}");
                 FilmData cmd = filmsData.Find(x => x.id == id);
                 if (cmd != null) {
-                    if (isPatch) {
+                    // Updated in place: the list (and whoever holds it) keeps the same object
+                    if (isPatch)
                         StreamPatch.ApplyTo(cmd, data);
-                    } else {
-                        cmd = Newtonsoft.Json.JsonConvert.DeserializeObject<FilmData>(data);
-                        cmd.id = id;
-                    }
+                    else
+                        StreamPatch.Replace(cmd, data, typeof(ServerFilmData));
 
                     FirebaseStoryMakerDBManager.Instance.DownloadTexture(MetadataTypes.stories.ToString(), cmd.id, (tex) => {
                         cmd.thumb = tex;
@@ -230,6 +229,9 @@ namespace BoardItems
                     Data.Instance.cacheData.RemoveFilmCache(cmd.id);
                     
                 } else {
+                    // Some fields of an item that is not in the list: they are not a whole item
+                    if (isPatch)
+                        return;
                     cmd = Newtonsoft.Json.JsonConvert.DeserializeObject<FilmData>(data);
                     cmd.id = id;
 

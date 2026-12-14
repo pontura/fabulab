@@ -78,7 +78,7 @@ export function AuthScreen({ onSignedUp, onClose, reason, initialMode = 'login' 
         </svg>
       </button>
 
-      <img className="logo" src={asset('images/logo.png')} alt="Fabulab" />
+      <img className="logo" src={asset('images/logo-orange.png')} alt="Fabulab" />
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {reason && <p className="auth-reason">{reason}</p>}

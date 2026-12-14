@@ -9,8 +9,6 @@ namespace Yaguar.StoryMaker.Editor
         [SerializeField] GameObject prop_to_instantiate;
         [field: SerializeField] public SceneObjectManager objectManager { private set; get; }
 
-        public BordersCreator Borders { private set; get; }
-
         public override void OnInit() {
 
 
@@ -98,12 +96,7 @@ namespace Yaguar.StoryMaker.Editor
             //Events.ShowSoButtons(Scenario.Instance.cam.WorldToScreenPoint(gameObject.transform.localPosition), data);
             if (Mathf.Approximately(initDragPos.x, transform.localPosition.x) &&
                Mathf.Approximately(initDragPos.y, transform.localPosition.y)) {
-                StoryMakerEvents.ShowSoButtons(Input.mousePosition, data);
-                if (Borders == null) {
-                    Borders = gameObject.AddComponent<BordersCreator>();
-                    Borders.Init(GetComponent<BoxCollider2D>());
-                }
-                Borders.Show(true);
+                OnClickedWithoutMoving();
             }
             if (Vector2.Distance(initDragPos, transform.position) < MIN_DISTANCE) {
                 data.pos = new V3(initDragPos.x, initDragPos.y, data.pos.z);

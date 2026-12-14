@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 // Cards added each time "Ver más" is pressed
 const PAGE_SIZE = 30
@@ -15,11 +15,14 @@ interface Props<T> {
   // The works of the user ("Mis ..."): in a box of another color, with smaller cards, one row only until
   // "Ver más" is pressed
   own?: boolean
+  // The search of the tab: only the items it accepts are shown. Undefined: all of them
+  filter?: (item: T) => boolean
 }
 
 // A titled grid of cards loaded from the database, with placeholders while loading and "Ver más"
-export function CardSection<T>({ title, load, getKey, renderCard, emptyMessage, firstCard, own }: Props<T>) {
-  const [items, setItems] = useState<T[] | null>(null)
+export function CardSection<T>({ title, load, getKey, renderCard, emptyMessage, firstCard, own, filter }: Props<T>) {
+  const [loaded, setLoaded] = useState<T[] | null>(null)
+  const items = useMemo(() => (loaded && filter ? loaded.filter(filter) : loaded), [loaded, filter])
   const [error, setError] = useState(false)
   const [visible, setVisible] = useState(PAGE_SIZE)
   // own: all the rows shown ("Ver más")
@@ -35,7 +38,7 @@ export function CardSection<T>({ title, load, getKey, renderCard, emptyMessage, 
   useEffect(() => {
     let current = true
     load()
-      .then((result) => current && setItems(result))
+      .then((result) => current && setLoaded(result))
       .catch((e) => {
         console.error(`Could not load "${title}"`, e)
         if (current) setError(true)
@@ -70,7 +73,11 @@ export function CardSection<T>({ title, load, getKey, renderCard, emptyMessage, 
         </div>
       )}
 
-      {items && items.length === 0 && !firstCard && <p className="section-message">{emptyMessage}</p>}
+      {items && items.length === 0 && !firstCard && (
+        <p className="section-message">
+          {filter && loaded && loaded.length > 0 ? 'Nada coincide con la búsqueda.' : emptyMessage}
+        </p>
+      )}
 
       {items && (items.length > 0 || firstCard) && (
         <>

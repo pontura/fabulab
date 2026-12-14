@@ -8,13 +8,18 @@ using UnityEngine;
 namespace MiniGames.Editing
 {
     // What can be chosen for each part of a minigame
-    public enum MiniGameOptionKind { Background, Character, Object, Story }
+    // Figure: a character or an object (each option says which one it is)
+    public enum MiniGameOptionKind { Background, Character, Object, Story, Figure }
 
     // A work that can be chosen: of the user, or public of another user
     public class MiniGameOption
     {
+        // What it is (never Figure)
+        public MiniGameOptionKind kind;
         public string id;
         public string name;
+        // To filter them (SearchBar)
+        public List<string> tags;
         public string userID;
         public string timestamp;
         public bool isOwn;
@@ -35,6 +40,7 @@ namespace MiniGames.Editing
                 case MiniGameOptionKind.Character: return Characters();
                 case MiniGameOptionKind.Story: return Stories();
                 case MiniGameOptionKind.Background: return Objects(SObjectData.types.background, false);
+                case MiniGameOptionKind.Figure: return Characters().Concat(Objects(SObjectData.types.generic, false)).ToList();
                 default: return Objects(SObjectData.types.generic, false);
             }
         }
@@ -44,6 +50,8 @@ namespace MiniGames.Editing
         public static MiniGameOption Find(MiniGameOptionKind kind, string id) {
             if (string.IsNullOrEmpty(id))
                 return null;
+            if (kind == MiniGameOptionKind.Figure)
+                kind = Data.Instance.charactersData.GetMeta(id) != null ? MiniGameOptionKind.Character : MiniGameOptionKind.Object;
             return Get(kind).Find(o => o.id == id) ?? Unlisted(kind, id);
         }
 
@@ -57,9 +65,9 @@ namespace MiniGames.Editing
                 CharacterMetaData meta = kind == MiniGameOptionKind.Character
                     ? Data.Instance.charactersData.GetMeta(id)
                     : Data.Instance.sObjectsData.GetMeta(id);
-                if (meta != null) return ToOptions(new[] { meta }, meta.userID == Uid, folder).First();
+                if (meta != null) return ToOptions(new[] { meta }, meta.userID == Uid, folder, kind).First();
             }
-            return new MiniGameOption { id = id, name = "", folder = folder, userID = Owner(kind, id) };
+            return new MiniGameOption { kind = kind, id = id, name = "", folder = folder, userID = Owner(kind, id) };
         }
 
         public static void LoadThumb(MiniGameOption option, Action<Texture2D> onDone) {
@@ -99,7 +107,8 @@ namespace MiniGames.Editing
             IEnumerable<CharacterMetaData> own = data.userCharactersMetaData ?? new List<CharacterMetaData>();
             IEnumerable<CharacterMetaData> others = (data.charactersMetaData ?? new List<CharacterMetaData>())
                 .Where(m => m.isPublic && m.userID != Uid).OrderByDescending(m => m.likes);
-            return ToOptions(own, true, folder).Concat(ToOptions(others, false, folder)).ToList();
+            return ToOptions(own, true, folder, MiniGameOptionKind.Character)
+                .Concat(ToOptions(others, false, folder, MiniGameOptionKind.Character)).ToList();
         }
 
         static List<MiniGameOption> Objects(SObjectData.types type, bool onlyTagged) {
@@ -109,7 +118,8 @@ namespace MiniGames.Editing
             IEnumerable<PropMetaData> own = (data.userMetaData ?? new List<PropMetaData>()).Where(Fits);
             IEnumerable<PropMetaData> others = (data.metaData ?? new List<PropMetaData>())
                 .Where(m => Fits(m) && m.isPublic && m.userID != Uid).OrderByDescending(m => m.likes);
-            return ToOptions(own, true, folder).Concat(ToOptions(others, false, folder)).ToList();
+            MiniGameOptionKind kind = type == SObjectData.types.background ? MiniGameOptionKind.Background : MiniGameOptionKind.Object;
+            return ToOptions(own, true, folder, kind).Concat(ToOptions(others, false, folder, kind)).ToList();
         }
 
         static List<MiniGameOption> Stories() {
@@ -121,16 +131,18 @@ namespace MiniGames.Editing
             return own.Select(f => FromFilm(f, true, folder)).Concat(others.Select(f => FromFilm(f, false, folder))).ToList();
         }
 
-        static IEnumerable<MiniGameOption> ToOptions<T>(IEnumerable<T> metas, bool isOwn, string folder) where T : CharacterMetaData {
+        static IEnumerable<MiniGameOption> ToOptions<T>(IEnumerable<T> metas, bool isOwn, string folder, MiniGameOptionKind kind) where T : CharacterMetaData {
             return metas.Select(m => new MiniGameOption {
-                id = m.id, name = m.name ?? "", userID = isOwn ? Uid : m.userID, timestamp = m.timestamp,
+                kind = kind,
+                id = m.id, name = m.name ?? "", tags = m.tags, userID = isOwn ? Uid : m.userID, timestamp = m.timestamp,
                 isOwn = isOwn, folder = folder, thumb = m.thumb
             });
         }
 
         static MiniGameOption FromFilm(FilmData f, bool isOwn, string folder) {
             return new MiniGameOption {
-                id = f.id, name = f.name ?? "", userID = isOwn ? Uid : f.userID, timestamp = f.timestamp,
+                kind = MiniGameOptionKind.Story,
+                id = f.id, name = f.name ?? "", tags = f.tags, userID = isOwn ? Uid : f.userID, timestamp = f.timestamp,
                 isOwn = isOwn, folder = folder, thumb = f.thumb
             };
         }

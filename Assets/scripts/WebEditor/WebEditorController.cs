@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using BoardItems.BoardData;
+using MiniGames;
 using MiniGames.Editing;
 using Newtonsoft.Json;
 using UI;
@@ -15,14 +16,19 @@ namespace WebEditor
     // app it opens one editor, given by the page URL:
     //   ?type=story|character|object|background        what to edit
     //   &id=<id>                                         edit that work of the user; without id, create a new one
+    //   ?type=storygame&id=<game id>                     play a story game (games/{id}, ex: como_termina)
+    //   ?game=<minigame id or mechanic>                  play a minigame: WebMiniGamesController takes over (the
+    //                                                    minigames are played in this same build)
     // The user is the one signed in in the web page (FirebaseRestHostSession). When the app goes back to its home
     // (back button, or after saving) the editor is over and the page is told so.
     // Messages to the page (WebEditorBridge): loading, opened, closed, error
     public class WebEditorController : MonoBehaviour
     {
-        public enum WorkType { story, character, @object, background, minigame }
+        // playminigame: only to test in the Unity editor (the web asks for it with ?game=)
+        public enum WorkType { story, character, @object, background, minigame, storygame, playminigame }
 
-        [Tooltip("Used when the URL has no type (to test in the Unity editor)")]
+        [Tooltip("Used when the URL has no type (to test in the Unity editor). Play Minigame: plays Default Id " +
+                 "(ex: shooter, or the id of a saved minigame) as the web does with ?game=")]
         [SerializeField] WorkType defaultType = WorkType.character;
         [Tooltip("Used when the URL has no type (to test in the Unity editor). Empty: create a new one")]
         [SerializeField] string defaultId;
@@ -34,10 +40,31 @@ namespace WebEditor
 
         void Awake() {
             Events.ShowScreen += OnShowScreen;
+            MiniGamesData.OnError += OnDataError;
+        }
+
+        // Only while opening a minigame to edit (the minigame player has its own)
+        void OnDataError(Exception e) {
+            if (enabled && type == WorkType.minigame && !closed)
+                Fail(e.GetType().Name + ": " + e.Message);
         }
 
         void Start() {
             string typeParam = GetUrlParameter("type");
+            // The minigames are played in this build too
+            string game = GetUrlParameter("game");
+            if (game != null) {
+                PlayMiniGame(game);
+                return;
+            }
+#if UNITY_EDITOR
+            // Only to test in the Unity editor: a build never plays a minigame unless the page asks for it
+            if (string.IsNullOrEmpty(typeParam) && defaultType == WorkType.playminigame) {
+                PlayMiniGame(defaultId ?? "");
+                return;
+            }
+#endif
+            Debug.Log("[WebEditor] Start type=" + (typeParam ?? "(none)") + " url=" + Application.absoluteURL);
             if (string.IsNullOrEmpty(typeParam)) {
                 type = defaultType;
                 id = defaultId;
@@ -47,6 +74,10 @@ namespace WebEditor
                     return;
                 }
                 id = GetUrlParameter("id");
+                if (type == WorkType.playminigame) {
+                    PlayMiniGame(id ?? "");
+                    return;
+                }
             }
 
             if (FirebaseAuthManager.Instance != null)
@@ -54,8 +85,18 @@ namespace WebEditor
             WebEditorBridge.Notify("loading", Payload());
         }
 
+        // Not an editor: the minigames take over (their own messages to the page, WebMiniGamesBridge)
+        void PlayMiniGame(string game) {
+            Debug.Log("[WebEditor] Playing minigame: " + game);
+            Events.ShowScreen -= OnShowScreen;
+            WebMiniGames.WebMiniGamesController player = gameObject.AddComponent<WebMiniGames.WebMiniGamesController>();
+            player.Asked = game;
+            enabled = false;
+        }
+
         void OnDestroy() {
             Events.ShowScreen -= OnShowScreen;
+            MiniGamesData.OnError -= OnDataError;
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
         }
@@ -107,6 +148,10 @@ namespace WebEditor
             yield return null;
             if (type == WorkType.minigame) {
                 OpenMiniGame();
+                yield break;
+            }
+            if (type == WorkType.storygame) {
+                yield return OpenStoryGame();
                 yield break;
             }
             // The home does not wait for the objects of the users: an object or background to edit needs them
@@ -180,11 +225,68 @@ namespace WebEditor
                 return;
             }
             editor.Open(id, found => {
-                if (found)
+                if (found) {
                     WebEditorBridge.Notify("opened", Payload());
-                else
-                    Fail("Minigame not found: " + id);
+                    return;
+                }
+                // The id of a mechanic (ex: fallingassets): its original of Fabulab
+                MiniGamesData.FindOfficial(id, official => {
+                    if (official == null) {
+                        Fail("Minigame not found: " + id + ". If it is a mechanic, it has no official minigame yet: play it"
+                            + " (Default Type = Play Minigame) and upload it (click derecho > Subir como minijuego oficial)");
+                        return;
+                    }
+                    editor.Open(official.id, foundOfficial => {
+                        if (foundOfficial)
+                            WebEditorBridge.Notify("opened", Payload());
+                        else
+                            Fail("Minigame not found: " + official.id);
+                    });
+                });
             });
+        }
+
+        // Seconds the games and the stories are waited for, at most
+        const float MaxDataWait = 30;
+
+        // ?type=storygame&id=<game id>: the same as pressing the game in the home of the app
+        // (AllStoriesScreen.OnGameClicked): the game is set as the active one and its first template story is opened.
+        // The StoryMaker then shows the game (GameSelector) and its flow goes on as in the app
+        IEnumerator OpenStoryGame() {
+            GamesManager games = Data.Instance.gamesManager;
+            float waited = 0;
+            while (!games.done && waited < MaxDataWait) {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            GameData game = games.GetGame(id);
+            if (game == null || game.ids == null || game.ids.Count == 0) {
+                Fail("Story game not found: " + id);
+                yield break;
+            }
+            string storyId = game.ids[0].id;
+            // The template stories are public stories: their metadata may still be loading
+            while (!Data.Instance.scenesData.filmsData.Exists(x => x.id == storyId) && waited < MaxDataWait) {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            if (!Data.Instance.scenesData.filmsData.Exists(x => x.id == storyId)) {
+                Fail("Story of the game not found: " + storyId);
+                yield break;
+            }
+
+            games.OnSetActiveGame(game.id);
+            // As AllStoriesScreen.LoadingDone
+            Events.OnLoading(true);
+            UIManager.Instance.boardUI.SetEditingType(BoardUI.editingTypes.NONE);
+            Events.ShowScreen(UIManager.screenType.StoryMaker);
+            UIManager.Instance.AddBackTo(UIManager.screenType.StoryMaker, true);
+            Data.Instance.scenesData.LoadFilm(storyId);
+            yield return null;
+            yield return null;
+            StoryMakerEvents.EnableStoryEdition(games.IsEditing());
+            StoryMakerEvents.EnableInputManager(games.IsEditing());
+            WebEditorBridge.Notify("opened", Payload());
         }
 
         IEnumerator EditStory(bool own) {

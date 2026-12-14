@@ -83,6 +83,7 @@ namespace UI.MainApp.Home.User
             ItemSelectorBtn go = Instantiate(workBtn_prefab, worksContainer);
             go.Init(fd.id, null);
             go.GetComponent<ItemSelectorStory>().SetContent(fd, this, false);
+            go.SetThumb(fd);
         }
         protected override void OnFilmMetadataAdded(FilmData fd) {
             Debug.Log("% AllStoriesScreen OnFilmMetadataAdded");
@@ -98,9 +99,7 @@ namespace UI.MainApp.Home.User
                     lastAdded.SetSiblingIndex(index + 1);
                 }
             }
-            if (firstImageCache) {
-                ResetCache();
-            }
+            RefreshThumbs();
         }
         protected override void OnFilmMetadataUpdated(FilmData fd) {
             Debug.Log("% AllStoriesScreen OnFilmMetadataUpdated " + gameObject.name);
@@ -109,17 +108,17 @@ namespace UI.MainApp.Home.User
             if (btn != null) {
                 if (!fd.isPublic) {
                     Destroy(btn.gameObject);
-                    Invoke(nameof(ResetAndSetScroll),Time.deltaTime * 3);
+                    RefreshThumbs();
                 } else {
                     btn.Init(fd.id,null);
                     btn.SetContent(fd, this, false);
-                    //btn.transform.SetAsFirstSibling();
-                    ResetAndSetScroll();
+                    btn.SetThumb(fd);
+                    RefreshThumbs();
                 }
             } else {
                 if (fd.isPublic) {
                     AddFilmMetadata(fd);
-                    ResetAndSetScroll();
+                    RefreshThumbs();
                 }
             }
         }

@@ -16,6 +16,7 @@ namespace UI
         [SerializeField] GameObject presetsDragAndDropToggleGO;
         [SerializeField] ToggleButton snapToggle;
         [SerializeField] GameObject deleteAll;
+        [SerializeField] GameObject paintButton;
         [SerializeField] GameObject undo;
 
         public bool isPreset;
@@ -28,6 +29,7 @@ namespace UI
         }
         public void SetOff()
         {
+            paintButton.gameObject.SetActive(false);
             deleteAll.gameObject.SetActive(false);
             snapToggle.Show(false);
             Events.ShowUndo(false); 
@@ -36,6 +38,7 @@ namespace UI
         public void Init()
         {
             adminSavePreset.SetActive(false);
+            paintButton.gameObject.SetActive(true);
             deleteAll.gameObject.SetActive(true);
 
             if (Data.Instance.sObjectsData.Type == BoardItems.BoardData.SObjectData.types.generic)

@@ -12,7 +12,7 @@ interface Props {
 }
 
 export function isLikeKind(folder: ImageFolder): folder is LikeKind {
-  return folder === 'stories' || folder === 'characters' || folder === 'so'
+  return folder === 'stories' || folder === 'characters' || folder === 'so' || folder === 'minigames'
 }
 
 // The likes of a work: likes it, or takes the like back (once per user). On a card (bottom right of its picture) or

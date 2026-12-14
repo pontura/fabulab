@@ -24,7 +24,6 @@ namespace Yaguar.StoryMaker.Editor
         [SerializeField] Toggle toggleTransition;
         [SerializeField] GameObject durationBtn;
         [SerializeField] Timeline timeline;
-        [SerializeField, FormerlySerializedAs("videoPlayerFabulab")] VideoPlayer videoPlayer;
         [SerializeField] GameSelector gameSelector;
         [SerializeField] CamerasEditorUI camerasEditorUI;
         [SerializeField] ScenarioCameraManager scenarioCameraManager;
@@ -98,7 +97,6 @@ namespace Yaguar.StoryMaker.Editor
             deleteButton.gameObject.SetActive(enable);
             newButton.gameObject.SetActive(enable);
             toggleTransition.gameObject.SetActive(enable);
-            videoPlayer.Show(!enable);
             durationBtn.gameObject.SetActive(enable);
 
             scenarioCameraManager.Init(enable);
@@ -181,10 +179,10 @@ namespace Yaguar.StoryMaker.Editor
             timeline.Refresh();
         }
 
-        // Deletes the current keyframe
+        // Deletes the current keyframe (any one, the first too), while the story has another one
         public void Delete()
         {
-            if (playback.IsPlaying)
+            if (playback.IsPlaying || scenesManager.Scenes.Count < 2)
                 return;
 
             if (Scenario.Instance != null)

@@ -1,0 +1,242 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5822350302075778417
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7285103897703712725}
+  - component: {fileID: 3396658598134617239}
+  m_Layer: 0
+  m_Name: runner
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7285103897703712725
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5822350302075778417}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3396658598134617239
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5822350302075778417}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c94612eaf0305694cb1ad64c9a413342, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Runner.RunnerMiniGame
+  id: 
+  officialName: 
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  introStoryId: -P5lxOH-9VyTxdOLWYX4
+  outroStoryId: -P5m-EPFCZV_X9okr9qa
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  lanes:
+    count: 4
+    bottomY: -3.5
+    topY: 1
+    nearScale: 1
+    farScale: 0.8
+    baseSortingOrder: 100
+    sortingOrderStep: 10
+  swipe:
+    threshold: 0.05
+  obstacles:
+    characters:
+    - characterId: -P5lvfu-fYeAPSsWDaui
+      objectId: 
+      scale: 1
+    - characterId: -P56h0vsCih_mgZJVFJp
+      objectId: 
+      scale: 1
+    - characterId: -P56fB0-DJmK4pvtGZ_4
+      objectId: 
+      scale: 1
+    - characterId: -P4y2wlN5QX3Tq80V_Ts
+      objectId: 
+      scale: 1
+    - characterId: -OzTAZlVU7tM5pBIoFup
+      objectId: 
+      scale: 1
+    - characterId: -OwTurV-CD8tw_TcLfhU
+      objectId: 
+      scale: 1
+    - characterId: -OzbUsLFIJ7grSqNiud2
+      objectId: 
+      scale: 1
+    charactersFaceLeft: 1
+    maxPoolSize: 16
+    scale: 1
+    charactersScale: 1
+    objectsScale: 1
+    offsetY: 0
+    laneOffsetX: 0.6
+    minSpacing: 4
+    maxSpacing: 8
+    maxPerWave: 2
+    firstWaveDistance: 3
+    margin: 2
+    pieceHitFactor: 0.85
+    placeholderColor: {r: 0.9, g: 0.45, b: 0.35, a: 1}
+    grabbableId: 
+    grabbableChance: 1
+    grabbableMinSpacing: 1.5
+    grabbableMaxSpacing: 3
+    grabbableClearance: 1.5
+  obstacleCharacterSlots: 4
+  obstacleObjectSlots: 4
+  background:
+    vertical: 0
+    backgroundId: -P07i8BsA2lT6d2hmrmc
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 1
+    y: 0
+    scale: 0.2
+    sortingOrder: -300
+    useBackgroundColor: 1
+  parallax:
+    objectIds:
+    - -P5mF6l7EUKIfXrRsLMg
+    - -P5mF9CNa1uEtOvLvKgU
+    - -P5mFE4s-lTQvyTWAZv_
+    speedFactor: 0.5
+    y: 2.5
+    scale: 0.1
+    spacing: 5
+    sortingOrder: -200
+  characterX: -2
+  playerScale: 1
+  startLane: 1
+  laneChangeDuration: 0.18
+  startSpeed: 6
+  maxSpeed: 18
+  acceleration: 0.2
+  runAfterSeconds: 2
+  levelDuration: 0
+  charactersSpeed: 2
+  objectsSpeed: 2
+  preRunAnim: pre_run
+  runAnim: run_right
+  dashAnim: dash
+  crashAnim: crash
+  playerHitAnim: 
+  characterHitAnim: 
+  characterDashedAnim: 
+  othersOnCrashAnim: 
+  dashDuration: 0.6
+  dashSpeed: 25
+  dashForwardX: 1.2
+  pieceHitFactor: 0.85
+  pointsHeight: 2.5
+  showLaneGuides: 1
+  guideOffsetY: 0
+  laneFill: 0.9
+  lanePresets:
+  - name: "Cl\xE1sico"
+    evenLaneColor: {r: 0, g: 0, b: 0, a: 0.101960786}
+    oddLaneColor: {r: 1, g: 1, b: 1, a: 0.101960786}
+    separationColor: {r: 1, g: 1, b: 1, a: 0}
+  - name: Claro
+    evenLaneColor: {r: 0.97, g: 0.97, b: 0.97, a: 0.14901961}
+    oddLaneColor: {r: 0.97, g: 0.97, b: 0.97, a: 0.29803923}
+    separationColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.29803923}
+  - name: Oscuro
+    evenLaneColor: {r: 0.20000002, g: 0.20000002, b: 0.20000002, a: 0.14901961}
+    oddLaneColor: {r: 0.20000002, g: 0.20000002, b: 0.20000002, a: 0.29803923}
+    separationColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.29803923}
+  - name: Pasto
+    evenLaneColor: {r: 0.41960785, g: 0.52156866, b: 0.3529412, a: 0.2}
+    oddLaneColor: {r: 0.5568628, g: 0.65882355, b: 0.49411765, a: 0.2}
+    separationColor: {r: 0.22313888, g: 0.277, b: 0.1872315, a: 0.2}
+  - name: Vereda
+    evenLaneColor: {r: 0.92941177, g: 0.6745098, b: 0.53333336, a: 0.8}
+    oddLaneColor: {r: 0.7, g: 0.7, b: 0.7, a: 0.8}
+    separationColor: {r: 0.497, g: 0.497, b: 0.497, a: 0.5019608}
+  - name: Tierra
+    evenLaneColor: {r: 0.49019608, g: 0.30980393, b: 0.1764706, a: 0.8509804}
+    oddLaneColor: {r: 0.61960787, g: 0.4117647, b: 0.2509804, a: 0.8509804}
+    separationColor: {r: 0.4433962, g: 0.29312652, b: 0.17359379, a: 0.8509804}
+  - name: Arena
+    evenLaneColor: {r: 0.9333334, g: 0.73333335, b: 0.18431373, a: 0.8509804}
+    oddLaneColor: {r: 0.93333334, g: 0.8184454, b: 0.50306666, a: 0.8509804}
+    separationColor: {r: 0.791, g: 0.6215, b: 0.15620585, a: 0.8509804}
+  - name: Hielo
+    evenLaneColor: {r: 0.46274513, g: 0.68235296, b: 0.73333335, a: 0.8509804}
+    oddLaneColor: {r: 0.82745105, g: 0.87843144, b: 0.909804, a: 0.8509804}
+    separationColor: {r: 0.82745105, g: 0.87843144, b: 0.909804, a: 0.5019608}
+  - name: Ruta
+    evenLaneColor: {r: 0.3, g: 0.3, b: 0.3, a: 0.6}
+    oddLaneColor: {r: 0.2, g: 0.2, b: 0.2, a: 0.6}
+    separationColor: {r: 0.82745105, g: 0.87843144, b: 0.909804, a: 0.6}
+  - name: Barro
+    evenLaneColor: {r: 0.49019608, g: 0.30980393, b: 0.1764706, a: 0.8509804}
+    oddLaneColor: {r: 0.41799998, g: 0.26437607, b: 0.1500513, a: 0.8509804}
+    separationColor: {r: 0.33, g: 0.20856002, b: 0.11880001, a: 0.8509804}
+  - name: Circo
+    evenLaneColor: {r: 0.23529413, g: 0.45882356, b: 0.7411765, a: 0.9019608}
+    oddLaneColor: {r: 0.7294118, g: 0.21960786, b: 0.24313727, a: 0.9019608}
+    separationColor: {r: 0.9333334, g: 0.73333335, b: 0.18431373, a: 0.9019608}
+  - name: Alfombra Roja
+    evenLaneColor: {r: 0.7294118, g: 0.21960786, b: 0.24313727, a: 0.9019608}
+    oddLaneColor: {r: 0.7294118, g: 0.21960786, b: 0.24313727, a: 0.9019608}
+    separationColor: {r: 0.9333334, g: 0.73333335, b: 0.18431373, a: 0.9019608}
+  - name: Atletismo
+    evenLaneColor: {r: 0.773, g: 0.34785, b: 0.36747217, a: 0.8}
+    oddLaneColor: {r: 0.77254903, g: 0.2850706, b: 0.30763897, a: 0.8}
+    separationColor: {r: 0.97, g: 0.97, b: 0.97, a: 0.8}
+  - name: Chicle
+    evenLaneColor: {r: 0.91764706, g: 0.45490196, b: 0.7019608, a: 0.9019608}
+    oddLaneColor: {r: 0.91764706, g: 0.41294116, b: 0.6824028, a: 0.9019608}
+    separationColor: {r: 0.91764706, g: 0.74237645, b: 0.8359532, a: 0.8}
+  - name: Halloween
+    evenLaneColor: {r: 0.33490384, g: 0.26221153, b: 0.405, a: 0.9019608}
+    oddLaneColor: {r: 0.5058824, g: 0.39607844, b: 0.6117647, a: 0.9019608}
+    separationColor: {r: 0.9490196, g: 0.39607844, b: 0.13333334, a: 0.9019608}
+  - name: Tenis
+    evenLaneColor: {r: 0.9490196, g: 0.39607844, b: 0.13333334, a: 0.8}
+    oddLaneColor: {r: 0.92941177, g: 0.6745098, b: 0.53333336, a: 0.8}
+    separationColor: {r: 0.97, g: 0.97, b: 0.97, a: 0.8}
+  - name: Malvavisco
+    evenLaneColor: {r: 0.46274513, g: 0.68235296, b: 0.73333335, a: 0.7490196}
+    oddLaneColor: {r: 0.91764706, g: 0.45490196, b: 0.7019608, a: 0.7490196}
+    separationColor: {r: 0.82745105, g: 0.87843144, b: 0.909804, a: 0.8}
+  - name: Submarino
+    evenLaneColor: {r: 0.023529414, g: 0.3803922, b: 0.5882353, a: 0.8509804}
+    oddLaneColor: {r: 0.01844001, g: 0.29811332, b: 0.461, a: 0.8509804}
+    separationColor: {r: 0.46274513, g: 0.68235296, b: 0.73333335, a: 1}
+  - name: "Ne\xF3n Azul"
+    evenLaneColor: {r: 0.20000002, g: 0.20000002, b: 0.20000002, a: 0.9019608}
+    oddLaneColor: {r: 0.20000002, g: 0.20000002, b: 0.20000002, a: 0.8}
+    separationColor: {r: 0.23529413, g: 0.45882356, b: 0.7411765, a: 1}
+  - name: Sin carriles
+    evenLaneColor: {r: 0.97, g: 0.97, b: 0.97, a: 0}
+    oddLaneColor: {r: 0.97, g: 0.97, b: 0.97, a: 0}
+    separationColor: {r: 0.97, g: 0.97, b: 0.97, a: 0}
+  - name: "Ne\xF3n Rojo"
+    evenLaneColor: {r: 0.20000002, g: 0.20000002, b: 0.20000002, a: 0.9019608}
+    oddLaneColor: {r: 0.20000002, g: 0.20000002, b: 0.20000002, a: 0.8}
+    separationColor: {r: 0.7294118, g: 0.21960786, b: 0.24313727, a: 1}

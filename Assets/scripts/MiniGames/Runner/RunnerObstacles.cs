@@ -6,8 +6,8 @@ using UnityEngine.Rendering;
 
 namespace MiniGames.Runner
 {
-    // An obstacle: a character (it always walks towards the player), or an object (objectId set, it only moves with
-    // the game)
+    // An obstacle: a character, or an object (objectId set). Both come with the game, and may also move on their own
+    // (RunnerObstacles.CharactersDirection / ObjectsDirection)
     [Serializable]
     public class ObstacleCharacter
     {
@@ -15,6 +15,33 @@ namespace MiniGames.Runner
         public string objectId;
         [Tooltip("Objects only: its own scale. 0 = Objects Scale (the general one). The characters use Characters Scale")]
         public float scale;
+    }
+
+    // Where the obstacles move on their own (RunnerDesign.charactersDirection / objectsDirection)
+    public static class RunnerDirections
+    {
+        public const string Left = "left";
+        public const string Right = "right";
+        public const string Both = "both";
+        public const string Still = "still";
+
+        public static readonly string[] Values = { Left, Right, Both, Still };
+        public static readonly string[] Labels = { "Hacia la izquierda", "Hacia la derecha", "Ambas (al azar)", "Quietos" };
+
+        // A saved value, or the default when it is empty or unknown
+        public static string Resolve(string value, string defaultValue) =>
+            Array.IndexOf(Values, value) >= 0 ? value : defaultValue;
+
+        // -1: left, 1: right, 0: still. Both: one of the two at random
+        public static int Pick(string direction)
+        {
+            switch (direction) {
+                case Left: return -1;
+                case Right: return 1;
+                case Both: return UnityEngine.Random.value < 0.5f ? -1 : 1;
+                default: return 0;
+            }
+        }
     }
 
     // Spawns obstacles in waves on random lanes and moves them towards the character (the characters also walk
@@ -51,6 +78,8 @@ namespace MiniGames.Runner
         [SerializeField] float firstWaveDistance = 3;
         [Tooltip("Extra distance outside the view to spawn and remove obstacles")]
         [SerializeField] float margin = 2;
+        [Tooltip("Part of each of their pieces that counts as a hit (1 = the whole piece; less forgives the edges)")]
+        [SerializeField] float pieceHitFactor = 0.85f;
         [Tooltip("Shown when there are no characters nor objects")]
         [SerializeField] Color placeholderColor = new Color(0.9f, 0.45f, 0.35f);
 
@@ -86,11 +115,15 @@ namespace MiniGames.Runner
             public SortingGroup sorting;
             public float baseScale;
             public int lane;
+            public int direction; // where it moves on its own: -1 left, 1 right, 0 still (Place)
             public bool active;
             public bool pivotReady;
             public SpriteRenderer[] renderers; // the ones measured to put it on the floor (objects: its items)
             public bool dashed; // a dash already went through it (since it was placed)
             public bool grabbable; // collected instead of hit
+            public readonly HitShape shape = new HitShape(); // its pieces, measured every frame
+            public SpriteRenderer[] pieces; // what it is made of (objects: its items; characters: all their sprites)
+            public RunnerShadow shadow; // null: the shadows are off
         }
 
         public List<ObstacleCharacter> Characters {
@@ -111,8 +144,12 @@ namespace MiniGames.Runner
             set => objectsScale = value > 0 ? value : 1;
         }
 
-        // Animation the characters play while they come (a state of their animator). Empty = walk
+        // Animation the characters play while they come (a state of their animator). Empty = walk (idle when still)
         public string CharactersAnim { get; set; }
+
+        // Where the characters and the objects move on their own (RunnerDirections)
+        public string CharactersDirection { get; set; } = RunnerDirections.Left;
+        public string ObjectsDirection { get; set; } = RunnerDirections.Still;
 
         public string GrabbableId {
             get => grabbableId;
@@ -124,6 +161,7 @@ namespace MiniGames.Runner
         readonly List<Source> sources = new List<Source>();
         MiniGameStage stage;
         RunnerLanes lanes;
+        RunnerShadowStyle shadowStyle;
         float distanceToNextWave;
         float distanceToNextGrabbable;
         float spawnX;
@@ -132,9 +170,11 @@ namespace MiniGames.Runner
         // False: no more waves (the ones already in the view keep moving). Ex: at the end of the level
         public bool Spawning { get; set; } = true;
 
-        public void Init(MiniGameStage stage, RunnerLanes lanes, List<string> userObjectIds)
+        // shadowStyle: the shadow under each one (null: none)
+        public void Init(MiniGameStage stage, RunnerLanes lanes, List<string> userObjectIds, RunnerShadowStyle shadowStyle)
         {
             this.stage = stage;
+            this.shadowStyle = shadowStyle;
             Spawning = true;
             this.lanes = lanes;
             pool.Clear();
@@ -170,18 +210,25 @@ namespace MiniGames.Runner
             pool.Clear(); // the stage destroys the GameObjects
         }
 
-        // distance: what the game moved. characterDistance: what the characters walked on their own, towards the player
-        public void Tick(float distance, float characterDistance = 0)
+        // distance: what the game moved. characterDistance / objectDistance: what the characters / objects moved on
+        // their own, each one to its side (Obstacle.direction)
+        public void Tick(float distance, float characterDistance = 0, float objectDistance = 0)
         {
+            // The ones that go right faster than the game never come in: removed once far from the view
+            float farRight = spawnX + lanes.Count * laneOffsetX + margin;
             foreach (Obstacle o in pool) {
                 if (!o.active) continue;
                 if (!o.pivotReady)
                     SetPivotAtBottom(o);
                 Vector3 pos = o.transform.localPosition;
-                pos.x -= distance + (o.character != null ? characterDistance : 0);
+                pos.x += o.direction * (o.character != null ? characterDistance : objectDistance) - distance;
                 o.transform.localPosition = pos;
-                if (pos.x < despawnX)
+                if (pos.x < despawnX || pos.x > farRight)
                     SetActive(o, false);
+                else {
+                    MeasurePieces(o);
+                    o.shadow?.Place(o.transform, o.pieces, lanes.GetScale(o.lane), lanes.GetSortingOrder(o.lane));
+                }
             }
 
             if (!Spawning)
@@ -239,15 +286,15 @@ namespace MiniGames.Runner
             return true;
         }
 
-        // True if an obstacle in that lane is closer than hitDistance (on X) to the given position.
+        // True if a piece of an obstacle in that lane touches a piece of the player.
         // ignoreCharacters: only the objects hit (ex: during a dash the player goes through the characters).
         // hitCharacter: the character hit (null when it is an object)
-        public bool Hits(int lane, float x, float hitDistance, bool ignoreCharacters, out CharacterManager hitCharacter)
+        public bool Hits(int lane, HitShape player, bool ignoreCharacters, out CharacterManager hitCharacter)
         {
             hitCharacter = null;
             foreach (Obstacle o in pool) {
                 if (o.grabbable || (ignoreCharacters && o.character != null)) continue;
-                if (IsTouching(o, lane, x, hitDistance)) {
+                if (IsTouching(o, lane, player)) {
                     hitCharacter = o.character;
                     return true;
                 }
@@ -255,32 +302,45 @@ namespace MiniGames.Runner
             return false;
         }
 
-        // The characters a dash goes through now (in that lane, closer than hitDistance), each one once
-        public void Dash(int lane, float x, float hitDistance, Action<CharacterManager> onDashed)
+        // The characters a dash goes through now (in that lane, touching the player), each one once
+        public void Dash(int lane, HitShape player, Action<CharacterManager> onDashed)
         {
             foreach (Obstacle o in pool) {
-                if (o.character == null || o.dashed || !IsTouching(o, lane, x, hitDistance)) continue;
+                if (o.character == null || o.dashed || !IsTouching(o, lane, player)) continue;
                 o.dashed = true;
                 onDashed(o.character);
             }
         }
 
-        // Collects the grabbables touched now (in that lane, closer than hitDistance): they disappear.
-        // Returns how many
-        public int Collect(int lane, float x, float hitDistance)
+        // Collects the grabbables the player touches now (in that lane): they disappear.
+        // onCollected: the world position of each one (the center of what it shows), before it disappears
+        public void Collect(int lane, HitShape player, Action<Vector3> onCollected)
         {
-            int collected = 0;
             foreach (Obstacle o in pool) {
-                if (!o.grabbable || !IsTouching(o, lane, x, hitDistance)) continue;
+                if (!o.grabbable || !IsTouching(o, lane, player)) continue;
+                Rect box = o.shape.Bounds;
+                Vector3 center = o.shape.IsEmpty ? o.transform.position
+                    : new Vector3(box.center.x, box.center.y, o.transform.position.z);
                 SetActive(o, false);
-                collected++;
+                onCollected(center);
             }
-            return collected;
         }
 
-        static bool IsTouching(Obstacle o, int lane, float x, float hitDistance)
+        // The lanes are the depth: only the ones of the same lane can touch, piece against piece
+        static bool IsTouching(Obstacle o, int lane, HitShape player)
         {
-            return o.active && o.lane == lane && Mathf.Abs(o.transform.localPosition.x - x) < hitDistance;
+            return o.active && o.lane == lane && o.shape.Overlaps(player);
+        }
+
+        // Its pieces where they are drawn now. Objects: their items (looked for every frame: the ones of other users
+        // load later); characters: all their sprites, looked for once
+        void MeasurePieces(Obstacle o)
+        {
+            bool isObject = o.character == null;
+            if (isObject || o.pieces == null || o.pieces.Length == 0)
+                o.pieces = isObject && o.renderers != null && o.renderers.Length > 0
+                    ? o.renderers : BottomPivot.GetRenderers(o.content, itemsOnly: isObject);
+            o.shape.Measure(o.pieces, pieceHitFactor);
         }
 
         void SpawnWave()
@@ -332,6 +392,7 @@ namespace MiniGames.Runner
                 if (unused == null)
                     return null;
                 pool.Remove(unused);
+                unused.shadow?.Destroy();
                 UnityEngine.Object.Destroy(unused.transform.gameObject);
             }
             return Create(source);
@@ -365,6 +426,7 @@ namespace MiniGames.Runner
                 character = character,
                 grabbable = source.grabbable,
                 sorting = sorting,
+                shadow = shadowStyle?.Create(stage, name + "_shadow"),
                 baseScale = scale * (character != null ? charactersScale : source.scale)
             };
             SetActive(o, false);
@@ -394,21 +456,31 @@ namespace MiniGames.Runner
             o.lane = lane;
             o.dashed = false;
             o.transform.localPosition = new Vector3(spawnX + lane * laneOffsetX, lanes.GetY(lane) + offsetY, 0);
+            // Its own way, picked again every time it comes (Both: at random). The grabbables never move on their own
+            o.direction = o.grabbable ? 0
+                : RunnerDirections.Pick(o.character != null ? CharactersDirection : ObjectsDirection);
             float s = o.baseScale * lanes.GetScale(lane);
-            bool flip = o.character != null && charactersFaceLeft;
+            // Looking where it goes. Characters: towards the player (charactersFaceLeft) unless they go right.
+            // Objects: as drawn, mirrored when they go right
+            bool flip = o.character != null ? (o.direction > 0 ? !charactersFaceLeft : charactersFaceLeft)
+                : o.direction > 0;
             o.transform.localScale = new Vector3(flip ? -s : s, s, s);
             o.sorting.sortingOrder = lanes.GetSortingOrder(lane) - 1; // behind the player of the same lane
             SetActive(o, true);
             // Activating a GameObject restarts its animator: its animation is played every time
             if (o.character != null)
-                o.character.SetAnim(string.IsNullOrEmpty(CharactersAnim)
-                    ? Data.Instance.characterAnimsManager.defaultWalk.name : CharactersAnim);
+                o.character.SetAnim(!string.IsNullOrEmpty(CharactersAnim) ? CharactersAnim
+                    : o.direction == 0 ? Data.Instance.characterAnimsManager.defaultIdle.name
+                    : Data.Instance.characterAnimsManager.defaultWalk.name);
         }
 
         static void SetActive(Obstacle o, bool active)
         {
             o.active = active;
+            if (!active)
+                o.shape.Clear();
             o.transform.gameObject.SetActive(active);
+            o.shadow?.SetActive(active);
         }
     }
 }

@@ -90,7 +90,7 @@ namespace Yaguar.StoryMaker.Editor
             //Events.ShowSoButtons(Scenario.Instance.cam.WorldToScreenPoint(gameObject.transform.localPosition), data);
             if (Mathf.Approximately(initDragPos.x, transform.localPosition.x) &&
                Mathf.Approximately(initDragPos.y, transform.localPosition.y))
-                StoryMakerEvents.ShowSoButtons(Input.mousePosition, data);
+                OnClickedWithoutMoving();
             if (Vector2.Distance(initDragPos, transform.position) < MIN_DISTANCE) {
                 data.pos = new V3(initDragPos.x, initDragPos.y, data.pos.z);
                 transform.position = new Vector3(data.pos.x, data.pos.y, data.pos.z);
@@ -148,6 +148,67 @@ namespace Yaguar.StoryMaker.Editor
             transform.localRotation = Quaternion.Euler(0, 0, z);
             data.rot = z;
         }
+
+        // ---------- Selection: a frame around it, with handles at the corners (like the items in the board) ----------
+        // Squares scale it from the opposite corner, circles rotate it around its center (InputsManager)
+
+        public BordersCreator Borders { get; private set; }
+        // The handles rotate (circles) instead of scaling (squares)
+        public bool HandlesRound { get; private set; }
+        // Set by InputsManager when it is pressed while selected: the click switches scale / rotate
+        public bool SwitchHandlesOnClick { get; set; }
+
+        public bool HandlesShown => Borders != null && Borders.IsShown;
+
+        // The frame again, around the collider as it is now (it is fitted again while it loads)
+        public void ShowSelection()
+        {
+            if (SwitchHandlesOnClick)
+                HandlesRound = !HandlesRound;
+            else
+                HandlesRound = false;
+            SwitchHandlesOnClick = false;
+            if (Borders != null)
+                Borders.Remove();
+            Borders = null;
+            BoxCollider2D box = GetComponent<BoxCollider2D>();
+            if (box == null)
+                return;
+            Borders = gameObject.AddComponent<BordersCreator>();
+            Borders.cam = Scenario.Instance != null ? Scenario.Instance.Cam : null;
+            Borders.InitLocal(transform, box.offset, box.size);
+            Borders.Show(true);
+            Borders.ShowHandles(true);
+            Borders.SetHandlesRound(HandlesRound);
+        }
+
+        // A click on it without moving it: its buttons, and the frame with the handles
+        protected void OnClickedWithoutMoving()
+        {
+            StoryMakerEvents.ShowSoButtons(Input.mousePosition, data);
+            if (HasHandles)
+                ShowSelection();
+        }
+
+        protected virtual bool HasHandles => true;
+
+        // Its size (data.size), kept between the limits and keeping its side (goLeft)
+        public void SetSize(float size)
+        {
+            data.size = Mathf.Clamp(size, MIN_SCALE, MAX_SCALE);
+            transform.localScale = new Vector3(data.goLeft ? -data.size : data.size, data.size, 1);
+        }
+
+        // Moves it so its center (the pivot) is at that world position
+        public void SetWorldCenter(Vector3 world)
+        {
+            transform.position = new Vector3(world.x, world.y, transform.position.z);
+            Vector3 local = transform.localPosition;
+            data.pos = new V3(local.x, local.y, data.pos.z);
+        }
+
+        public float MinSize => MIN_SCALE;
+        public float MaxSize => MAX_SCALE;
         public virtual void OnInit() { }
         public void ForceZ(float value)
         {

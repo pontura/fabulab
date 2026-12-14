@@ -209,15 +209,14 @@ namespace UI.MainApp
             arrowSelect.SetActive(false);
             editAvatar.SetActive(false);
             editObjects.SetActive(false);
-            if (Scenario.Instance.sceneObjectsManager.selected != null) {
-                if (Scenario.Instance.sceneObjectsManager.selected is Avatar avatar) {
-                    if(!characterScreen.ReplaceEnabled)
-                        avatar?.Borders?.Show(false);
-                } else if (Scenario.Instance.sceneObjectsManager.selected is Prop prop) {
-                    if (!objectsScreen.ReplaceEnabled)
-                        prop?.Borders?.Show(false);
-                }
-            }            
+            SceneObject selected = Scenario.Instance.sceneObjectsManager.selected;
+            if (selected != null && selected.Borders != null) {
+                // While one is being replaced its frame stays
+                bool replacing = (selected is Avatar && characterScreen.ReplaceEnabled)
+                    || (selected is Prop && objectsScreen.ReplaceEnabled);
+                if (!replacing)
+                    selected.Borders.Show(false);
+            }
             GetComponent<EditFieldUI>().ClosePanel();
         }
         public void EditorActions() {            

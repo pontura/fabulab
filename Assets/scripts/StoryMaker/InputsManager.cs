@@ -1,5 +1,8 @@
-﻿using UnityEngine;
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace Yaguar.StoryMaker.Editor
 {
@@ -31,6 +34,12 @@ namespace Yaguar.StoryMaker.Editor
 
         public void ResetAll()
         {
+            if (pausedEvents != null) {
+                pausedEvents.enabled = true;
+                pausedEvents = null;
+            }
+            isHandleDragging = false;
+            handleSO = null;
             isDragging = false;
             isResize = false;
             isRotating = false;
@@ -41,9 +50,15 @@ namespace Yaguar.StoryMaker.Editor
             if (!isEnabled)
                 return;
 
+            if (isHandleDragging)
+            {
+                UpdateHandleDrag();
+                return;
+            }
+
             if (!isDragging)
             {
-                if (Input.GetMouseButtonDown(0))
+                if (Input.GetMouseButtonDown(0) && !TryStartHandleDrag())
                 {
                     SelectSO();
                 }
@@ -93,11 +108,11 @@ namespace Yaguar.StoryMaker.Editor
                 if (EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId))
                     return;
 
-            if (sceneObjectsManager.selected is Avatar avatar) {
-                avatar.Borders?.Show(false);
-            } else if (sceneObjectsManager.selected is Prop prop) {
-                prop.Borders?.Show(false);
-            }
+            // Pressing again the one selected (with its handles) switches its handles, if it is a click (SceneObject)
+            SceneObject previous = sceneObjectsManager.selected;
+            bool previousShown = previous != null && previous.HandlesShown;
+            if (previous != null && previous.Borders != null)
+                previous.Borders.Show(false);
             sceneObjectsManager.selected = null;
             StoryMakerEvents.HideSoButtons();
 
@@ -115,9 +130,136 @@ namespace Yaguar.StoryMaker.Editor
             }
 
             sceneObjectsManager.selected = hitSO;
+            hitSO.SwitchHandlesOnClick = previousShown && hitSO == previous;
             isDragging = true;
             hitSO.BeginDrag();
             AudioManager.Instance.sfxManager.PlayTransp("get", -2);
+        }
+
+        // ---------- Corner handles of the selected one (like the items in the board, UI.InputManager) ----------
+        // Squares: the opposite corner stays fixed and the dragged one follows the pointer. Circles: it turns around
+        // its center, in steps of RotateSnapAngle degrees
+
+        const float RotateSnapAngle = 5;
+        bool isHandleDragging;
+        SceneObject handleSO;
+        bool handleRotate;
+        Vector3 handlePivot;    // world center when the handle was pressed
+        Vector3 handleAnchor;   // scale: world corner opposite to the dragged one
+        Vector3 handleDiagonal; // scale: from the anchor to the dragged corner
+        float handleStartAngle;
+        float handleStartSize;
+        float handleStartRot;
+
+        static Vector2 Pointer => Input.mousePosition + Scenario.Instance.Offset;
+
+        // A control of the UI (a button, a slider...) under the pointer, not counting the ones that cover most of the
+        // screen: the tools of the selected one put a full screen layer over the scene, and the handles are over it
+        static bool IsOverUIControl()
+        {
+            EventSystem events = EventSystem.current;
+            if (events == null)
+                return false;
+            PointerEventData pointer = new PointerEventData(events) { position = Input.mousePosition };
+            List<RaycastResult> results = new List<RaycastResult>();
+            events.RaycastAll(pointer, results);
+            float screenArea = (float)Screen.width * Screen.height;
+            foreach (RaycastResult r in results) {
+                Selectable control = r.gameObject.GetComponentInParent<Selectable>();
+                if (control == null || !(control.transform is RectTransform rt))
+                    continue;
+                Vector3[] corners = new Vector3[4];
+                rt.GetWorldCorners(corners);
+                Canvas canvas = rt.GetComponentInParent<Canvas>();
+                Camera uiCam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+                Vector2 min = RectTransformUtility.WorldToScreenPoint(uiCam, corners[0]);
+                Vector2 max = RectTransformUtility.WorldToScreenPoint(uiCam, corners[2]);
+                float area = Mathf.Abs((max.x - min.x) * (max.y - min.y));
+                if (area < screenArea * 0.5f)
+                    return true;
+            }
+            return false;
+        }
+
+        // While a handle is dragged the UI gets no events: the release would click the layer under it (closing the
+        // tools and the frame). Back once the button is released
+        EventSystem pausedEvents;
+
+        void PauseUIEvents()
+        {
+            pausedEvents = EventSystem.current;
+            if (pausedEvents != null)
+                pausedEvents.enabled = false;
+        }
+
+        IEnumerator ResumeUIEvents()
+        {
+            yield return null; // not on the frame of the release
+            if (pausedEvents != null)
+                pausedEvents.enabled = true;
+            pausedEvents = null;
+        }
+
+        bool TryStartHandleDrag()
+        {
+            SceneObject so = sceneObjectsManager.selected;
+            if (so == null || !so.HandlesShown || IsOverUIControl())
+                return false;
+            Camera cam = Scenario.Instance.Cam;
+            int handle = so.Borders.GetHandleAt(Pointer, cam);
+            if (handle < 0)
+                return false;
+            handlePivot = so.transform.position;
+            handleAnchor = so.Borders.GetCorner(3 - handle);
+            handleDiagonal = so.Borders.GetCorner(handle) - handleAnchor;
+            handleDiagonal.z = 0;
+            if (handleDiagonal.sqrMagnitude < 0.000001f)
+                return false;
+            Vector2 fromCenter = Pointer - (Vector2)cam.WorldToScreenPoint(handlePivot);
+            handleStartAngle = Mathf.Atan2(fromCenter.y, fromCenter.x) * Mathf.Rad2Deg;
+            handleStartSize = Mathf.Abs(so.GetData().size) > 0.0001f ? so.GetData().size : 1;
+            handleStartRot = so.GetData().rot;
+            handleRotate = so.HandlesRound;
+            handleSO = so;
+            isHandleDragging = true;
+            PauseUIEvents();
+            AudioManager.Instance.sfxManager.PlayLoop("mod", 0.25f);
+            return true;
+        }
+
+        void UpdateHandleDrag()
+        {
+            if (handleSO == null) {
+                isHandleDragging = false;
+                StartCoroutine(ResumeUIEvents());
+                return;
+            }
+            // Released (also when the release was missed, ex: outside the window)
+            if (Input.GetMouseButtonUp(0) || !Input.GetMouseButton(0)) {
+                isHandleDragging = false;
+                StartCoroutine(ResumeUIEvents());
+                AudioManager.Instance.sfxManager.StopLoop();
+                sceneObjectsManager.Commit(handleSO);
+                StoryMakerEvents.UpdateDraw();
+                handleSO = null;
+                return;
+            }
+            Camera cam = Scenario.Instance.Cam;
+            if (handleRotate) {
+                Vector2 fromCenter = Pointer - (Vector2)cam.WorldToScreenPoint(handlePivot);
+                float angle = Mathf.Atan2(fromCenter.y, fromCenter.x) * Mathf.Rad2Deg;
+                float rot = handleStartRot + Mathf.DeltaAngle(handleStartAngle, angle);
+                handleSO.Rotate(Mathf.Round(rot / RotateSnapAngle) * RotateSnapAngle);
+            } else {
+                Vector3 pointerWorld = cam.ScreenToWorldPoint(Pointer);
+                pointerWorld.z = 0;
+                Vector3 anchor = new Vector3(handleAnchor.x, handleAnchor.y, 0);
+                float ratio = Vector3.Dot(pointerWorld - anchor, handleDiagonal) / handleDiagonal.sqrMagnitude;
+                float size = Mathf.Clamp(handleStartSize * ratio, handleSO.MinSize, handleSO.MaxSize);
+                handleSO.SetSize(size);
+                // The opposite corner stays where it was
+                handleSO.SetWorldCenter(handleAnchor + (handlePivot - handleAnchor) * (size / handleStartSize));
+            }
         }
 
         void RotateSO()
