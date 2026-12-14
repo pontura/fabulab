@@ -9,7 +9,7 @@ Reproducción de archivos MIDI con una SoundFont (SF2) en Unity:
 
 Plan completo: `_MidiMusicLibrary/MidiMusicLibrary_Plan.md` (fuera del repo).
 
-**Estado: etapa 2 (núcleo + backend nativo).** El backend web funciona con limitaciones hasta la etapa 3 (ver más abajo).
+**Estado: etapa 3 (paridad web).** Nativo y WebGL ofrecen las mismas funciones, con las diferencias de web que se listan más abajo.
 
 ## Uso
 
@@ -77,6 +77,8 @@ Runtime/
     MidiSequencer.cs          secuenciador sobre MeltySynth: loop, seek, pausa, fades, transponer, pistas, instrumentos
     MidiCue.cs                lo que se guarda en una historia o juego
     MusicCatalog.cs           catálogo: paquetes y piezas
+    QualityBenchmark.cs       medición para la calidad automática
+    MidiFileUtil.cs           marcadores de loop para web, canales por pista
   MidiMusicPlayer.cs          fachada: catálogo, preparación, slots, eventos
   IMidiMusicBackend.cs        contrato de los motores + MidiMusicSettings
   Loading/FileCache.cs        lectura local/remota con caché en disco
@@ -90,13 +92,16 @@ Tests~/Core.Tests/            pruebas del núcleo con xUnit (fuera de Unity)
 Tools~/
   gen_test_midis.mjs          genera los MIDI de prueba (material original)
   download_soundfont.sh       descarga la SoundFont de prueba
-  web/                        arma el bundle de SpessaSynth para WebGL
+  web/
+    yaguar_midimusic.js       capa web (fuente): slots, paquetes, caché, controles
+    test/                     pruebas de la capa web y del .jslib en Chrome
+    entry.js, package.json    arman el bundle de SpessaSynth
 ```
 
 Archivos fuera del paquete:
 
 - `Assets/StreamingAssets/MidiMusic/`: `catalog.json`, `midi/` y `GeneralUser-GS.sf2` (SoundFont de prueba, 32 MB, **no se versiona**).
-- `Assets/StreamingAssets/MidiMusic/web/`: `spessasynth_bundle.min.js`, `spessasynth_processor.min.js` y la licencia.
+- `Assets/StreamingAssets/MidiMusic/web/`: `yaguar_midimusic.js` (copia), `spessasynth_bundle.min.js`, `spessasynth_processor.min.js` y la licencia.
 - `Assets/MidiMusicSpike/`: escena de prueba.
 
 ## Pruebas
@@ -104,7 +109,13 @@ Archivos fuera del paquete:
 **Núcleo (fuera de Unity):** desde `Tests~/Core.Tests`, correr `dotnet test`. Hace falta el SDK de .NET y la SoundFont de prueba. Cubren:
 - **parser:** duración contra MeltySynth, marcadores, cambios de tempo, running status;
 - **secuenciador:** envolvente contra MeltySynth, loop sin deriva, seek que conserva instrumentos, pausa, fades, transponer sin notas colgadas, pistas silenciadas, cambio de instrumento;
-- **render sin reservar memoria.**
+- **render sin reservar memoria;**
+- **marcadores de loop** que se agregan para web y canales por pista.
+
+**Capa web (fuera de Unity):** desde `Tools~/web`, correr `node test/serve.mjs --chrome` (o `npm test`). Levanta un servidor local y corre las pruebas en Chrome o Edge sin ventana. Con `node test/serve.mjs` se puede abrir `http://localhost:8765/test/` y escuchar. Cubren:
+- **paquetes:** caché, sha256, descarga, segundo paquete, cambio de paquete por pieza, limpieza del caché;
+- **reproducción:** duración igual al nativo, loop con y sin marcadores, pausa que conserva notas, seek, volumen, velocidad, transponer, silenciar, cambio de instrumento, fin de pieza, stop con y sin fade;
+- **el puente `MidiMusic.jslib`,** emulando la memoria de Emscripten.
 
 **Escena de prueba:**
 1. Si falta la SoundFont: `sh Packages/com.yaguar.midimusic/Tools~/download_soundfont.sh` desde la raíz del repo.
@@ -116,12 +127,23 @@ La pantalla arma los botones desde el catálogo, y tiene:
 - **Parámetros:** volumen con fade, velocidad, transponer y silenciar pistas por nombre.
 - **Calidad y diagnóstico:** el panel de calidad, un registro de eventos y métricas.
 
-## Limitaciones de WebGL hasta la etapa 3
+## WebGL
 
-- **Un solo paquete de sonidos:** el primero que se carga se usa para todo.
-- **Transponer y silenciar pistas:** no implementados (se ignoran con un aviso en consola).
-- **Pausa:** al reanudar, las notas largas que estaban sonando no se retoman.
-- **Caché:** sin caché propio con Cache Storage API.
+**Cómo funciona:** `WebMidiBackend` llama a `MidiMusic.jslib`, un puente mínimo hacia `yaguar_midimusic.js`. Esa capa usa SpessaSynth: un `WorkletSynthesizer` y un `Sequencer` por slot, en un `AudioContext` propio que se habilita con el primer toque o clic. La fuente de `yaguar_midimusic.js` está en `Tools~/web/`; la copia que se usa está en `StreamingAssets/MidiMusic/web/` (`npm run copy_layer` la actualiza).
+
+**Caché:** los paquetes se guardan en Cache Storage del navegador (`yaguar-midimusic-v1`), aunque vengan de StreamingAssets, y se verifica el `sha256` si el catálogo lo trae. Al iniciar se borran los paquetes que ya no figuran en el catálogo. Sin contexto seguro (http fuera de localhost) no hay Cache Storage: se descarga cada vez. Los MIDI usan el caché HTTP normal del navegador. Paquetes en otro dominio necesitan CORS.
+
+**Paridad con nativo:**
+- **Loop:** el backend envía el MIDI con marcadores `loopStart`/`loopEnd` explícitos, con los puntos que resolvió el parser propio. Sin eso, SpessaSynth loopea desde la primera nota (no desde 0) y no reconoce variantes como "Loop Start".
+- **Pausa:** silencia el slot y congela el tiempo del secuenciador; las notas sostenidas siguen y vuelven al reanudar. Las que decaen solas (piano) siguen decayendo durante la pausa, mientras que en nativo quedan congeladas.
+- **Inicio en un punto (`startTime`):** el slot queda en silencio hasta que SpessaSynth aplica el salto (unos milisegundos).
+
+**Diferencias que quedan:**
+- **Memoria:** cada slot tiene su copia de cada paquete cargado (tamaño x slots), porque cada sintetizador corre en su propio procesador de audio. Con 2 slots y paquetes de 3 a 8 MB, son 6 a 16 MB.
+- **Silenciar pistas:** web silencia canales. Si una pista silenciada comparte canal con otra que suena, se silencian las dos (avisa en consola).
+- **Loops por controladores** (CC 111 de RPG Maker, CC 116/117 de EMIDI): SpessaSynth los reconoce y nativo no. Usar marcadores.
+- **Calidad automática:** solo en nativo; en web la síntesis siempre es a la frecuencia del navegador.
+- **Paquetes SF3:** web prefiere `sf3` si el catálogo lo trae; nativo usa siempre `sf2` (MeltySynth no lee SF3).
 
 ## Qué medir en cada plataforma (etapa 1)
 

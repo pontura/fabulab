@@ -8,7 +8,7 @@ using Yaguar.MidiMusic.Core;
 using Yaguar.MidiMusic.Native;
 
 /// <summary>
-/// Escena de prueba de la librería (etapa 2): catálogo, transporte, parámetros, calidad y métricas.
+/// Escena de prueba de la librería (etapas 2 y 3): catálogo, transporte, parámetros, calidad y métricas.
 /// UI en IMGUI para no depender de prefabs: funciona igual en Editor, Android, iOS y WebGL.
 /// </summary>
 public class MidiMusicSpike : MonoBehaviour

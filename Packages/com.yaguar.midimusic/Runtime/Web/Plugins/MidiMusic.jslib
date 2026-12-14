@@ -1,266 +1,166 @@
-// Puente Unity WebGL <-> SpessaSynth (spessasynth_lib, Apache-2.0).
+// Puente Unity WebGL <-> yaguar_midimusic.js (que usa SpessaSynth, Apache-2.0).
 // Unity WebGL no permite generar audio desde C# (OnAudioFilterRead), así que la síntesis
-// corre en un AudioWorklet dentro de un AudioContext propio. C# consulta el estado por polling.
+// corre en AudioWorklets dentro de un AudioContext propio. C# consulta el estado por polling.
 //
-// Archivos necesarios (en StreamingAssets/<webLibraryFolder>):
-//   spessasynth_bundle.min.js     -> expone window.SpessaSynthLib = { WorkletSynthesizer, Sequencer }
-//   spessasynth_processor.min.js  -> procesador del AudioWorklet
+// La lógica vive en yaguar_midimusic.js (Tools~/web, con pruebas en navegador); este archivo solo
+// convierte tipos. Archivos necesarios en StreamingAssets/<webLibraryFolder>:
+//   yaguar_midimusic.js, spessasynth_bundle.min.js, spessasynth_processor.min.js
+//
+// Sin async/await ni sintaxis moderna: el procesado de .jslib en builds de release puede no aceptarla.
 mergeInto(LibraryManager.library, {
 
-  MidiMusic_Init: function (libraryBaseUrlPtr, soundFontUrlPtr, slotCount) {
-    var libraryBaseUrl = UTF8ToString(libraryBaseUrlPtr);
-    var soundFontUrl = UTF8ToString(soundFontUrlPtr);
-
-    var M = window.__yaguarMidiMusic = {
-      state: 1, // 0 sin iniciar, 1 cargando, 2 listo, 3 error
-      error: "",
-      loadTime: 0,
-      soundFontBytes: 0,
-      ctx: null,
-      master: null,
-      slots: [],
-      unlockHandler: null
-    };
-    var t0 = performance.now();
-
-    // Los navegadores arrancan el AudioContext suspendido hasta un gesto del usuario.
-    M.unlockHandler = function () {
-      if (M.ctx && M.ctx.state !== "running") M.ctx.resume();
-    };
-    ["pointerdown", "touchend", "mousedown", "keydown"].forEach(function (ev) {
-      document.addEventListener(ev, M.unlockHandler, { capture: true });
-    });
-
-    function loadScript(url) {
-      return new Promise(function (resolve, reject) {
-        if (window.SpessaSynthLib) { resolve(); return; }
-        var s = document.createElement("script");
-        s.src = url;
-        s.onload = function () { resolve(); };
-        s.onerror = function () { reject(new Error("No se pudo cargar " + url)); };
-        document.head.appendChild(s);
-      });
+  $MidiMusicBridge: {
+    loading: false,
+    error: "",
+    api: function () { return window.YaguarMidiMusic && window.YaguarMidiMusic.state > 0 ? window.YaguarMidiMusic : null; },
+    str: function (s) {
+      s = s || "";
+      var size = lengthBytesUTF8(s) + 1;
+      var buffer = _malloc(size);
+      stringToUTF8(s, buffer, size);
+      return buffer;
     }
-
-    // Cadena de promesas (sin async/await) para no depender del nivel de ES que acepte el
-    // procesado de .jslib en builds de release.
-    var soundFont = null;
-    loadScript(libraryBaseUrl + "spessasynth_bundle.min.js").then(function () {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      M.ctx = new Ctx();
-      return M.ctx.audioWorklet.addModule(libraryBaseUrl + "spessasynth_processor.min.js");
-    }).then(function () {
-      return fetch(soundFontUrl);
-    }).then(function (response) {
-      if (!response.ok) throw new Error("No se pudo descargar la SoundFont (" + response.status + "): " + soundFontUrl);
-      return response.arrayBuffer();
-    }).then(function (buffer) {
-      soundFont = buffer;
-      M.soundFontBytes = buffer.byteLength;
-      M.master = M.ctx.createGain();
-      M.master.connect(M.ctx.destination);
-
-      function createSlot() {
-        var synth = new window.SpessaSynthLib.WorkletSynthesizer(M.ctx);
-        // Copia por slot: el buffer puede transferirse al worklet.
-        return synth.soundBankManager.addSoundBank(soundFont.slice(0), "main").then(function () {
-          return synth.isReady;
-        }).then(function () {
-          var gain = M.ctx.createGain();
-          synth.connect(gain);
-          gain.connect(M.master);
-          var seq = new window.SpessaSynthLib.Sequencer(synth);
-          M.slots.push({ synth: synth, seq: seq, gain: gain, active: false });
-        });
-      }
-
-      var chain = Promise.resolve();
-      for (var i = 0; i < slotCount; i++) chain = chain.then(createSlot);
-      return chain;
-    }).then(function () {
-      M.loadTime = (performance.now() - t0) / 1000;
-      M.state = 2;
-    }).catch(function (e) {
-      M.state = 3;
-      M.error = String((e && e.message) || e);
-      console.error("[MidiMusic]", e);
-    });
   },
 
+  MidiMusic_Init__deps: ["$MidiMusicBridge"],
+  MidiMusic_Init: function (libraryBaseUrlPtr, slotCount) {
+    var base = UTF8ToString(libraryBaseUrlPtr);
+    var B = MidiMusicBridge;
+    if (B.loading || (window.YaguarMidiMusic && window.YaguarMidiMusic.state > 0)) return;
+    B.loading = true;
+    function start() {
+      window.YaguarMidiMusic.init({ libraryBaseUrl: base, slotCount: slotCount }).then(function () { B.loading = false; });
+    }
+    if (window.YaguarMidiMusic) { start(); return; }
+    var s = document.createElement("script");
+    s.src = base + "yaguar_midimusic.js";
+    s.onload = start;
+    s.onerror = function () { B.loading = false; B.error = "No se pudo cargar " + s.src; };
+    document.head.appendChild(s);
+  },
+
+  // 0 sin iniciar, 1 iniciando, 2 listo, 3 error
+  MidiMusic_GetState__deps: ["$MidiMusicBridge"],
   MidiMusic_GetState: function () {
-    var M = window.__yaguarMidiMusic;
-    return M ? M.state : 0;
+    var B = MidiMusicBridge;
+    if (B.error) return 3;
+    var Y = window.YaguarMidiMusic;
+    if (Y && Y.state > 0) return Y.state;
+    return B.loading ? 1 : 0;
   },
 
+  MidiMusic_GetError__deps: ["$MidiMusicBridge"],
   MidiMusic_GetError: function () {
-    var M = window.__yaguarMidiMusic;
-    var str = (M && M.error) || "";
-    var size = lengthBytesUTF8(str) + 1;
-    var buffer = _malloc(size);
-    stringToUTF8(str, buffer, size);
-    return buffer;
+    var Y = window.YaguarMidiMusic;
+    return MidiMusicBridge.str(MidiMusicBridge.error || (Y && Y.error) || "");
   },
 
-  MidiMusic_GetLoadTime: function () {
-    var M = window.__yaguarMidiMusic;
-    return M ? M.loadTime : 0;
+  MidiMusic_LoadBank__deps: ["$MidiMusicBridge"],
+  MidiMusic_LoadBank: function (idPtr, urlPtr, shaPtr) {
+    var Y = MidiMusicBridge.api();
+    if (Y) Y.loadBank(UTF8ToString(idPtr), UTF8ToString(urlPtr), UTF8ToString(shaPtr));
   },
 
-  MidiMusic_Play: function (slot, dataPtr, length, loop, volume, speed, startTime, fadeIn) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (!s) return;
-    if (M.ctx.state !== "running") M.ctx.resume();
-    if (s.stopTimer) { clearTimeout(s.stopTimer); s.stopTimer = null; }
+  MidiMusic_BankState__deps: ["$MidiMusicBridge"],
+  MidiMusic_BankState: function (idPtr) {
+    var Y = MidiMusicBridge.api();
+    return Y ? Y.bankState(UTF8ToString(idPtr)) : 0;
+  },
+
+  MidiMusic_BankError__deps: ["$MidiMusicBridge"],
+  MidiMusic_BankError: function (idPtr) {
+    var Y = MidiMusicBridge.api();
+    return MidiMusicBridge.str(Y ? Y.bankError(UTF8ToString(idPtr)) : "");
+  },
+
+  MidiMusic_UnloadBank__deps: ["$MidiMusicBridge"],
+  MidiMusic_UnloadBank: function (idPtr) {
+    var Y = MidiMusicBridge.api();
+    if (Y) Y.unloadBank(UTF8ToString(idPtr));
+  },
+
+  // urls: lista separada por saltos de línea
+  MidiMusic_PruneCache__deps: ["$MidiMusicBridge"],
+  MidiMusic_PruneCache: function (urlsPtr) {
+    var Y = MidiMusicBridge.api();
+    if (!Y) return;
+    var urls = UTF8ToString(urlsPtr).split("\n").filter(function (u) { return u.length > 0; });
+    Y.pruneCache(urls).then(function (removed) {
+      if (removed > 0) console.log("[MidiMusic] Caché web: " + removed + " archivo(s) viejo(s) borrado(s).");
+    });
+  },
+
+  // mutedMask: bit c = canal c silenciado. overrides: pares (canal, programa) de int32.
+  MidiMusic_Play__deps: ["$MidiMusicBridge"],
+  MidiMusic_Play: function (slot, bankIdPtr, dataPtr, length, loop, volume, speed, startTime, fadeIn, transpose, mutedMask, overridesPtr, overridesCount) {
+    var Y = MidiMusicBridge.api();
+    if (!Y) return;
     var bytes = HEAPU8.slice(dataPtr, dataPtr + length).buffer;
-    var now = M.ctx.currentTime;
-    var g = s.gain.gain;
-    g.cancelScheduledValues(now);
-    if (fadeIn > 0) { g.setValueAtTime(0, now); g.linearRampToValueAtTime(volume, now + fadeIn); }
-    else g.setValueAtTime(volume, now);
-    s.seq.loopCount = loop ? Infinity : 0;
-    s.seq.playbackRate = speed;
-    s.seq.loadNewSongList([{ binary: bytes, fileName: "cue.mid" }]);
-    s.seq.currentTime = startTime > 0 ? startTime : 0;
-    s.seq.play();
-    s.active = true;
-    s.paused = false;
-  },
-
-  MidiMusic_Stop: function (slot, fadeOut) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (!s) return;
-    var stopNow = function () {
-      s.seq.pause();
-      s.synth.stopAll(false);
-      s.active = false;
-      s.paused = false;
-      s.stopTimer = null;
-    };
-    if (s.stopTimer) { clearTimeout(s.stopTimer); s.stopTimer = null; }
-    if (fadeOut > 0 && s.active) {
-      var now = M.ctx.currentTime, g = s.gain.gain;
-      g.cancelScheduledValues(now);
-      g.setValueAtTime(g.value, now);
-      g.linearRampToValueAtTime(0, now + fadeOut);
-      s.stopTimer = setTimeout(stopNow, fadeOut * 1000);
-    } else {
-      stopNow();
+    var muted = [], chans = [], progs = [];
+    for (var c = 0; c < 16; c++) if (mutedMask & (1 << c)) muted.push(c);
+    for (var i = 0; i < overridesCount; i++) {
+      chans.push(HEAP32[(overridesPtr >> 2) + 2 * i]);
+      progs.push(HEAP32[(overridesPtr >> 2) + 2 * i + 1]);
     }
-  },
-
-  MidiMusic_Pause: function (slot) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (!s || !s.active || s.paused) return;
-    s.seq.pause();
-    s.synth.stopAll(false);
-    s.paused = true;
-  },
-
-  MidiMusic_Resume: function (slot) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (!s || !s.active || !s.paused) return;
-    s.seq.play();
-    s.paused = false;
-  },
-
-  MidiMusic_Seek: function (slot, seconds) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (s && s.active) s.seq.currentTime = seconds;
-  },
-
-  MidiMusic_SetVolume: function (slot, volume, fadeSeconds) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (!s) return;
-    var now = M.ctx.currentTime, g = s.gain.gain;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    if (fadeSeconds > 0) g.linearRampToValueAtTime(volume, now + fadeSeconds);
-    else g.setTargetAtTime(volume, now, 0.02);
-  },
-
-  MidiMusic_SetSpeed: function (slot, speed) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (s) s.seq.playbackRate = speed;
-  },
-
-  MidiMusic_SetMasterVolume: function (volume) {
-    var M = window.__yaguarMidiMusic;
-    if (M && M.master) M.master.gain.setTargetAtTime(volume, M.ctx.currentTime, 0.02);
-  },
-
-  MidiMusic_SetQuality: function (voiceCap, effectsEnabled) {
-    var M = window.__yaguarMidiMusic;
-    if (!M) return;
-    M.voiceCap = voiceCap;
-    M.effectsEnabled = !!effectsEnabled;
-    M.slots.forEach(function (s) {
-      try {
-        s.synth.setSystemParameter("voiceCap", voiceCap);
-        s.synth.setSystemParameter("effectsEnabled", !!effectsEnabled);
-      } catch (e) { console.warn("[MidiMusic] SetQuality", e); }
+    Y.play(slot, UTF8ToString(bankIdPtr), bytes, {
+      loop: !!loop, volume: volume, speed: speed, startTime: startTime, fadeIn: fadeIn,
+      transpose: transpose, mutedChannels: muted, overrideChannels: chans, overridePrograms: progs
     });
   },
 
-  MidiMusic_GetPosition: function (slot) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    return s && s.active ? s.seq.currentTime : 0;
-  },
+  MidiMusic_Stop__deps: ["$MidiMusicBridge"],
+  MidiMusic_Stop: function (slot, fadeOut) { var Y = MidiMusicBridge.api(); if (Y) Y.stop(slot, fadeOut); },
 
-  MidiMusic_IsPlaying: function (slot) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    if (!s || !s.active) return 0;
-    if (s.paused) return 1;
-    if (s.seq.paused) { s.active = false; return 0; } // terminó solo
-    return 1;
-  },
+  MidiMusic_Pause__deps: ["$MidiMusicBridge"],
+  MidiMusic_Pause: function (slot) { var Y = MidiMusicBridge.api(); if (Y) Y.pause(slot); },
 
-  MidiMusic_IsPaused: function (slot) {
-    var M = window.__yaguarMidiMusic;
-    var s = M && M.slots[slot];
-    return s && s.active && s.paused ? 1 : 0;
-  },
+  MidiMusic_Resume__deps: ["$MidiMusicBridge"],
+  MidiMusic_Resume: function (slot) { var Y = MidiMusicBridge.api(); if (Y) Y.resume(slot); },
 
+  MidiMusic_Seek__deps: ["$MidiMusicBridge"],
+  MidiMusic_Seek: function (slot, seconds) { var Y = MidiMusicBridge.api(); if (Y) Y.seek(slot, seconds); },
+
+  MidiMusic_SetVolume__deps: ["$MidiMusicBridge"],
+  MidiMusic_SetVolume: function (slot, volume, fadeSeconds) { var Y = MidiMusicBridge.api(); if (Y) Y.setVolume(slot, volume, fadeSeconds); },
+
+  MidiMusic_SetSpeed__deps: ["$MidiMusicBridge"],
+  MidiMusic_SetSpeed: function (slot, speed) { var Y = MidiMusicBridge.api(); if (Y) Y.setSpeed(slot, speed); },
+
+  MidiMusic_SetTranspose__deps: ["$MidiMusicBridge"],
+  MidiMusic_SetTranspose: function (slot, semitones) { var Y = MidiMusicBridge.api(); if (Y) Y.setTranspose(slot, semitones); },
+
+  MidiMusic_SetChannelMuted__deps: ["$MidiMusicBridge"],
+  MidiMusic_SetChannelMuted: function (slot, channel, muted) { var Y = MidiMusicBridge.api(); if (Y) Y.setChannelMuted(slot, channel, !!muted); },
+
+  MidiMusic_SetMasterVolume__deps: ["$MidiMusicBridge"],
+  MidiMusic_SetMasterVolume: function (volume) { var Y = MidiMusicBridge.api(); if (Y) Y.setMasterVolume(volume); },
+
+  MidiMusic_SetQuality__deps: ["$MidiMusicBridge"],
+  MidiMusic_SetQuality: function (voiceCap, effectsEnabled) { var Y = MidiMusicBridge.api(); if (Y) Y.setQuality(voiceCap, !!effectsEnabled); },
+
+  MidiMusic_GetPosition__deps: ["$MidiMusicBridge"],
+  MidiMusic_GetPosition: function (slot) { var Y = MidiMusicBridge.api(); return Y ? Y.position(slot) : 0; },
+
+  MidiMusic_IsPlaying__deps: ["$MidiMusicBridge"],
+  MidiMusic_IsPlaying: function (slot) { var Y = MidiMusicBridge.api(); return Y && Y.isPlaying(slot) ? 1 : 0; },
+
+  MidiMusic_IsPaused__deps: ["$MidiMusicBridge"],
+  MidiMusic_IsPaused: function (slot) { var Y = MidiMusicBridge.api(); return Y && Y.isPaused(slot) ? 1 : 0; },
+
+  MidiMusic_ConsumeEnded__deps: ["$MidiMusicBridge"],
+  MidiMusic_ConsumeEnded: function (slot) { var Y = MidiMusicBridge.api(); return Y && Y.consumeEnded(slot) ? 1 : 0; },
+
+  MidiMusic_GetStats__deps: ["$MidiMusicBridge"],
   MidiMusic_GetStats: function () {
-    var M = window.__yaguarMidiMusic;
-    var lines = [];
-    if (M && M.ctx) {
-      var c = M.ctx;
-      lines.push("AudioContext: " + c.state + " | " + c.sampleRate + " Hz | baseLatency " +
-        ((c.baseLatency || 0) * 1000).toFixed(1) + " ms | outputLatency " + ((c.outputLatency || 0) * 1000).toFixed(1) + " ms");
-      lines.push("SoundFont: " + (M.soundFontBytes / 1048576).toFixed(1) + " MB (cargada " + M.slots.length + " veces, una por slot)");
-      lines.push("Voces máx/slot: " + M.voiceCap + " | efectos: " + M.effectsEnabled);
-      for (var i = 0; i < M.slots.length; i++) {
-        var s = M.slots[i];
-        lines.push("Slot " + i + ": voces " + s.synth.voiceCount + " | " + (s.active && !s.seq.paused ? "sonando" : "detenido"));
-      }
-      if (performance.memory) {
-        lines.push("JS heap (hilo principal): " + (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + " MB");
-      }
-    }
-    var str = lines.join("\n");
-    var size = lengthBytesUTF8(str) + 1;
-    var buffer = _malloc(size);
-    stringToUTF8(str, buffer, size);
-    return buffer;
+    var Y = MidiMusicBridge.api();
+    return MidiMusicBridge.str(Y ? Y.stats() : "");
   },
 
+  MidiMusic_Dispose__deps: ["$MidiMusicBridge"],
   MidiMusic_Dispose: function () {
-    var M = window.__yaguarMidiMusic;
-    if (!M) return;
-    ["pointerdown", "touchend", "mousedown", "keydown"].forEach(function (ev) {
-      document.removeEventListener(ev, M.unlockHandler, { capture: true });
-    });
-    M.slots.forEach(function (s) { try { s.seq.pause(); s.synth.destroy(); } catch (e) { } });
-    if (M.ctx) M.ctx.close();
-    window.__yaguarMidiMusic = null;
+    var Y = window.YaguarMidiMusic;
+    if (Y) Y.dispose();
+    MidiMusicBridge.loading = false;
+    MidiMusicBridge.error = "";
   }
 });

@@ -1,9 +1,12 @@
 {
   "name": "yaguar-midimusic-web",
   "private": true,
-  "description": "Genera el bundle de SpessaSynth que usa MidiMusic.jslib en WebGL",
+  "description": "Genera los archivos web de MIDI Music (bundle de SpessaSynth + capa yaguar_midimusic.js) y los copia a StreamingAssets",
   "scripts": {
-    "build": "esbuild entry.js --bundle --format=iife --minify --target=es2020 --outfile=dist/spessasynth_bundle.min.js && node -e \"require('fs').copyFileSync('node_modules/spessasynth_lib/dist/spessasynth_processor.min.js','dist/spessasynth_processor.min.js');require('fs').copyFileSync('node_modules/spessasynth_lib/LICENSE','dist/LICENSE-spessasynth.txt')\""
+    "build": "esbuild entry.js --bundle --format=iife --minify --target=es2020 --outfile=dist/spessasynth_bundle.min.js && node -e \"const fs=require('fs');fs.copyFileSync('node_modules/spessasynth_lib/dist/spessasynth_processor.min.js','dist/spessasynth_processor.min.js');fs.copyFileSync('node_modules/spessasynth_lib/LICENSE','dist/LICENSE-spessasynth.txt');fs.copyFileSync('yaguar_midimusic.js','dist/yaguar_midimusic.js')\"",
+    "install_unity": "node -e \"const fs=require('fs');const d='../../../../Assets/StreamingAssets/MidiMusic/web/';for(const f of fs.readdirSync('dist'))fs.copyFileSync('dist/'+f,d+f)\"",
+    "copy_layer": "node -e \"require('fs').copyFileSync('yaguar_midimusic.js','../../../../Assets/StreamingAssets/MidiMusic/web/yaguar_midimusic.js')\"",
+    "test": "node test/serve.mjs --chrome"
   },
   "dependencies": {
     "spessasynth_lib": "4.4.13"

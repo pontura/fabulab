@@ -74,6 +74,8 @@ namespace Yaguar.MidiMusic.Native
 
         public string BankFileFor(SoundBankInfo bank) => bank.sf2;
 
+        public void PruneBankCache(System.Collections.Generic.IEnumerable<string> keepUrls) { /* FileCache.Prune */ }
+
         public bool IsBankLoaded(string bankId) => bankId != null && banks.ContainsKey(bankId);
 
         public IEnumerator LoadBank(string bankId, string url, string sha256, Action<string> onError)

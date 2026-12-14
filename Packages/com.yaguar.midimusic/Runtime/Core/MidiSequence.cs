@@ -49,6 +49,12 @@ namespace Yaguar.MidiMusic.Core
         /// <summary>Índice del primer evento con time &gt;= LoopStart.</summary>
         public int LoopStartIndex { get; private set; }
 
+        /// <summary>El archivo trae marcadores de loop válidos (si no, el loop es el archivo entero).</summary>
+        public bool HasLoopMarkers { get; private set; }
+        public long LengthTick { get; private set; }
+        public long LoopStartTick { get; private set; }
+        public long LoopEndTick { get; private set; }
+
         public int TicksPerQuarter { get; private set; }
         public int TimeSignatureNumerator { get; private set; } = 4;
         public int TimeSignatureDenominator { get; private set; } = 4;
@@ -205,6 +211,7 @@ namespace Yaguar.MidiMusic.Core
             long lastTick = 0;
             double time = 0;
             double? loopStart = null, loopEnd = null;
+            long loopStartTick = 0, loopEndTick = 0;
 
             foreach (var e in raw)
             {
@@ -218,8 +225,8 @@ namespace Yaguar.MidiMusic.Core
                 else if (e.marker != null)
                 {
                     string m = e.marker.Trim().ToLowerInvariant().Replace("_", "").Replace(" ", "");
-                    if (m == "loopstart") loopStart = time;
-                    else if (m == "loopend") loopEnd = time;
+                    if (m == "loopstart") { loopStart = time; loopStartTick = e.tick; }
+                    else if (m == "loopend") { loopEnd = time; loopEndTick = e.tick; }
                 }
                 else
                 {
@@ -233,9 +240,18 @@ namespace Yaguar.MidiMusic.Core
             for (int i = 0; i < names.Length; i++) names[i] ??= "";
             TrackNames = names;
 
+            LengthTick = endTick;
             LoopStart = loopStart ?? 0;
+            LoopStartTick = loopStart.HasValue ? loopStartTick : 0;
             LoopEnd = loopEnd ?? Length;
-            if (LoopEnd <= LoopStart) { LoopStart = 0; LoopEnd = Length; }
+            LoopEndTick = loopEnd.HasValue ? loopEndTick : endTick;
+            HasLoopMarkers = loopStart.HasValue || loopEnd.HasValue;
+            if (LoopEnd <= LoopStart)
+            {
+                LoopStart = 0; LoopEnd = Length;
+                LoopStartTick = 0; LoopEndTick = endTick;
+                HasLoopMarkers = false;
+            }
             LoopStartIndex = FindIndex(LoopStart);
         }
 

@@ -14,8 +14,8 @@ namespace Yaguar.MidiMusic
     /// - Origen remoto (http/https): se guarda en persistentDataPath/MidiMusic/cache/ y las
     ///   próximas veces se lee de ahí. Como los nombres de archivo están versionados, un archivo
     ///   cacheado nunca queda desactualizado.
-    /// - WebGL: por ahora sin caché propio (el navegador puede cachear por HTTP). El caché con
-    ///   Cache Storage API es parte de la etapa 3.
+    /// - WebGL: los paquetes no pasan por acá (los descarga y cachea yaguar_midimusic.js en
+    ///   Cache Storage). Los MIDI usan el caché HTTP del navegador.
     /// </summary>
     public static class FileCache
     {

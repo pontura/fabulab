@@ -119,6 +119,8 @@ namespace Yaguar.MidiMusic
         void UnloadBank(string bankId);
         /// <summary>Paquete que el backend prefiere para este info (sf2 en nativo, sf3 si existe en web).</summary>
         string BankFileFor(SoundBankInfo bank);
+        /// <summary>Borra del caché propio del backend los paquetes que no están en la lista (web: Cache Storage). En nativo no hace nada: lo maneja FileCache.</summary>
+        void PruneBankCache(IEnumerable<string> keepUrls);
 
         void Play(int slot, string bankId, PreparedMidi midi, PlayParams p);
         void Stop(int slot, float fadeOutSeconds);

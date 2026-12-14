@@ -143,6 +143,16 @@ namespace Yaguar.MidiMusic
                 if (bank.preload)
                     yield return EnsureBank(bank.id, null);
             }
+
+            // Web: los paquetes quedan en Cache Storage aunque vengan de StreamingAssets; se borran
+            // las versiones que ya no están en el catálogo. (Después de cargar: el motor tiene que estar listo.)
+            var bankUrls = new List<string>();
+            foreach (var bank in catalog.banks)
+            {
+                string file = Backend.BankFileFor(bank);
+                if (!string.IsNullOrEmpty(file)) bankUrls.Add(FileCache.Combine(catalogBaseUrl, file));
+            }
+            Backend.PruneBankCache(bankUrls);
             IsReady = true;
             Ready?.Invoke();
         }
