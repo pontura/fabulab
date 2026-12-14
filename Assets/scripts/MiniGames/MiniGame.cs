@@ -52,7 +52,9 @@ namespace MiniGames
         [SerializeField] string playerCharacterId;
         [Tooltip("Object that plays the game instead of a character (no animations). Empty = a character")]
         [SerializeField] string playerObjectId;
-        [Tooltip("Story played before the game. Its first frame is the game poster")]
+        [Tooltip("The poster (Splash), shown with PLAY. Empty: the first frame of the intro story")]
+        [SerializeField] string splashStoryId;
+        [Tooltip("Story played after PLAY, before the game. Without a splash, its first frame is the poster")]
         [SerializeField] string introStoryId;
         [Tooltip("Story played after losing (game over)")]
         [SerializeField] string outroStoryId;
@@ -65,11 +67,67 @@ namespace MiniGames
         [Tooltip("Texts of the UI: the points won (\"+50\") and every MinigameUIContainer")]
         [SerializeField] string uiFontColor;
 
+        [Header("Expressions of the main character, when it is a character (clips of CharacterAnimsManager.emojis)")]
+        [Tooltip("When it does something right. Empty: " + DefaultHappy + ". " + NoEmotion + ": none")]
+        [SerializeField] string happyEmotion;
+        [Tooltip("When it does something wrong. Empty: " + DefaultSad + ". " + NoEmotion + ": none")]
+        [SerializeField] string sadEmotion;
+        [Tooltip("Seconds an expression lasts, then the face goes back to the default one")]
+        [SerializeField] float emotionTime = 1.5f;
+
+        public const string DefaultHappy = "Smile2";
+        public const string DefaultSad = "Desperate";
+        public const string NoEmotion = "-";
+
+        public enum BackgroundsMode { ByGame, One, StartLoopEnd }
+
+        [Header("Backgrounds")]
+        [Tooltip("One: only the background of the level (the editor hides the ones of the start and of the end). " +
+                 "Start Loop End: the 3. By Game: what this game uses (OneBackgroundByDefault)")]
+        [SerializeField] BackgroundsMode backgrounds = BackgroundsMode.ByGame;
+
+        // The games that show a single background (ex: the memotest): without start and end ones
+        protected virtual bool OneBackgroundByDefault => false;
+
+        // It uses the backgrounds of the start and of the end (else only the one of the level)
+        public bool UsesStartEndBackgrounds => backgrounds == BackgroundsMode.ByGame
+            ? !OneBackgroundByDefault : backgrounds == BackgroundsMode.StartLoopEnd;
+
+        // The id of the start / end background of the config, if this game uses them
+        protected string StartBackground(MiniGameConfig config) => UsesStartEndBackgrounds ? config.startBackgroundId : null;
+        protected string EndBackground(MiniGameConfig config) => UsesStartEndBackgrounds ? config.endBackgroundId : null;
+
+        // The settings of the expressions of the main character (the editor hides them for the mechanics without one)
+        public virtual bool UsesHeroEmotions => false;
+
+        Coroutine emotionRoutine;
+
+        // The main character (null: an object, nothing) shows the expression of doing something right or wrong for a
+        // while, then the default one
+        protected void PlayEmotion(BoardItems.Characters.CharacterManager character, bool good)
+        {
+            if (character == null) return;
+            string emotion = good ? happyEmotion : sadEmotion;
+            if (emotion == NoEmotion) return;
+            if (string.IsNullOrEmpty(emotion)) emotion = good ? DefaultHappy : DefaultSad;
+            character.SetExpression(emotion);
+            if (emotionRoutine != null) StopCoroutine(emotionRoutine);
+            emotionRoutine = isActiveAndEnabled ? StartCoroutine(DefaultEmotionLater(character)) : null;
+        }
+
+        System.Collections.IEnumerator DefaultEmotionLater(BoardItems.Characters.CharacterManager character)
+        {
+            yield return new WaitForSeconds(Mathf.Max(0.1f, emotionTime));
+            emotionRoutine = null;
+            if (character != null) character.SetExpression(null);
+        }
+
         public string UIBackgroundColor => uiBackgroundColor;
         public string UIFontColor => uiFontColor;
 
         public string PlayerCharacterId => playerCharacterId;
         public string PlayerObjectId => playerObjectId;
+        public string SplashStoryId => splashStoryId;
         public string IntroStoryId => introStoryId;
         public string OutroStoryId => outroStoryId;
         public string WinStoryId => winStoryId;
@@ -88,11 +146,14 @@ namespace MiniGames
         {
             playerCharacterId = config.playerCharacterId;
             playerObjectId = config.playerObjectId;
+            splashStoryId = config.splashStoryId;
             introStoryId = config.introStoryId;
             outroStoryId = config.outroStoryId;
             winStoryId = config.winStoryId;
             uiBackgroundColor = config.uiBackgroundColor;
             uiFontColor = config.uiFontColor;
+            happyEmotion = config.happyEmotion;
+            sadEmotion = config.sadEmotion;
             works = config.works;
         }
 
@@ -144,6 +205,26 @@ namespace MiniGames
             }
         }
 
+        // Like DescribeFigures, only objects (the characters of the list are removed)
+        protected static void DescribeObjects(IMiniGameParts parts, string name, List<MiniGameObstacle> list, int slots)
+        {
+            RemoveCharacters(list);
+            for (int i = 0; i < slots; i++) {
+                int index = i;
+                parts.Object(name + " " + (i + 1),
+                    () => index < list.Count ? list[index].objectId : null,
+                    id => SetFigure(list, index, id, true));
+            }
+        }
+
+        // max: the ones after it are removed too (0: no limit)
+        protected static void RemoveCharacters(List<MiniGameObstacle> list, int max = 0)
+        {
+            if (list == null) return;
+            list.RemoveAll(o => o == null || !o.IsObject);
+            if (max > 0 && list.Count > max) list.RemoveRange(max, list.Count - max);
+        }
+
         protected static string FigureId(MiniGameObstacle o) => o == null ? null : o.IsObject ? o.objectId : o.characterId;
 
         protected static void SetFigure(List<MiniGameObstacle> list, int index, string id, bool isObject)
@@ -177,6 +258,12 @@ namespace MiniGames
 
         // The settings of the animations of the characters (the editor hides them when the mechanic has none)
         public virtual bool UsesCharacterAnims => true;
+        // Of them, the default one of the characters (charactersAnim)
+        public virtual bool UsesDefaultAnim => UsesCharacterAnims;
+        // Of them, the one of the main character when it crashes (playerHitAnim)
+        public virtual bool UsesCrashAnim => UsesCharacterAnims;
+        // And the ones of the crashed characters and of the others when the main one crashes (runner)
+        public virtual bool UsesCrashedAnims => UsesCrashAnim;
 
         // What it shows now: the inspector values, or the last config applied. A new minigame starts from it
         public virtual MiniGameConfig GetConfig() => BaseConfig();
@@ -192,11 +279,14 @@ namespace MiniGames
             config.mechanic = b.mechanic;
             config.playerCharacterId = b.playerCharacterId;
             config.playerObjectId = b.playerObjectId;
+            config.splashStoryId = b.splashStoryId;
             config.introStoryId = b.introStoryId;
             config.outroStoryId = b.outroStoryId;
             config.winStoryId = b.winStoryId;
             config.uiBackgroundColor = b.uiBackgroundColor;
             config.uiFontColor = b.uiFontColor;
+            config.happyEmotion = b.happyEmotion;
+            config.sadEmotion = b.sadEmotion;
             return config;
         }
 
@@ -206,11 +296,14 @@ namespace MiniGames
                 mechanic = Id,
                 playerCharacterId = playerCharacterId,
                 playerObjectId = playerObjectId,
+                splashStoryId = splashStoryId,
                 introStoryId = introStoryId,
                 outroStoryId = outroStoryId,
                 winStoryId = winStoryId,
                 uiBackgroundColor = uiBackgroundColor,
-                uiFontColor = uiFontColor
+                uiFontColor = uiFontColor,
+                happyEmotion = happyEmotion,
+                sadEmotion = sadEmotion
             };
         }
 
@@ -325,9 +418,13 @@ namespace MiniGames
         }
 
         // won: reached the end of the level. Otherwise the player lost
-        protected void Finish(bool won = false)
+        // The game already showed its end (ex: the flyer falling out of the view): the final story starts at once
+        public bool FinishedAtOnce { get; private set; }
+
+        protected void Finish(bool won = false, bool atOnce = false)
         {
             Won = won;
+            FinishedAtOnce = atOnce;
             Stop();
             OnFinished?.Invoke(Score);
         }

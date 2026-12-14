@@ -186,6 +186,7 @@ namespace MiniGames.Shooter
 
         // The ships and the enemies are objects: no animations of characters
         public override bool UsesCharacterAnims => false;
+        public override bool UsesHeroEmotions => true;
 
         public override void Apply(MiniGameConfig config)
         {
@@ -218,8 +219,8 @@ namespace MiniGames.Shooter
             characterHitAnim = config.characterHitAnim;
             othersOnCrashAnim = config.othersOnCrashAnim;
             background.BackgroundId = config.backgroundId;
-            background.StartBackgroundId = config.startBackgroundId;
-            background.EndBackgroundId = config.endBackgroundId;
+            background.StartBackgroundId = StartBackground(config);
+            background.EndBackgroundId = EndBackground(config);
             enemies.CharactersScale = config.charactersScale > 0 ? config.charactersScale : 1;
             enemies.ObjectsScale = config.ObjectsScale;
             enemies.CharactersAnim = config.charactersAnim;
@@ -489,6 +490,7 @@ namespace MiniGames.Shooter
         void OnPowerUp(Vector3 position, string powerUp)
         {
             AddPoints(MiniGameScoring.Grabbable, position);
+            PlayEmotion(character, true);
             stage.PlayEffect(MiniGameEffect.Grab, position, ship.localScale.x);
             switch (powerUp) {
                 case ShooterPowerUps.Bomb:
@@ -558,6 +560,7 @@ namespace MiniGames.Shooter
         void OnShipHit(Vector3 enemyCenter, CharacterManager hitCharacter)
         {
             stage.PlayEffect(MiniGameEffect.Crash, ShipCenter, ship.localScale.x);
+            PlayEmotion(character, false);
             // Ship 2 or 3: back to the one before (it blinks a while). Ship 1: the game is over
             if (shipLevel > 0) {
                 SetShipLevel(shipLevel - 1);
@@ -709,6 +712,7 @@ namespace MiniGames.Shooter
         {
             stage.PlayEffect(MiniGameEffect.Explosion, center, ship.localScale.x);
             AddPoints(MiniGameScoring.EnemyDestroyed, center);
+            PlayEmotion(character, true);
         }
 
         Bullet GetFreeBullet(List<Bullet> list, string name)

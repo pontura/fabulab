@@ -10,8 +10,13 @@ namespace BoardItems
         public Camera targetCamera;
         public Renderer targetRenderer;
         [SerializeField] Animator animator;
+        [Tooltip("Optional: the area of the UI where the story editor shows the story. With it, the thumbnail of a " +
+                 "story is exactly what that area shows (else the box of Target Renderer, which the animator sets " +
+                 "for each zoom and does not follow the size of the screen)")]
+        [SerializeField] RectTransform storyFrame;
 
         Vector2Int targetSize;
+        ZoomStates currentZoom;
 
         private void Awake()
         {
@@ -23,32 +28,59 @@ namespace BoardItems
         }
         public void Zoom(ZoomStates zoom, bool saving = false)
         {
+            currentZoom = zoom;
             animator.SetInteger("zoom", (int)zoom);
         }
-        
+
+        // The corners of what the UI area shows, in the world (on the plane of Target Renderer), with the camera as it
+        // is now. Null: no area, or it is not shown
+        Vector3[] StoryFrameCorners()
+        {
+            if (currentZoom != ZoomStates.STORY || storyFrame == null || !storyFrame.gameObject.activeInHierarchy)
+                return null;
+            Canvas uiCanvas = storyFrame.GetComponentInParent<Canvas>();
+            if (uiCanvas == null) return null;
+            uiCanvas = uiCanvas.rootCanvas;
+            Camera uiCamera = uiCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : uiCanvas.worldCamera;
+            float depth = targetCamera.WorldToScreenPoint(targetRenderer.bounds.center).z;
+            Vector3[] corners = new Vector3[4];
+            storyFrame.GetWorldCorners(corners);
+            for (int i = 0; i < 4; i++) {
+                Vector2 screen = RectTransformUtility.WorldToScreenPoint(uiCamera, corners[i]);
+                corners[i] = targetCamera.ScreenToWorldPoint(new Vector3(screen.x, screen.y, depth));
+            }
+            return corners;
+        }
+
         IEnumerator CaptureRoutine(System.Action<Texture2D> OnDone)
         {
+            // Before the camera moves away: what the story editor shows now
+            Vector3[] frame = StoryFrameCorners();
             int cameraZoomOffset = 25;
-            targetCamera.orthographicSize += cameraZoomOffset; 
+            targetCamera.orthographicSize += cameraZoomOffset;
             Color bgCam = targetCamera.backgroundColor;
             canvas.enabled = false;
             yield return null; // esperar 1 frame completo
             yield return new WaitForEndOfFrame();
 
-            Bounds bounds = targetRenderer.bounds;
+            Vector3[] points;
+            if (frame != null) {
+                points = frame;
+            } else {
+                Bounds bounds = targetRenderer.bounds;
+                points = new Vector3[8];
+                Vector3 center = bounds.center;
+                Vector3 extents = bounds.extents;
 
-            Vector3[] points = new Vector3[8];
-            Vector3 center = bounds.center;
-            Vector3 extents = bounds.extents;
-
-            points[0] = center + new Vector3(-extents.x, -extents.y, -extents.z);
-            points[1] = center + new Vector3(-extents.x, -extents.y, extents.z);
-            points[2] = center + new Vector3(-extents.x, extents.y, -extents.z);
-            points[3] = center + new Vector3(-extents.x, extents.y, extents.z);
-            points[4] = center + new Vector3(extents.x, -extents.y, -extents.z);
-            points[5] = center + new Vector3(extents.x, -extents.y, extents.z);
-            points[6] = center + new Vector3(extents.x, extents.y, -extents.z);
-            points[7] = center + new Vector3(extents.x, extents.y, extents.z);
+                points[0] = center + new Vector3(-extents.x, -extents.y, -extents.z);
+                points[1] = center + new Vector3(-extents.x, -extents.y, extents.z);
+                points[2] = center + new Vector3(-extents.x, extents.y, -extents.z);
+                points[3] = center + new Vector3(-extents.x, extents.y, extents.z);
+                points[4] = center + new Vector3(extents.x, -extents.y, -extents.z);
+                points[5] = center + new Vector3(extents.x, -extents.y, extents.z);
+                points[6] = center + new Vector3(extents.x, extents.y, -extents.z);
+                points[7] = center + new Vector3(extents.x, extents.y, extents.z);
+            }
 
             Vector2 min = new Vector2(float.MaxValue, float.MaxValue);
             Vector2 max = new Vector2(float.MinValue, float.MinValue);

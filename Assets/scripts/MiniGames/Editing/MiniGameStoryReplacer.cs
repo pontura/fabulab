@@ -11,7 +11,7 @@ namespace MiniGames.Editing
 {
     // When the main character or a background of a minigame changes, its stories that showed the one before show the
     // new one instead:
-    // - the main character: in the intro, game over and win stories
+    // - the main character: in the splash, intro, game over and win stories
     // - the start background: in the intro story
     // - the end background: in the win story
     // Applied when the minigame is saved. An own story is updated; one of another user is saved as a new story of the
@@ -40,7 +40,7 @@ namespace MiniGames.Editing
                 (background ? r.backgrounds : r.characters)[from] = to;
             }
             if (before != null) {
-                foreach (string storyId in new[] { config.introStoryId, config.outroStoryId, config.winStoryId })
+                foreach (string storyId in new[] { config.splashStoryId, config.introStoryId, config.outroStoryId, config.winStoryId })
                     Add(storyId, false, before.playerCharacterId, config.playerCharacterId);
                 Add(config.introStoryId, true, before.startBackgroundId, config.startBackgroundId);
                 Add(config.winStoryId, true, before.endBackgroundId, config.endBackgroundId);
@@ -75,6 +75,7 @@ namespace MiniGames.Editing
                 else if (newId != story.Key)
                     newIds[story.Key] = newId;
             }
+            config.splashStoryId = NewId(newIds, config.splashStoryId);
             config.introStoryId = NewId(newIds, config.introStoryId);
             config.outroStoryId = NewId(newIds, config.outroStoryId);
             config.winStoryId = NewId(newIds, config.winStoryId);

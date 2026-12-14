@@ -18,6 +18,7 @@ namespace MiniGames.Runner
         [SerializeField] int obstacleObjectSlots = 4;
 
         public override bool UsesParallax => true;
+        public override bool UsesHeroEmotions => true;
 
         // The tab "Juego": the main character or object, the obstacles and the object to collect
         public override void DescribeParts(MiniGameConfig config, IMiniGameParts parts)
@@ -253,8 +254,8 @@ namespace MiniGames.Runner
             obstacles.CharactersScale = config.charactersScale;
             obstacles.ObjectsScale = config.objectsScale;
             background.BackgroundId = config.backgroundId;
-            background.StartBackgroundId = config.startBackgroundId;
-            background.EndBackgroundId = config.endBackgroundId;
+            background.StartBackgroundId = StartBackground(config);
+            background.EndBackgroundId = EndBackground(config);
             levelDuration = Mathf.Max(0, config.levelDuration);
             playerHitAnim = config.playerHitAnim;
             characterHitAnim = config.characterHitAnim;
@@ -402,12 +403,14 @@ namespace MiniGames.Runner
             if (IsDashing)
                 obstacles.Dash(currentLane, playerShape, c => {
                     AddPoints(MiniGameScoring.DashHit);
+                    PlayEmotion(character, true);
                     if (!string.IsNullOrEmpty(characterDashedAnim))
                         c.SetAnim(characterDashedAnim);
                 });
             // The grabbables it goes through are collected
             obstacles.Collect(currentLane, playerShape, position => {
                 AddPoints(MiniGameScoring.Grabbable);
+                PlayEmotion(character, true);
                 stage.PlayEffect(MiniGameEffect.Grab, position, EffectScale);
             });
             UpdateScore();
@@ -532,6 +535,7 @@ namespace MiniGames.Runner
         void OnHit(CharacterManager hitCharacter)
         {
             stage.PlayEffect(MiniGameEffect.Crash, player.position, EffectScale);
+            PlayEmotion(character, false);
             string idle = Data.Instance.characterAnimsManager.defaultIdle.name;
             if (!string.IsNullOrEmpty(playerHitAnim) && character != null)
                 character.SetAnim(playerHitAnim);

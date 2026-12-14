@@ -81,13 +81,23 @@ namespace MiniGames
         }
 
         // Centered on its pivot (an object every time: its items load later) and its pieces measured
-        public void Measure(float hitFactor = 0.9f)
+        // align false: not centered again (ex: rotated: centering the box of the rotated drawing would move it, a
+        // jump; Fit centers it straight)
+        public void Measure(float hitFactor = 0.9f, bool align = true)
         {
             if (isObject || renderers == null || renderers.Length == 0)
                 renderers = BottomPivot.GetRenderers(content, itemsOnly: isObject && character == null && key != "square");
-            if (!centered || isObject)
+            if (align && (!centered || isObject))
                 centered = CenterPivot.Align(pivot, content, renderers, moveChildren: isObject && key != "square") && !isObject;
             shape.Measure(renderers, hitFactor);
+        }
+
+        // Like Measure, with the exact shape of what it draws (HitShape.MeasureExact, for HitShape.OverlapsExact).
+        // Not centered again: Fit does it (without its rotation)
+        public void MeasureExact()
+        {
+            Measure(1, align: false);
+            shape.MeasureExact(renderers);
         }
 
         // Its scale (this.scale) so what it draws fits in that box (local units of the parent of the pivot), times
@@ -103,13 +113,17 @@ namespace MiniGames
                 if (sr != null && sr.enabled && sr.sprite != null) count++;
             if (count == 0 || count == fittedRenderers)
                 return;
-            // Measured at the scale 1 of the pivot, then fitted
+            // Measured at the scale 1 of the pivot and without its rotation, then fitted
             Vector3 before = pivot.localScale;
+            Quaternion rotation = pivot.localRotation;
             pivot.localScale = Vector3.one;
+            pivot.localRotation = Quaternion.identity;
             renderers = all;
             centered = false;
-            if (!CenterPivot.Align(pivot, content, all, moveChildren: isObject && key != "square")
-                || !CenterPivot.GetBounds(all, out Bounds bounds)) {
+            bool aligned = CenterPivot.Align(pivot, content, all, moveChildren: isObject && key != "square");
+            bool measured = CenterPivot.GetBounds(all, out Bounds bounds);
+            pivot.localRotation = rotation;
+            if (!aligned || !measured) {
                 pivot.localScale = before;
                 return;
             }

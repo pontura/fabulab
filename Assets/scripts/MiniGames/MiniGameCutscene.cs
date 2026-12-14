@@ -24,6 +24,9 @@ namespace MiniGames
         [SerializeField] float offsetY = 11.35f;
         [Tooltip("Aspect of the full frame of the camera the region is taken from")]
         [SerializeField] float referenceAspect = 16f / 9f;
+        [Tooltip("Size of the region (around its center): >1 shows more of the story. The story editor shows more " +
+                 "than the region of the story player: ~1.17 frames it as the story editor does")]
+        [SerializeField] float frameScale = 1.17f;
 
         RenderTexture renderTexture;
         Camera scenarioCam;
@@ -155,9 +158,17 @@ namespace MiniGames
                 previousAspect = regionRenderer.ReferenceAspect;
             }
             regionRenderer.ReferenceAspect = referenceAspect;
-            regionRenderer.Region = region;
+            regionRenderer.Region = ScaledRegion();
             regionRenderer.OffsetY = offsetY;
             regionRenderer.Target = renderTexture;
+        }
+
+        // The region times frameScale, with the same center
+        Rect ScaledRegion()
+        {
+            float s = Mathf.Max(0.1f, frameScale);
+            Vector2 size = region.size * s;
+            return new Rect(region.center - size * 0.5f, size);
         }
 
         void ReleaseCamera()

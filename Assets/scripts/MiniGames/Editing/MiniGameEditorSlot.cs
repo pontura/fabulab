@@ -34,7 +34,7 @@ namespace MiniGames.Editing
         public event Action OnClear;
         public event Action OnCreate;
         public event Action OnEdit;
-        // Without listeners (ex: the stories) the duplicate button is not shown
+        // Without listeners the duplicate button is not shown
         public event Action OnDuplicate;
 
         void Awake() {

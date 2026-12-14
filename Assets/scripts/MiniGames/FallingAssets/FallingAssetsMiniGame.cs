@@ -17,12 +17,10 @@ namespace MiniGames.FallingAssets
         [SerializeField] RunnerBackground background = new RunnerBackground(vertical: true, speedFactor: 0);
 
         [Header("What falls (a config replaces them)")]
-        [Tooltip("To catch: a character or an object each one")]
+        [Tooltip("To catch: objects, up to 3 (characters are skipped)")]
         [SerializeField] List<MiniGameObstacle> goods = new List<MiniGameObstacle>();
-        [Tooltip("To avoid: a character or an object each one")]
+        [Tooltip("To avoid: objects, up to 3 (characters are skipped)")]
         [SerializeField] List<MiniGameObstacle> bads = new List<MiniGameObstacle>();
-        [Tooltip("Minigame editor: slots of each kind (to catch, to avoid)")]
-        [SerializeField] int editorSlots = 4;
 
         [Header("Game design (defaults: a config with 0 uses these)")]
         [SerializeField] int lives = 3;
@@ -113,7 +111,7 @@ namespace MiniGames.FallingAssets
 
         // --- Editor ---
 
-        // The tab "Juego": the main one, what to catch and what to avoid (a character or an object each one)
+        // The tab "Juego": the main one, what to catch and what to avoid (objects, up to 3 of each)
         public override void DescribeParts(MiniGameConfig config, IMiniGameParts parts)
         {
             FallingDesign d = Design(config);
@@ -126,8 +124,18 @@ namespace MiniGames.FallingAssets
                     if (!isObject) config.playerCharacterId = id;
                 },
                 clearable: false);
-            DescribeFigures(parts, "Para atrapar", d.goods, editorSlots);
-            DescribeFigures(parts, "Para esquivar", config.obstacles, editorSlots);
+            DescribeObjects(parts, "Para atrapar", d.goods, MaxEach);
+            DescribeObjects(parts, "Para esquivar", config.obstacles, MaxEach);
+        }
+
+        // What falls: objects, up to 3 of each kind (none of a kind: a colored square)
+        const int MaxEach = 3;
+
+        static List<MiniGameObstacle> FallingObjects(List<MiniGameObstacle> list)
+        {
+            List<MiniGameObstacle> copy = CopyFigures(list);
+            RemoveCharacters(copy, MaxEach);
+            return copy;
         }
 
         public override void FillDefaults(MiniGameConfig config)
@@ -135,6 +143,8 @@ namespace MiniGames.FallingAssets
             KeepDefaults();
             base.FillDefaults(config);
             FallingDesign d = Design(config);
+            RemoveCharacters(d.goods, MaxEach);
+            RemoveCharacters(config.obstacles, MaxEach);
             if (d.lives <= 0) d.lives = defaults.lives;
             if (d.fallSpeed <= 0) d.fallSpeed = defaults.fallSpeed;
             if (d.spawnInterval <= 0) d.spawnInterval = defaults.spawnInterval;
@@ -173,8 +183,8 @@ namespace MiniGames.FallingAssets
             maxDifficulty = d.maxDifficulty > 0 ? Mathf.Max(1, d.maxDifficulty) : defaults.maxDifficulty;
             difficultyTime = d.difficultyTime > 0 ? d.difficultyTime : defaults.difficultyTime;
             catchAnim = d.catchAnim;
-            goods = CopyFigures(d.goods);
-            bads = CopyFigures(config.obstacles);
+            goods = FallingObjects(d.goods);
+            bads = FallingObjects(config.obstacles);
             levelDuration = Mathf.Max(0, config.levelDuration);
             background.BackgroundId = config.backgroundId;
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
@@ -183,6 +193,13 @@ namespace MiniGames.FallingAssets
             charactersAnim = config.charactersAnim;
             playerHitAnim = config.playerHitAnim;
         }
+
+        public override bool UsesHeroEmotions => true;
+        protected override bool OneBackgroundByDefault => true;
+
+        // Only the one of the player catching a bad one: what falls are objects
+        public override bool UsesDefaultAnim => false;
+        public override bool UsesCrashedAnims => false;
 
         public override MiniGameConfig GetConfig()
         {
@@ -196,7 +213,7 @@ namespace MiniGames.FallingAssets
             config.charactersAnim = charactersAnim;
             config.playerHitAnim = playerHitAnim;
             config.falling = new FallingDesign {
-                goods = CopyFigures(goods),
+                goods = FallingObjects(goods),
                 lives = lives,
                 fallSpeed = fallSpeed,
                 spawnInterval = spawnInterval,
@@ -206,7 +223,7 @@ namespace MiniGames.FallingAssets
                 difficultyTime = difficultyTime,
                 catchAnim = catchAnim
             };
-            config.obstacles = CopyFigures(bads);
+            config.obstacles = FallingObjects(bads);
             config.Normalize();
             return config;
         }
@@ -260,6 +277,9 @@ namespace MiniGames.FallingAssets
             background.StartBackgroundId = null;
             background.EndBackgroundId = null;
             background.Init(stage);
+            // The inspector may have characters, or more: objects only, up to 3 of each
+            RemoveCharacters(goods, MaxEach);
+            RemoveCharacters(bads, MaxEach);
 
             SpawnPlayer();
             // One of each ready from the start: their pieces load while the first ones fall
@@ -421,7 +441,6 @@ namespace MiniGames.FallingAssets
             item.figure.pivot.localPosition = new Vector3(x, halfSize + 1, 0);
             item.figure.pivot.localRotation = Quaternion.identity;
             item.figure.SetActive(true);
-            item.figure.PlayAnim(charactersAnim);
         }
 
         // One of them not falling now, or a new one
@@ -496,6 +515,7 @@ namespace MiniGames.FallingAssets
             bonus += MiniGameScoring.Caught;
             ReportPointsWon(MiniGameScoring.Caught, at);
             playerPulse = 1;
+            PlayEmotion(character, true);
             if (character != null && !string.IsNullOrEmpty(catchAnim)) {
                 MiniGameFigure.PlayAnim(character, catchAnim);
                 catchAnimUntil = Time.time + catchAnimTime;
@@ -510,6 +530,7 @@ namespace MiniGames.FallingAssets
             stage.PlayEffect(MiniGameEffect.Crash, at, PlayerScale);
             livesLeft--;
             hearts.Show(livesLeft);
+            PlayEmotion(character, false);
             if (character != null && !string.IsNullOrEmpty(playerHitAnim)) {
                 MiniGameFigure.PlayAnim(character, playerHitAnim);
                 catchAnimUntil = Time.time + catchAnimTime;

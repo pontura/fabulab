@@ -203,7 +203,29 @@ namespace MiniGames
         // The loading places the items of the inner objects using world positions, so it only works in the
         // place of the stories: the background is loaded there, in a copy of the story background container,
         // and then moved to the stage (everything inside keeps its layout)
+        // The frame of a background (what its thumbnail shows): the container where a background is drawn in the editor,
+        // 7 x 7 around the origin (animations/cameraZooms/SOContainer/background: m_Size of "container"; scaled x8 in
+        // the editor it is the 56 x 56 square the screenshot captures, screenshot/background). The objects of a
+        // background are placed in frameSpace at the positions they had in that container
+        // (BoardItemManager.SetInteractableObject), so the frame is that square there.
+        // sizeFactor / offsetY: to calibrate it against the thumbnails (RunnerBackground)
+        public const float EditorFrameSize = 7;
+
+        public static Rect BackgroundFrame(Transform frameSpace, Transform target, float sizeFactor = 1, float offsetY = 0)
+        {
+            float half = EditorFrameSize * 0.5f * Mathf.Max(0.01f, sizeFactor);
+            Vector3 min = target.InverseTransformPoint(frameSpace.TransformPoint(new Vector3(-half, offsetY - half, 0)));
+            Vector3 max = target.InverseTransformPoint(frameSpace.TransformPoint(new Vector3(half, offsetY + half, 0)));
+            return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y), Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+        }
+
         public Transform SpawnBackground(string backgroundId, Vector3 localPosition, float scale)
+        {
+            return SpawnBackground(backgroundId, localPosition, scale, out _);
+        }
+
+        // frameSpace: where the items of the background are placed (BackgroundFrame)
+        public Transform SpawnBackground(string backgroundId, Vector3 localPosition, float scale, out Transform frameSpace)
         {
             Transform storyContainer = Scenario.Instance != null ? Scenario.Instance.sceneObjectsManager.BgContainer : null;
             Vector3 storyLocalPos = storyContainer != null ? storyContainer.localPosition : new Vector3(0, 19, 0);
@@ -235,6 +257,7 @@ namespace MiniGames
             PlayState(bg, "background");
             Events.LoadBgForStory(bg, backgroundId, container, bg.GetContainer());
             SetStatic(bg);
+            frameSpace = bg.GetContainer();
 
             // Moves it to the stage. The offset cancels the position of the container inside the stories,
             // so the root is the origin of the background

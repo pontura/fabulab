@@ -168,6 +168,7 @@ namespace MiniGames.Memotest
 
         // Its animations are in its own settings: the general ones of the characters are hidden
         public override bool UsesCharacterAnims => false;
+        protected override bool OneBackgroundByDefault => true;
 
         public override void Apply(MiniGameConfig config)
         {

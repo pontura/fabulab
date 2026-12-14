@@ -30,6 +30,12 @@ namespace WebMiniGames
 
         void Awake() {
             Events.ShowScreen += OnShowScreen;
+            MiniGamesData.OnError += OnDataError;
+        }
+
+        void OnDataError(Exception e) {
+            if (!closed)
+                Fail(e.GetType().Name + ": " + e.Message);
         }
 
         void Start() {
@@ -45,6 +51,7 @@ namespace WebMiniGames
 
         void OnDestroy() {
             Events.ShowScreen -= OnShowScreen;
+            MiniGamesData.OnError -= OnDataError;
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
             if (screen != null)
