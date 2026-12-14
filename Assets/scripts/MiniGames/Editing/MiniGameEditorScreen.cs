@@ -630,13 +630,33 @@ namespace MiniGames.Editing
                 () => config.uiBackgroundColor, v => config.uiBackgroundColor = v);
             AddColorSetting("Color del texto de la UI",
                 () => config.uiFontColor, v => config.uiFontColor = v);
+            AddFontSetting("Fuente de la UI", () => config.uiFont, v => config.uiFont = v);
+        }
+
+        // The font of every text of the UI: one of FontAssets (the ones of the balloons of the stories), saved by its id
+        // as text. The first option keeps the ones of the prefab (saved empty). The containers of this screen change at
+        // once; the preview, the next time points are won
+        void AddFontSetting(string title, Func<string> get, Action<string> set) {
+            List<string> values = new List<string> { "" };
+            List<string> labels = new List<string> { UIPaletteColors.DefaultLabel };
+            MinigameUIContainer.GetChoices(values, labels);
+            AddSetting(title, () => get() ?? "",
+                value => {
+                    if (value == (get() ?? "")) return false;
+                    set(value);
+                    ApplyUIColors();
+                    return true;
+                },
+                affectsPreview: false,
+                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
+                display: LabelOf(values, labels));
         }
 
         // A color of the UI (UIPaletteColors), saved by its name. The first option keeps the one of the prefab (saved
         // empty). The preview shows it the next time points are won; the containers of this screen, at once
         void AddColorSetting(string title, Func<string> get, Action<string> set) {
             // Each color is shown as its swatch (the dropdown of the template needs its Caption Image and Item Image)
-            List<TMPro.TMP_Dropdown.OptionData> options = UIPaletteColors.Options("Por defecto", colorSwatch, out List<string> values);
+            List<TMPro.TMP_Dropdown.OptionData> options = UIPaletteColors.Options(UIPaletteColors.DefaultLabel, colorSwatch, out List<string> values);
             AddSetting(title, () => get() ?? "",
                 value => {
                     if (value == (get() ?? "")) return false;
@@ -655,7 +675,7 @@ namespace MiniGames.Editing
         // The MinigameUIContainer of this screen, with the colors of the minigame being edited
         void ApplyUIColors() {
             if (config != null)
-                MinigameUIContainer.ApplyAll(this, config.uiBackgroundColor, config.uiFontColor);
+                MinigameUIContainer.ApplyAll(this, config.uiBackgroundColor, config.uiFontColor, config.uiFont);
         }
 
         // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
@@ -959,7 +979,7 @@ namespace MiniGames.Editing
         void OnPreviewPointsWon(int points, Vector3 worldPosition) {
             if (isOpen)
                 MiniGamePointsPopup.Spawn(pointsPopupPrefab, preview, Stage.Cam, worldPosition, points,
-                    config?.uiBackgroundColor, config?.uiFontColor);
+                    config?.uiBackgroundColor, config?.uiFontColor, config?.uiFont);
         }
 
         void OnPreviewFinished(int score) {

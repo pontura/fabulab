@@ -66,6 +66,8 @@ namespace MiniGames
         [SerializeField] string uiBackgroundColor;
         [Tooltip("Texts of the UI: the points won (\"+50\") and every MinigameUIContainer")]
         [SerializeField] string uiFontColor;
+        [Tooltip("Font of the texts of the UI: the id of a font of FontAssets, as text. Empty: the ones of the prefab")]
+        [SerializeField] string uiFont;
 
         [Header("Expressions of the main character, when it is a character (clips of CharacterAnimsManager.emojis)")]
         [Tooltip("When it does something right. Empty: " + DefaultHappy + ". " + NoEmotion + ": none")]
@@ -124,6 +126,7 @@ namespace MiniGames
 
         public string UIBackgroundColor => uiBackgroundColor;
         public string UIFontColor => uiFontColor;
+        public string UIFont => uiFont;
 
         public string PlayerCharacterId => playerCharacterId;
         public string PlayerObjectId => playerObjectId;
@@ -152,6 +155,7 @@ namespace MiniGames
             winStoryId = config.winStoryId;
             uiBackgroundColor = config.uiBackgroundColor;
             uiFontColor = config.uiFontColor;
+            uiFont = config.uiFont;
             happyEmotion = config.happyEmotion;
             sadEmotion = config.sadEmotion;
             works = config.works;
@@ -285,6 +289,7 @@ namespace MiniGames
             config.winStoryId = b.winStoryId;
             config.uiBackgroundColor = b.uiBackgroundColor;
             config.uiFontColor = b.uiFontColor;
+            config.uiFont = b.uiFont;
             config.happyEmotion = b.happyEmotion;
             config.sadEmotion = b.sadEmotion;
             return config;
@@ -302,6 +307,7 @@ namespace MiniGames
                 winStoryId = winStoryId,
                 uiBackgroundColor = uiBackgroundColor,
                 uiFontColor = uiFontColor,
+                uiFont = uiFont,
                 happyEmotion = happyEmotion,
                 sadEmotion = sadEmotion
             };

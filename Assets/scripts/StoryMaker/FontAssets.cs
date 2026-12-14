@@ -7,7 +7,6 @@ namespace Yaguar.StoryMaker.Editor
     public class Fonts
     {
         [field: SerializeField] public int Id { get; private set; }
-        [field: SerializeField] public Sprite sprite { get; private set; }
         [field:SerializeField] public TMPro.TMP_FontAsset fontAsset{  get; private set; }
     }
 

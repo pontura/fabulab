@@ -170,7 +170,7 @@ namespace MiniGames
             Init();
             Show(true);
             // The UI with the colors of the minigame
-            MinigameUIContainer.ApplyAll(this, miniGame.UIBackgroundColor, miniGame.UIFontColor);
+            MinigameUIContainer.ApplyAll(this, miniGame.UIBackgroundColor, miniGame.UIFontColor, miniGame.UIFont);
             stage.Open(gameview);
             ShowMovieView(false);
             miniGame.OnScoreChanged += OnScoreChanged;
@@ -445,7 +445,7 @@ namespace MiniGames
         {
             if (step == Step.Playing)
                 MiniGamePointsPopup.Spawn(pointsPopupPrefab, gameview, stage.Cam, worldPosition, points,
-                    miniGame.UIBackgroundColor, miniGame.UIFontColor);
+                    miniGame.UIBackgroundColor, miniGame.UIFontColor, miniGame.UIFont);
         }
 
         void OnScoreChanged(int _score)

@@ -160,8 +160,8 @@ namespace MiniGames.Memotest
                 () => Mathf.Max(0, d.previewTime), v => d.previewTime = v > 0 ? v : -1);
             settings.Number("Segundos antes de dar vuelta las cartas que no son par",
                 () => d.mismatchDelay, v => { if (v > 0) d.mismatchDelay = Mathf.Max(0.1f, v); });
-            settings.Color("Color del dorso de las cartas", "Por defecto", () => d.cardBackColor, v => d.cardBackColor = v);
-            settings.Color("Color del frente de las cartas", "Por defecto", () => d.cardFrontColor, v => d.cardFrontColor = v);
+            settings.Color("Color del dorso de las cartas", UIPaletteColors.DefaultLabel, () => d.cardBackColor, v => d.cardBackColor = v);
+            settings.Color("Color del frente de las cartas", UIPaletteColors.DefaultLabel, () => d.cardFrontColor, v => d.cardFrontColor = v);
             settings.Animation("Animación de los personajes de las cartas", "Quieto", () => d.figuresAnim, v => d.figuresAnim = v);
             settings.Animation("Animación al encontrar el par", "La de las cartas", () => d.matchedAnim, v => d.matchedAnim = v);
         }

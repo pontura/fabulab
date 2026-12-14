@@ -179,8 +179,8 @@ namespace MiniGames.Shooter
             // The difficulty curve: more enemies and faster as the game goes on
             settings.Number("Dificultad final (1 = no aumenta, 2 = el doble)", () => d.maxDifficulty, v => { if (v > 0) d.maxDifficulty = Mathf.Max(1, v); });
             settings.Number("Segundos hasta la dificultad final", () => d.difficultyTime, v => { if (v > 0) d.difficultyTime = v; });
-            settings.Color("Color de los disparos de la nave", "Por defecto", () => d.playerShotColor, v => d.playerShotColor = v);
-            settings.Color("Color de los disparos de los enemigos", "Por defecto", () => d.enemyShotColor, v => d.enemyShotColor = v);
+            settings.Color("Color de los disparos de la nave", UIPaletteColors.DefaultLabel, () => d.playerShotColor, v => d.playerShotColor = v);
+            settings.Color("Color de los disparos de los enemigos", UIPaletteColors.DefaultLabel, () => d.enemyShotColor, v => d.enemyShotColor = v);
             // How the enemies move is not a setting: it depends on their slot (ShooterPatterns.ForSlot)
         }
 

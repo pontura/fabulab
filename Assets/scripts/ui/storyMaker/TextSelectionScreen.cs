@@ -9,6 +9,8 @@ namespace UI.MainApp.Home.User
     public class TextSelectionScreen : ItemSelectionScreen
     {
         [SerializeField] WordBalloon wballon_prefab;
+        [Tooltip("Text of every new balloon")]
+        [SerializeField] string newBalloonText = "Hola";
 
         public override void Show(bool isOn) {
             Init();
@@ -44,6 +46,7 @@ namespace UI.MainApp.Home.User
             SOWordBalloonData data = new SOWordBalloonData();
             data.id = id;
             data.itemName = Utils.GetUniqueDateTimeId();
+            data.inputValue = newBalloonText; // never empty
             Scenario.Instance.sceneObjectsManager.AddNewSceneObject(data);
             Invoke(nameof(OpenTextInput), 2 * Time.deltaTime);
         }

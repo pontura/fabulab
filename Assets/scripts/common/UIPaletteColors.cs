@@ -47,7 +47,7 @@ public static class UIPaletteColors
     // --- A dropdown of the colors. Its first option is defaultLabel (the color of the prefab, saved empty) ---
 
     // The options: each color is its swatch tinted with it, without text (TMP_Dropdown tints the Item Image and the
-    // Caption Image of the dropdown with the color of the option). A transparent color shows its name instead.
+    // Caption Image of the dropdown with the color of the option). A transparent color shows TransparentLabel instead.
     // swatch: the sprite to tint (null: a white square). values: the value of each option ("" for the first one)
     public static List<TMP_Dropdown.OptionData> Options(string defaultLabel, Sprite swatch, out List<string> values) {
         if (swatch == null) swatch = WhiteSwatch;
@@ -60,13 +60,19 @@ public static class UIPaletteColors
             values.Add(name);
             options.Add(color.a > 0
                 ? new TMP_Dropdown.OptionData("", swatch, color)
-                : new TMP_Dropdown.OptionData(Label(name), null, Color.white));
+                : new TMP_Dropdown.OptionData(TransparentLabel, null, Color.white));
         }
         return options;
     }
 
+    // The first option of the color dropdowns: no color of its own (the one of the prefab). Short: it fits a
+    // narrow dropdown
+    public const string DefaultLabel = "Auto";
+    // A transparent color of the palette (nothing to show in its swatch)
+    public const string TransparentLabel = "-";
+
     // Fills the dropdown with Options. Returns the value of each option, in order
-    public static List<string> FillDropdown(TMP_Dropdown dropdown, string defaultLabel = "Por defecto", Sprite swatch = null) {
+    public static List<string> FillDropdown(TMP_Dropdown dropdown, string defaultLabel = DefaultLabel, Sprite swatch = null) {
         List<TMP_Dropdown.OptionData> options = Options(defaultLabel, swatch, out List<string> values);
         dropdown.ClearOptions();
         dropdown.AddOptions(options);

@@ -360,6 +360,9 @@ namespace MiniGames
         // Backgrounds and texts of the points won ("+50", MiniGamePointsPopup) and of every MinigameUIContainer
         public string uiBackgroundColor;
         public string uiFontColor;
+        // Font of every text of the UI: the id of a font of FontAssets (the ones of the balloons), as text. Empty: the
+        // ones of the prefab
+        public string uiFont;
         // Expressions of the main character (clips of CharacterAnimsManager.emojis) when it does something right / wrong.
         // Empty: the default one (MiniGame.DefaultHappy / DefaultSad). MiniGame.NoEmotion: none
         public string happyEmotion;

@@ -21,7 +21,7 @@ namespace MiniGames
         // Creates one over the RawImage that shows the game, on the point of the world where the points were won.
         // backgroundColor, fontColor: names of UIPaletteColors (empty: the colors of the prefab)
         public static void Spawn(MiniGamePointsPopup prefab, RawImage view, Camera cam, Vector3 worldPosition, int points,
-            string backgroundColor = null, string fontColor = null)
+            string backgroundColor = null, string fontColor = null, string font = null)
         {
             if (prefab == null || view == null || cam == null || points == 0)
                 return;
@@ -36,6 +36,10 @@ namespace MiniGames
                 rect.xMin + Mathf.Clamp01(viewport.x) * rect.width - rect.center.x,
                 rect.yMin + Mathf.Clamp01(viewport.y) * rect.height - rect.center.y);
             popup.SetColors(backgroundColor, fontColor);
+            // font: the id of a font of FontAssets, as text (empty: the one of the prefab)
+            TMP_FontAsset fontAsset = MinigameUIContainer.GetFont(font);
+            if (fontAsset != null && popup.text != null)
+                popup.text.font = fontAsset;
             popup.Show(points);
         }
 

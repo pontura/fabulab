@@ -8,7 +8,7 @@ public class EditFieldUI : MonoBehaviour
 {
     [Tooltip("Optional (old way): one button per font, in the order of their ids")]
     [SerializeField] GameObject[] fontsBtn;
-    [Tooltip("Optional: the fonts of FontAssets (with their sprite as the image of the option)")]
+    [Tooltip("Optional: the fonts of FontAssets (each option writes fontSampleText in its font)")]
     [SerializeField] TMP_Dropdown fontsDropdown;
     [Tooltip("Optional: background color of the balloon (UIPaletteColors)")]
     [SerializeField] TMP_Dropdown bgColorDropdown;
@@ -92,7 +92,7 @@ public class EditFieldUI : MonoBehaviour
     // --- The fonts dropdown: the same text in every option, each one in its font ---
 
     [Tooltip("Text of every option of the fonts dropdown, written in its font")]
-    [SerializeField] string fontSampleText = "Hola!";
+    [SerializeField] string fontSampleText = "Hola";
     // The font of each option of the fonts dropdown
     readonly List<TMP_FontAsset> fontOptionAssets = new List<TMP_FontAsset>();
     bool fontListStyled;
