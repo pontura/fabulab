@@ -38,6 +38,8 @@ namespace MiniGames.Runner
         [Tooltip("Scale of the main character (1 = the default size)")]
         [SerializeField] float playerScale = 1;
         [SerializeField] int startLane = 1;
+        [Tooltip("Under the main one, the obstacles and the grabbables (not the parallax)")]
+        [SerializeField] RunnerShadowStyle shadows = new RunnerShadowStyle();
         [SerializeField] float laneChangeDuration = 0.18f;
 
         [Header("Speed (world units per second)")]
@@ -135,6 +137,7 @@ namespace MiniGames.Runner
         CharacterManager character; // null when it is an object
         Transform playerObject;     // the object inside its pivot (null when it is a character)
         SortingGroup playerSorting;
+        RunnerShadow playerShadow; // null: the shadows are off
         float baseScale;
         // The pieces of the main one (objects: its items; characters: all their sprites), measured every frame
         SpriteRenderer[] playerPieces;
@@ -313,7 +316,7 @@ namespace MiniGames.Runner
             background.Init(stage);
             if (showLaneGuides)
                 CreateLaneGuides();
-            parallax.Init(stage);
+            parallax.Init(stage, background.SortingOrder);
 
             running = false;
             playTime = 0;
@@ -337,7 +340,8 @@ namespace MiniGames.Runner
             playerPieces = null;
             playerShape.Clear();
 
-            obstacles.Init(stage, lanes, GetObstacleIds());
+            playerShadow = shadows.Create(stage, player.name + "_shadow");
+            obstacles.Init(stage, lanes, GetObstacleIds(), shadows);
 
             swipe.Reset();
             SetLane(lanes.Clamp(startLane), true);
@@ -358,6 +362,7 @@ namespace MiniGames.Runner
             character = null;
             playerObject = null;
             playerSorting = null;
+            playerShadow = null; // the stage destroys it
         }
 
         void Update()
@@ -394,6 +399,8 @@ namespace MiniGames.Runner
 
             // During the dash it goes through the characters, but an object kills it anyway
             MeasurePlayer();
+            playerShadow?.Place(player, playerPieces, baseScale > 0 ? player.localScale.x / baseScale : 1,
+                playerSorting.sortingOrder);
             int currentLane = GetCurrentLane();
             if (obstacles.Hits(currentLane, playerShape, IsDashing, out CharacterManager hitCharacter)) {
                 OnHit(hitCharacter);

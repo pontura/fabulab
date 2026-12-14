@@ -123,6 +123,7 @@ namespace MiniGames.Runner
             public bool grabbable; // collected instead of hit
             public readonly HitShape shape = new HitShape(); // its pieces, measured every frame
             public SpriteRenderer[] pieces; // what it is made of (objects: its items; characters: all their sprites)
+            public RunnerShadow shadow; // null: the shadows are off
         }
 
         public List<ObstacleCharacter> Characters {
@@ -160,6 +161,7 @@ namespace MiniGames.Runner
         readonly List<Source> sources = new List<Source>();
         MiniGameStage stage;
         RunnerLanes lanes;
+        RunnerShadowStyle shadowStyle;
         float distanceToNextWave;
         float distanceToNextGrabbable;
         float spawnX;
@@ -168,9 +170,11 @@ namespace MiniGames.Runner
         // False: no more waves (the ones already in the view keep moving). Ex: at the end of the level
         public bool Spawning { get; set; } = true;
 
-        public void Init(MiniGameStage stage, RunnerLanes lanes, List<string> userObjectIds)
+        // shadowStyle: the shadow under each one (null: none)
+        public void Init(MiniGameStage stage, RunnerLanes lanes, List<string> userObjectIds, RunnerShadowStyle shadowStyle)
         {
             this.stage = stage;
+            this.shadowStyle = shadowStyle;
             Spawning = true;
             this.lanes = lanes;
             pool.Clear();
@@ -221,8 +225,10 @@ namespace MiniGames.Runner
                 o.transform.localPosition = pos;
                 if (pos.x < despawnX || pos.x > farRight)
                     SetActive(o, false);
-                else
+                else {
                     MeasurePieces(o);
+                    o.shadow?.Place(o.transform, o.pieces, lanes.GetScale(o.lane), lanes.GetSortingOrder(o.lane));
+                }
             }
 
             if (!Spawning)
@@ -386,6 +392,7 @@ namespace MiniGames.Runner
                 if (unused == null)
                     return null;
                 pool.Remove(unused);
+                unused.shadow?.Destroy();
                 UnityEngine.Object.Destroy(unused.transform.gameObject);
             }
             return Create(source);
@@ -419,6 +426,7 @@ namespace MiniGames.Runner
                 character = character,
                 grabbable = source.grabbable,
                 sorting = sorting,
+                shadow = shadowStyle?.Create(stage, name + "_shadow"),
                 baseScale = scale * (character != null ? charactersScale : source.scale)
             };
             SetActive(o, false);
@@ -472,6 +480,7 @@ namespace MiniGames.Runner
             if (!active)
                 o.shape.Clear();
             o.transform.gameObject.SetActive(active);
+            o.shadow?.SetActive(active);
         }
     }
 }

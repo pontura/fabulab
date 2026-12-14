@@ -42,6 +42,7 @@ namespace MiniGames.Runner
         [SerializeField] float scale = 1;
         [Tooltip("Drawn behind everything")]
         [SerializeField] int sortingOrder = -300;
+        public int SortingOrder => sortingOrder;
         [Tooltip("Uses the color of the background as the color of the stage")]
         [SerializeField] bool useBackgroundColor = true;
 
