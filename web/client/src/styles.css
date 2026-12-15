@@ -1131,6 +1131,139 @@ button.story-thumb.create-thumb:hover {
   }
 }
 
+/* The sign in panel: the logo, form and links in a column. With a video (what a guest tried to make) the video is
+   the big part, beside them (above them on narrow screens), and the panel is compact */
+.auth-layout {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.auth-main {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
+.auth-video {
+  position: relative;
+  width: min(720px, 100%);
+}
+
+.auth-video video {
+  display: block;
+  width: 100%;
+  max-height: 55vh;
+  object-fit: contain;
+}
+
+.auth-video-sound {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+/* The compact panel, beside the video */
+.has-video .auth-main {
+  max-width: 300px;
+  gap: 14px;
+}
+
+.has-video .logo {
+  width: 150px;
+}
+
+.has-video .auth-form {
+  gap: 10px;
+}
+
+.has-video .auth-reason {
+  padding: 8px 12px;
+  font-size: 15px;
+}
+
+.has-video .auth-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.has-video .field,
+.has-video .button {
+  height: 42px;
+  font-size: 16px;
+}
+
+.has-video .field {
+  padding: 0 14px;
+}
+
+.has-video .password-field .field {
+  padding-right: 50px;
+}
+
+.has-video .password-toggle {
+  width: 34px;
+  height: 34px;
+  right: 6px;
+}
+
+.has-video .feedback {
+  font-size: 14px;
+}
+
+.has-video .auth-nav {
+  gap: 8px;
+}
+
+.has-video .auth-nav .button {
+  flex: 1 1 auto;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+@media (min-width: 900px) {
+  .auth-layout.has-video {
+    max-width: 1400px;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    gap: 40px;
+  }
+
+  /* As wide as the video (vertical or horizontal), so the video and the panel stay together in the center */
+  .auth-layout.has-video .auth-video {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .auth-layout.has-video .auth-video video {
+    width: auto;
+    max-width: min(960px, calc(100vw - 400px));
+    height: auto;
+    max-height: 85vh;
+  }
+
+  .auth-layout.has-video .auth-main {
+    flex: 0 0 280px;
+    width: 280px;
+  }
+}
+
 .auth-reason {
   margin: 0 0 4px;
   padding: 12px 16px;

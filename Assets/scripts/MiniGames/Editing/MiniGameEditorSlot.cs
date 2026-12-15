@@ -7,7 +7,7 @@ namespace MiniGames.Editing
 {
     // One value of the minigame (background, main character, intro story, final story): shows it, and its button
     // opens the picker. Its second button either leaves it empty (ex: the main character) or, with UseCreate, makes a
-    // new work for it (the stories and the background, that cannot be left empty).
+    // new work for it (the stories and the background). The delete button (optional) leaves it empty in any slot.
     // Part of the minigame editor (MiniGameEditorScreen), to be assembled in a prefab
     public class MiniGameEditorSlot : MonoBehaviour
     {
@@ -21,6 +21,9 @@ namespace MiniGames.Editing
         [Tooltip("Optional: edits a copy of the work (saved as a new work of the user, the original is kept). Shown " +
                  "when there is one and the slot can duplicate it")]
         [SerializeField] Button duplicateButton;
+        [Tooltip("Optional: \"Borrar\", leaves it empty (OnClear). Shown when there is one and it can be left empty. " +
+                 "With it, the second button no longer clears: it is only the one to create (UseCreate)")]
+        [SerializeField] Button deleteButton;
         [SerializeField] string emptyText = "Elegir";
         [SerializeField] string createText = "CREAR";
 
@@ -41,6 +44,7 @@ namespace MiniGames.Editing
             if (pickButton != null) pickButton.onClick.AddListener(() => OnPick?.Invoke());
             if (editButton != null) editButton.onClick.AddListener(() => OnEdit?.Invoke());
             if (duplicateButton != null) duplicateButton.onClick.AddListener(() => OnDuplicate?.Invoke());
+            if (deleteButton != null) deleteButton.onClick.AddListener(() => OnClear?.Invoke());
             if (clearButton != null) clearButton.onClick.AddListener(() => {
                 if (createMode) OnCreate?.Invoke();
                 else OnClear?.Invoke();
@@ -84,10 +88,13 @@ namespace MiniGames.Editing
         public void Show(MiniGameOption option) {
             view.Show(option, emptyText);
             if (view.label != null && !string.IsNullOrEmpty(title)) view.label.text = title;
+            bool canClear = !noClear && option != null;
             if (clearButton != null)
                 clearButton.gameObject.SetActive(createMode
                     ? !createOnlyWhenEmpty || option == null
-                    : !noClear && option != null);
+                    : canClear && deleteButton == null);
+            if (deleteButton != null)
+                deleteButton.gameObject.SetActive(canClear && OnClear != null);
             if (editButton != null)
                 editButton.gameObject.SetActive(option != null);
             if (duplicateButton != null)

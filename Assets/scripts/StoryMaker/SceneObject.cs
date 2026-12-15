@@ -160,6 +160,14 @@ namespace Yaguar.StoryMaker.Editor
 
         public bool HandlesShown => Borders != null && Borders.IsShown;
 
+        // Scale (squares) <-> rotate (circles), keeping the frame (ex: a click on a handle without dragging it)
+        public void SwitchHandles()
+        {
+            HandlesRound = !HandlesRound;
+            if (Borders != null)
+                Borders.SetHandlesRound(HandlesRound);
+        }
+
         // The frame again, around the collider as it is now (it is fitted again while it loads)
         public void ShowSelection()
         {

@@ -165,6 +165,11 @@ namespace MiniGames.Editing
                 outroSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.outroStoryId, id => { config.outroStoryId = id; return false; }, "Historia de game over");
             if (winSlot != null)
                 winSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.winStoryId, id => { config.winStoryId = id; return false; }, "Historia de game win");
+            // Delete: the minigame goes on without that story (the story itself is kept)
+            if (splashSlot != null) splashSlot.OnClear += () => { config.splashStoryId = null; Changed(false); };
+            if (introSlot != null) introSlot.OnClear += () => { config.introStoryId = null; Changed(false); };
+            if (outroSlot != null) outroSlot.OnClear += () => { config.outroStoryId = null; Changed(false); };
+            if (winSlot != null) winSlot.OnClear += () => { config.winStoryId = null; Changed(false); };
 
             if (slotPartTemplate != null) slotPartTemplate.SetActive(false);
             if (parallaxList != null)
@@ -195,6 +200,8 @@ namespace MiniGames.Editing
             if (slot == null) return;
             slot.UseCreateWhenEmpty();
             slot.OnPick += () => Pick(MiniGameOptionKind.Background, title, o => { set(o.id); Changed(true); });
+            // Delete: the minigame goes on without that background (the background itself is kept)
+            slot.OnClear += () => { set(null); Changed(true); };
             slot.OnEdit += () => Edit(MiniGameOptionKind.Background, get(), id => { set(id); return true; }, title);
             slot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Background, get(), id => { set(id); return true; }, title);
             slot.OnCreate += () => {
@@ -640,6 +647,14 @@ namespace MiniGames.Editing
             List<string> values = new List<string> { "" };
             List<string> labels = new List<string> { UIPaletteColors.DefaultLabel };
             MinigameUIContainer.GetChoices(values, labels);
+            // The dropdown says fontSampleText in each font (as the one of the balloons, EditFieldUI); the names are
+            // kept for the texts that show the value
+            List<string> optionLabels = new List<string> { UIPaletteColors.DefaultLabel };
+            List<TMP_FontAsset> optionFonts = new List<TMP_FontAsset> { null };
+            for (int i = 1; i < values.Count; i++) {
+                optionLabels.Add(fontSampleText);
+                optionFonts.Add(MinigameUIContainer.GetFont(values[i]));
+            }
             AddSetting(title, () => get() ?? "",
                 value => {
                     if (value == (get() ?? "")) return false;
@@ -648,9 +663,15 @@ namespace MiniGames.Editing
                     return true;
                 },
                 affectsPreview: false,
-                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
+                init: (view, onChanged) => {
+                    view.InitChoice(title, optionLabels, values, "", onChanged);
+                    view.SetOptionFonts(optionFonts);
+                },
                 display: LabelOf(values, labels));
         }
+
+        [Tooltip("Text of every option of the font setting, written in its font")]
+        [SerializeField] string fontSampleText = "Hola";
 
         // A color of the UI (UIPaletteColors), saved by its name. The first option keeps the one of the prefab (saved
         // empty). The preview shows it the next time points are won; the containers of this screen, at once

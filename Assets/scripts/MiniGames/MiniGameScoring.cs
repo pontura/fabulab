@@ -8,7 +8,7 @@ namespace MiniGames
         // Collecting the grabbable object
         public const int Grabbable = 50;
         // Doing a dash
-        public const int Dash = 10;
+        public const int Dash = 250;
         // Going through a character with the dash
         public const int DashHit = 25;
         // Destroying an enemy (shooter)

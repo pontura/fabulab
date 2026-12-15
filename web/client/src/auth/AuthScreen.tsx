@@ -1,5 +1,5 @@
 import { asset } from '../common/asset'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { errorCode, resetPassword, signIn, signUp, type UserProfile } from './authService'
 import { isEmailValid, messages, MIN_PASSWORD_LENGTH } from './messages'
 
@@ -17,12 +17,14 @@ interface Props {
   onClose: () => void
   // Why signing in is needed (ex: to create a character). Shown above the form
   reason?: string
+  // A video of what can be made once signed in (ex: how a character is made), beside the form
+  video?: string
   initialMode?: 'login' | 'register'
 }
 
 // Login, sign up and password reset by email, like the email panel of the app (LoginManager).
 // A panel over the home: it closes by itself once the user is signed in
-export function AuthScreen({ onSignedUp, onClose, reason, initialMode = 'login' }: Props) {
+export function AuthScreen({ onSignedUp, onClose, reason, video, initialMode = 'login' }: Props) {
   const [mode, setMode] = useState<Mode>(initialMode)
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -78,6 +80,9 @@ export function AuthScreen({ onSignedUp, onClose, reason, initialMode = 'login' 
         </svg>
       </button>
 
+      <div className={video ? 'auth-layout has-video' : 'auth-layout'}>
+      {video && <SignInVideo src={video} />}
+      <div className="auth-main">
       <img className="logo" src={asset('images/logo-orange.png')} alt="Fabulab" />
 
       <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -151,6 +156,56 @@ export function AuthScreen({ onSignedUp, onClose, reason, initialMode = 'login' 
           </button>
         )}
       </nav>
+      </div>
+      </div>
+    </div>
+  )
+}
+
+// The video plays with its sound. Browsers may refuse to start a video with sound by itself (ex: Safari): then it
+// plays muted, with a button to turn the sound on
+function SignInVideo({ src }: { src: string }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const [muted, setMuted] = useState(false)
+
+  useEffect(() => {
+    const video = ref.current
+    if (!video) return
+    video.muted = false
+    setMuted(false)
+    video.play().catch(() => {
+      video.muted = true
+      setMuted(true)
+      video.play().catch(() => {})
+    })
+  }, [src])
+
+  function toggleSound() {
+    const video = ref.current
+    if (!video) return
+    video.muted = !video.muted
+    setMuted(video.muted)
+    if (video.paused) video.play().catch(() => {})
+  }
+
+  return (
+    <div className="auth-video">
+      <video ref={ref} src={src} loop playsInline />
+      <button
+        type="button"
+        className="auth-video-sound"
+        onClick={toggleSound}
+        aria-label={muted ? 'Activar sonido' : 'Silenciar'}
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+          {muted ? (
+            <path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+          ) : (
+            <path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" />
+          )}
+        </svg>
+      </button>
     </div>
   )
 }

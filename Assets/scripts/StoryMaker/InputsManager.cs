@@ -141,6 +141,10 @@ namespace Yaguar.StoryMaker.Editor
         // its center, in steps of RotateSnapAngle degrees
 
         const float RotateSnapAngle = 5;
+        // Pixels the pointer moves before a handle is dragged: less, it is a click (it switches scale / rotate)
+        const float HandleClickPx = 6;
+        Vector2 handleStartPointer;
+        bool handleMoved;
         bool isHandleDragging;
         SceneObject handleSO;
         bool handleRotate;
@@ -153,32 +157,32 @@ namespace Yaguar.StoryMaker.Editor
 
         static Vector2 Pointer => Input.mousePosition + Scenario.Instance.Offset;
 
-        // A control of the UI (a button, a slider...) under the pointer, not counting the ones that cover most of the
-        // screen: the tools of the selected one put a full screen layer over the scene, and the handles are over it
-        static bool IsOverUIControl()
+        // The control of the UI (a button, a slider...) that gets the click under the pointer, not counting the ones
+        // that cover most of the screen: the tools of the selected one put a full screen layer over the scene, and the
+        // handles are over it. Only the topmost element counts: the ones under it (ex: the timeline under the layer of
+        // the tools) get no click. Null: none
+        static Selectable UIControlUnderPointer()
         {
             EventSystem events = EventSystem.current;
             if (events == null)
-                return false;
+                return null;
             PointerEventData pointer = new PointerEventData(events) { position = Input.mousePosition };
             List<RaycastResult> results = new List<RaycastResult>();
             events.RaycastAll(pointer, results);
+            if (results.Count == 0)
+                return null;
+            Selectable control = results[0].gameObject.GetComponentInParent<Selectable>();
+            if (control == null || !control.IsInteractable() || !(control.transform is RectTransform rt))
+                return null;
+            Vector3[] corners = new Vector3[4];
+            rt.GetWorldCorners(corners);
+            Canvas canvas = rt.GetComponentInParent<Canvas>();
+            Camera uiCam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(uiCam, corners[0]);
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(uiCam, corners[2]);
+            float area = Mathf.Abs((max.x - min.x) * (max.y - min.y));
             float screenArea = (float)Screen.width * Screen.height;
-            foreach (RaycastResult r in results) {
-                Selectable control = r.gameObject.GetComponentInParent<Selectable>();
-                if (control == null || !(control.transform is RectTransform rt))
-                    continue;
-                Vector3[] corners = new Vector3[4];
-                rt.GetWorldCorners(corners);
-                Canvas canvas = rt.GetComponentInParent<Canvas>();
-                Camera uiCam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
-                Vector2 min = RectTransformUtility.WorldToScreenPoint(uiCam, corners[0]);
-                Vector2 max = RectTransformUtility.WorldToScreenPoint(uiCam, corners[2]);
-                float area = Mathf.Abs((max.x - min.x) * (max.y - min.y));
-                if (area < screenArea * 0.5f)
-                    return true;
-            }
-            return false;
+            return area < screenArea * 0.5f ? control : null;
         }
 
         // While a handle is dragged the UI gets no events: the release would click the layer under it (closing the
@@ -203,12 +207,18 @@ namespace Yaguar.StoryMaker.Editor
         bool TryStartHandleDrag()
         {
             SceneObject so = sceneObjectsManager.selected;
-            if (so == null || !so.HandlesShown || IsOverUIControl())
+            if (so == null || !so.HandlesShown)
                 return false;
             Camera cam = Scenario.Instance.Cam;
             int handle = so.Borders.GetHandleAt(Pointer, cam);
             if (handle < 0)
                 return false;
+            Selectable blocking = UIControlUnderPointer();
+            if (blocking != null) {
+                Debug.Log("[InputsManager] The handle " + handle + " is under the control \"" + blocking.name +
+                          "\" of the UI: it gets the click", blocking);
+                return false;
+            }
             handlePivot = so.transform.position;
             handleAnchor = so.Borders.GetCorner(3 - handle);
             handleDiagonal = so.Borders.GetCorner(handle) - handleAnchor;
@@ -220,6 +230,8 @@ namespace Yaguar.StoryMaker.Editor
             handleStartSize = Mathf.Abs(so.GetData().size) > 0.0001f ? so.GetData().size : 1;
             handleStartRot = so.GetData().rot;
             handleRotate = so.HandlesRound;
+            handleStartPointer = Pointer;
+            handleMoved = false;
             handleSO = so;
             isHandleDragging = true;
             PauseUIEvents();
@@ -239,10 +251,21 @@ namespace Yaguar.StoryMaker.Editor
                 isHandleDragging = false;
                 StartCoroutine(ResumeUIEvents());
                 AudioManager.Instance.sfxManager.StopLoop();
-                sceneObjectsManager.Commit(handleSO);
-                StoryMakerEvents.UpdateDraw();
+                if (handleMoved) {
+                    sceneObjectsManager.Commit(handleSO);
+                    StoryMakerEvents.UpdateDraw();
+                } else {
+                    // A click on a handle: squares -> circles (rotate), circles -> squares (scale)
+                    handleSO.SwitchHandles();
+                }
                 handleSO = null;
                 return;
+            }
+            // Nothing changes until it is a drag (a small move of a click does not scale or rotate it)
+            if (!handleMoved) {
+                if ((Pointer - handleStartPointer).sqrMagnitude < HandleClickPx * HandleClickPx)
+                    return;
+                handleMoved = true;
             }
             Camera cam = Scenario.Instance.Cam;
             if (handleRotate) {

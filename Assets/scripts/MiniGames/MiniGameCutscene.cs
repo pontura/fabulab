@@ -79,6 +79,15 @@ namespace MiniGames
                 playWhenReady = true;
         }
 
+        // Plays the loaded story again from its first keyframe (ex: a story that loops, from its onOver)
+        public void Restart(Action onOver)
+        {
+            if (!IsActive || !isReady)
+                return;
+            StoryMakerEvents.RewindStory();
+            PlayLoaded(onOver);
+        }
+
         // Loads a story and shows its first frame, paused. No loading panel: the caller keeps showing what it
         // showed until onReady (the first frame is in the texture)
         public void Load(string storyId, RawImage view, Action onReady = null)

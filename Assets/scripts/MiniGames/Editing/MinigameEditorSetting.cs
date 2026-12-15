@@ -22,6 +22,7 @@ namespace MiniGames.Editing
             TMP_InputField.ContentType contentType = TMP_InputField.ContentType.Standard) {
             SetTitle(title);
             choiceValues = null;
+            optionFonts = null;
             if (dropdown != null) dropdown.gameObject.SetActive(false);
             inputField.gameObject.SetActive(true);
             inputField.contentType = contentType;
@@ -47,6 +48,7 @@ namespace MiniGames.Editing
                 return;
             }
             SetTitle(title);
+            optionFonts = null;
             choiceValues = new List<string>(values);
             inputField.gameObject.SetActive(false);
             dropdown.gameObject.SetActive(true);
@@ -64,8 +66,64 @@ namespace MiniGames.Editing
             if (choiceValues != null) {
                 int i = choiceValues.IndexOf(value ?? "");
                 dropdown.SetValueWithoutNotify(Mathf.Max(0, i));
+                ShowFontInCaption();
             } else
                 inputField.SetTextWithoutNotify(value ?? "");
+        }
+
+        // --- Optional: each option of the dropdown written in its own font (ex: the font setting) ---
+
+        // The font of each option (null: the one of the template). Null: every option in the font of the template
+        List<TMP_FontAsset> optionFonts;
+        TMP_FontAsset templateCaptionFont;
+        bool optionListStyled;
+
+        // Call it after InitChoice, with one font per option
+        public void SetOptionFonts(IList<TMP_FontAsset> fonts) {
+            if (dropdown == null || choiceValues == null) return;
+            if (templateCaptionFont == null && dropdown.captionText != null)
+                templateCaptionFont = dropdown.captionText.font;
+            optionFonts = fonts != null ? new List<TMP_FontAsset>(fonts) : null;
+            ShowFontInCaption();
+        }
+
+        TMP_FontAsset FontOfOption(int i) =>
+            optionFonts != null && i >= 0 && i < optionFonts.Count && optionFonts[i] != null ? optionFonts[i] : templateCaptionFont;
+
+        // The dropdown shows the chosen option with the font of its caption: it is changed to the one of the option
+        void ShowFontInCaption() {
+            if (optionFonts == null || dropdown == null || dropdown.captionText == null) return;
+            TMP_FontAsset font = FontOfOption(dropdown.value);
+            if (font != null && dropdown.captionText.font != font) dropdown.captionText.font = font;
+        }
+
+        // The options of a TMP_Dropdown all use the font of its template: when its list opens, each one gets its font.
+        // The caption is kept in its font too (the font of the UI, MinigameUIContainer.ApplyAll, may change it)
+        void LateUpdate() {
+            if (optionFonts == null || dropdown == null) return;
+            ShowFontInCaption();
+            if (!dropdown.IsExpanded) {
+                optionListStyled = false;
+                return;
+            }
+            if (!optionListStyled)
+                optionListStyled = StyleOptionList();
+        }
+
+        // The items of the list are named "Item <index>: <text>" by TMP_Dropdown. False: the list is not there yet
+        bool StyleOptionList() {
+            Transform list = dropdown.transform.Find("Dropdown List");
+            if (list == null) return false;
+            foreach (UnityEngine.UI.Toggle item in list.GetComponentsInChildren<UnityEngine.UI.Toggle>(true)) {
+                string itemName = item.name;
+                if (!itemName.StartsWith("Item ")) continue;
+                int colon = itemName.IndexOf(':');
+                if (colon < 0 || !int.TryParse(itemName.Substring(5, colon - 5), out int index)) continue;
+                TMP_FontAsset font = FontOfOption(index);
+                TMP_Text label = item.GetComponentInChildren<TMP_Text>(true);
+                if (label != null && font != null) label.font = font;
+            }
+            return true;
         }
 
         // Changes the title shown (ex: to add the value of the original minigame)

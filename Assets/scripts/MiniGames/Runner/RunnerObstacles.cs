@@ -461,9 +461,9 @@ namespace MiniGames.Runner
                 : RunnerDirections.Pick(o.character != null ? CharactersDirection : ObjectsDirection);
             float s = o.baseScale * lanes.GetScale(lane);
             // Looking where it goes. Characters: towards the player (charactersFaceLeft) unless they go right.
-            // Objects: as drawn, mirrored when they go right
+            // Objects: drawn looking right, so mirrored when they go left (as drawn when still or going right)
             bool flip = o.character != null ? (o.direction > 0 ? !charactersFaceLeft : charactersFaceLeft)
-                : o.direction > 0;
+                : o.direction < 0;
             o.transform.localScale = new Vector3(flip ? -s : s, s, s);
             o.sorting.sortingOrder = lanes.GetSortingOrder(lane) - 1; // behind the player of the same lane
             SetActive(o, true);

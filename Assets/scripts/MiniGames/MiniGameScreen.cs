@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace MiniGames
 {
     // Screen that hosts a minigame. Flow:
-    // 1. Poster: the splash story (a story of the user) plays + PLAY. Without one, the first frame of the intro
+    // 1. Poster: the splash story (a story of the user) plays in a loop + PLAY. Without one, the first frame of the intro
     //    story, paused + PLAY
     // 2. PLAY: the intro story plays (from its second frame if it was the poster) + SKIP INTRO. Without an intro,
     //    straight to the game
@@ -244,8 +244,8 @@ namespace MiniGames
             string splashId = miniGame.SplashStoryId;
             posterIsSplash = MiniGameCutscene.Exists(splashId);
             if (posterIsSplash) {
-                // It plays once and stays on its last frame until PLAY
-                cutscene.Play(splashId, view, null, ShowCutsceneView);
+                // It loops until PLAY
+                cutscene.Play(splashId, view, LoopSplash, ShowCutsceneView);
                 return;
             }
             if (!string.IsNullOrEmpty(splashId))
@@ -262,6 +262,13 @@ namespace MiniGames
                 stage.SetRendering(true);
                 ShowMovieView(false);
             }
+        }
+
+        // The splash reached its end: again from its start, while the poster is shown
+        void LoopSplash()
+        {
+            if (step == Step.Poster && posterIsSplash)
+                cutscene.Restart(LoopSplash);
         }
 
         // 2. Intro. After the splash: the intro story from its start, or the game if there is none. Else it plays the

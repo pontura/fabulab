@@ -68,6 +68,17 @@ const signInReasons: Record<EditorRequest['type'], string> = {
   storygame: 'Ingresá o registrate para jugar',
 }
 
+// The video shown beside the sign in panel, by what the guest tried to make (none: only the panel)
+const signInVideosUrl = 'https://dev.yaguar.xyz/fabulab/videos/'
+const signInVideos: Partial<Record<EditorRequest['type'], string>> = {
+  story: signInVideosUrl + 'historias_1_low.mp4',
+  character: signInVideosUrl + 'personajes_low.mp4',
+  object: signInVideosUrl + 'Objetos.mp4',
+  background: signInVideosUrl + 'Fondos.mp4',
+  // TODO: a video of the games
+  minigame: signInVideosUrl + 'historias_1_low.mp4',
+}
+
 // The popup of a work of the user: what it is, how the editor opens it and the work
 interface ManagedRequest {
   kind: ManagedKind
@@ -79,6 +90,7 @@ interface ManagedRequest {
 // The sign in panel: open, with what to do once signed in
 interface SignInPrompt {
   reason?: string
+  video?: string
   then?: EditorRequest
 }
 
@@ -117,7 +129,8 @@ export function HomeScreen({ session }: Props) {
   // Creating or editing needs an account: guests are asked to sign in first
   const openEditor = useCallback(
     (request: EditorRequest) => {
-      if (isGuest) setSignInPrompt({ reason: signInReasons[request.type], then: request })
+      if (isGuest)
+        setSignInPrompt({ reason: signInReasons[request.type], video: signInVideos[request.type], then: request })
       else setEditorRequest(request)
     },
     [isGuest],
@@ -478,6 +491,7 @@ export function HomeScreen({ session }: Props) {
       {signInPrompt && (
         <AuthScreen
           reason={signInPrompt.reason}
+          video={signInPrompt.video}
           onSignedUp={setProfile}
           onClose={closeSignIn}
         />
