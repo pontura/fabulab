@@ -54,8 +54,21 @@ export function WorkCard({
   const title = name.trim() || (folder === 'stories' ? 'Sin título' : 'Sin nombre')
   const [showCreators, setShowCreators] = useState(false)
   const { uid, openEditor, openUser } = useHomeActions()
-  // A work of another user can be modified: the editor saves it as a new one of the user
-  const modifyRequest = userID !== uid ? editorRequestFor(folder, id, type) : null
+  // A character, object or background of another artist: "Hacer mi versión" under its name (the editor saves it as
+  // a new work of the artist signed in; a guest is asked to sign in). Stories and minigames have their own actions
+  const modifyRequest =
+    userID !== uid && (folder === 'characters' || folder === 'so') ? editorRequestFor(folder, id, type) : null
+  const secondary =
+    onSecondary && secondaryLabel
+      ? { label: secondaryLabel, onClick: onSecondary }
+      : modifyRequest
+        ? { label: 'Hacer mi versión', onClick: () => openEditor(modifyRequest) }
+        : null
+  // A character of another artist with nothing else to do: pressing it shows it moving (the character view of Unity)
+  const viewCharacter =
+    !onOpen && folder === 'characters' && userID !== uid ? () => openEditor({ type: 'characterview', id }) : undefined
+  const open = onOpen ?? viewCharacter
+  const shownAction = action ?? (viewCharacter ? 'play' : undefined)
   // Works saved before there were creators: their author
   const allCreators = creators && creators.length > 0 ? creators : userID ? [userID] : []
 
@@ -63,9 +76,9 @@ export function WorkCard({
     <>
       <RemoteImage load={loadThumb} alt={title} />
       {showPrivacy && !isPublic && <span className="work-private">Privado</span>}
-      {action && (
+      {shownAction && (
         <span className="story-play" aria-hidden="true">
-          {action === 'play' ? <PlayIcon /> : <EditIcon />}
+          {shownAction === 'play' ? <PlayIcon /> : <EditIcon />}
         </span>
       )}
     </>
@@ -76,12 +89,12 @@ export function WorkCard({
       {/* The picture and, over it, the one that modified it last: a button of its own (not inside the one of the
           picture), that shows everyone that took part */}
       <div className="story-thumb-frame">
-      {onOpen ? (
+      {open ? (
         <button
           type="button"
           className="story-thumb"
-          onClick={onOpen}
-          aria-label={`${action === 'edit' ? 'Editar' : 'Ver'} ${title}`}
+          onClick={open}
+          aria-label={`${shownAction === 'edit' ? 'Editar' : 'Ver'} ${title}`}
         >
           {content}
         </button>
@@ -94,9 +107,9 @@ export function WorkCard({
       )}
       </div>
       <h3 className="story-title">{title}</h3>
-      {onSecondary && secondaryLabel && (
-        <button type="button" className="card-secondary" onClick={onSecondary}>
-          {secondaryLabel}
+      {secondary && (
+        <button type="button" className="card-secondary" onClick={secondary.onClick}>
+          {secondary.label}
         </button>
       )}
       {showCreators && (
@@ -104,14 +117,6 @@ export function WorkCard({
           title={title}
           creators={allCreators}
           timestamp={timestamp}
-          onModify={
-            modifyRequest
-              ? () => {
-                  setShowCreators(false)
-                  openEditor(modifyRequest)
-                }
-              : undefined
-          }
           onOpenUser={(creator) => {
             setShowCreators(false)
             openUser(creator)

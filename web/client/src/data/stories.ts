@@ -29,7 +29,7 @@ interface ServerStoryMeta {
 // All the stories, loaded once per visit (until invalidateStories)
 let all: Promise<StoryMeta[]> | null = null
 
-function loadAllStories(): Promise<StoryMeta[]> {
+export function loadAllStories(): Promise<StoryMeta[]> {
   if (!all) {
     all = fetchAllStories().catch((error) => {
       all = null // a failed load can be retried

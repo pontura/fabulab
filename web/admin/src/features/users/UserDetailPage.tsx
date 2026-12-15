@@ -69,6 +69,7 @@ export function UserDetailPage() {
     setDeleting(true)
     const updates: Record<string, null> = {
       [`users/${uid}`]: null,
+      [`artists/${uid}`]: null,
       [`characters/${uid}`]: null,
       [`so/${uid}`]: null,
       [`stories/${uid}`]: null,

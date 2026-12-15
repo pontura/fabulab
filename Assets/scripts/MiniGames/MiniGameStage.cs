@@ -44,6 +44,8 @@ namespace MiniGames
 
         public Transform Content { get; private set; }
         public Camera Cam => cam;
+        // The particle effects of the minigames (also used out of them, ex: the character view of the web editor)
+        public MiniGameEffects Effects => effects;
         public float CameraSize => cameraSize;
 
         void Build()

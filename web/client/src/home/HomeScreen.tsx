@@ -20,19 +20,21 @@ import { MiniGamesOverlay } from '../minigames/MiniGamesOverlay'
 import { WorkInfoPanel } from '../player/WorkInfoPanel'
 import { StoryPlayerOverlay } from '../player/StoryPlayerOverlay'
 import { useStoryUrl } from '../player/useStoryUrl'
+import { ArtistsSection } from './ArtistsSection'
 import { CardSection } from './CardSection'
 import { HomeActionsContext } from './HomeActions'
 import { LikesProvider } from './LikesContext'
 import type { ManagedKind } from '../data/workActions'
 import { CreateCard, WorkCard } from './WorkCard'
 import { WorkInfoDialog, type ManagedWork } from './WorkInfoDialog'
+import { ProfilePhotoDialog } from './ProfilePhotoDialog'
 import { SearchBar } from './SearchBar'
 import { StoryGameCard } from './StoryGameCard'
 import { UserPage } from './UserPage'
 import { loadStoryGames, type StoryGameMeta } from '../data/storyGames'
 import { makeSearchFilter, useTags } from './search'
 
-type Tab = 'home' | 'stories' | 'characters' | 'objects' | 'games'
+type Tab = 'home' | 'stories' | 'characters' | 'objects' | 'games' | 'artists'
 
 const tabs: { id: Tab; label: string }[] = [
   { id: 'home', label: 'Home' },
@@ -40,6 +42,7 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'stories', label: 'Historias' },
   { id: 'characters', label: 'Personajes' },
   { id: 'objects', label: 'Arte' },
+  { id: 'artists', label: 'Artistas' },
 ]
 
 // The tags the search of each tab offers (null: no search, or works without tags)
@@ -49,6 +52,7 @@ const tabTags: Record<Tab, ManagedKind | null> = {
   characters: 'characters',
   objects: 'so',
   games: null,
+  artists: null,
 }
 
 // Stable loaders: CardSection loads again when its loader changes
@@ -66,6 +70,9 @@ const signInReasons: Record<EditorRequest['type'], string> = {
   background: 'Ingresá o registrate para crear tus fondos',
   minigame: 'Ingresá o registrate para hacer tus juegos',
   storygame: 'Ingresá o registrate para jugar',
+  profilephoto: 'Ingresá o registrate para tener tu foto',
+  // Not asked: guests see the characters too
+  characterview: '',
 }
 
 // The video shown beside the sign in panel, by what the guest tried to make (none: only the panel)
@@ -75,8 +82,7 @@ const signInVideos: Partial<Record<EditorRequest['type'], string>> = {
   character: signInVideosUrl + 'personajes_low.mp4',
   object: signInVideosUrl + 'Objetos.mp4',
   background: signInVideosUrl + 'Fondos.mp4',
-  // TODO: a video of the games
-  minigame: signInVideosUrl + 'historias_1_low.mp4',
+  // TODO: minigame, once there is a video of how to make a game
 }
 
 // The popup of a work of the user: what it is, how the editor opens it and the work
@@ -107,6 +113,8 @@ export function HomeScreen({ session }: Props) {
   const [editorRequest, setEditorRequest] = useState<EditorRequest | null>(null)
   const [signInPrompt, setSignInPrompt] = useState<SignInPrompt | null>(null)
   const [managed, setManaged] = useState<ManagedRequest | null>(null)
+  // "Mi foto": choosing the character whose face is the profile photo
+  const [choosingPhoto, setChoosingPhoto] = useState(false)
   // The game being played lives in the URL (?minigame=<id>), so it can be shared by copying the link
   const { value: miniGameId, open: openMiniGame, close: closeMiniGames } = useUrlParam('minigame')
   // The page of a user (?user=<uid>), shown instead of the tabs: it can be shared by copying the link
@@ -126,10 +134,10 @@ export function HomeScreen({ session }: Props) {
     setSearchTags([])
   }, [tab])
 
-  // Creating or editing needs an account: guests are asked to sign in first
+  // Creating or editing needs an account: guests are asked to sign in first (only looking at a character does not)
   const openEditor = useCallback(
     (request: EditorRequest) => {
-      if (isGuest)
+      if (isGuest && request.type !== 'characterview')
         setSignInPrompt({ reason: signInReasons[request.type], video: signInVideos[request.type], then: request })
       else setEditorRequest(request)
     },
@@ -167,9 +175,11 @@ export function HomeScreen({ session }: Props) {
   const askSignInToLike = useCallback(() => setSignInPrompt({ reason: 'Ingresá o registrate para dar me gusta' }), [])
 
   const closeEditor = useCallback(() => {
+    // Only looking at a character changes nothing: no need to load again (the page stays where it was)
+    const onlyViewed = editorRequest?.type === 'characterview'
     setEditorRequest(null)
-    reloadData()
-  }, [reloadData])
+    if (!onlyViewed) reloadData()
+  }, [reloadData, editorRequest])
 
   // A work of the user: its popup, to change its info, edit, duplicate or delete it
   const manageWork = (kind: ManagedKind, editorType: EditorWorkType, work: ManagedWork, kindName?: string) =>
@@ -189,11 +199,12 @@ export function HomeScreen({ session }: Props) {
     }
   }, [uid])
 
-  const renderPublicMiniGame = (game: MiniGameMeta) => (
+  const renderPublicMiniGame = (game: MiniGameMeta, showPrivacy?: boolean) => (
     <WorkCard
       {...game}
       folder="minigames"
       action="play"
+      showPrivacy={showPrivacy}
       onOpen={() => openMiniGame(game.id)}
       // Saving a minigame of another user makes a copy in the account of the user
       secondaryLabel={game.userID === uid ? 'Editar' : 'Hacer mi versión'}
@@ -206,8 +217,8 @@ export function HomeScreen({ session }: Props) {
     <StoryGameCard game={game} onPlay={() => openEditor({ type: 'storygame', id: game.id })} />
   )
 
-  const playStory = (story: StoryMeta) => (
-    <WorkCard {...story} folder="stories" action="play" onOpen={() => openStory(story.id)} />
+  const playStory = (story: StoryMeta, showPrivacy?: boolean) => (
+    <WorkCard {...story} folder="stories" action="play" showPrivacy={showPrivacy} onOpen={() => openStory(story.id)} />
   )
 
   return (
@@ -215,7 +226,19 @@ export function HomeScreen({ session }: Props) {
     <LikesProvider uid={uid} onSignInNeeded={askSignInToLike} dataVersion={dataVersion}>
     <div className="app">
       <header className="app-header">
-        <img className="header-logo" src={asset('images/logo-orange.png')} alt="Fabulab" />
+        {/* Back to the home tab, from any tab or page of an artist */}
+        <button
+          type="button"
+          className="header-logo-button"
+          onClick={() => {
+            if (userPageId) closeUserPage()
+            setTab('home')
+            window.scrollTo(0, 0)
+          }}
+          aria-label="Fabulab: ir al inicio"
+        >
+          <img className="header-logo" src={asset('images/logo-orange.png')} alt="" />
+        </button>
 
         <nav className="tabs" aria-label="Secciones">
           {tabs.map((t) => (
@@ -235,7 +258,8 @@ export function HomeScreen({ session }: Props) {
         </nav>
 
         {uid ? (
-          <UserMenu uid={uid} name={name} onOpenPage={() => openUser(uid)} />
+          // Shown again after the editor (ex: a new profile photo)
+          <UserMenu key={dataVersion} uid={uid} name={name} onOpenPage={() => openUser(uid)} onOpenPhoto={() => setChoosingPhoto(true)} />
         ) : (
           <button type="button" className="button button-primary header-login" onClick={() => setSignInPrompt({})}>
             Ingresar
@@ -248,7 +272,8 @@ export function HomeScreen({ session }: Props) {
           <UserPage uid={userPageId} renderMiniGame={renderPublicMiniGame} renderStory={playStory} />
         ) : (
         <>
-        {tab !== 'home' && (
+        {/* Artists: their section has its own search */}
+        {tab !== 'home' && tab !== 'artists' && (
           <SearchBar
             text={searchText}
             onTextChange={setSearchText}
@@ -268,18 +293,18 @@ export function HomeScreen({ session }: Props) {
               emptyMessage="Todavía no hay juegos publicados."
             />
             <CardSection
-              title="Juegos de historias"
-              load={loadStoryGames}
-              getKey={itemKey}
-              renderCard={renderStoryGame}
-              emptyMessage="Todavía no hay juegos de historias."
-            />
-            <CardSection
               title="Juegos de la comunidad"
               load={loadCommunityMiniGames}
               getKey={itemKey}
               renderCard={renderPublicMiniGame}
               emptyMessage="Todavía nadie publicó su versión de un juego."
+            />
+            <CardSection
+              title="Juegos de historias"
+              load={loadStoryGames}
+              getKey={itemKey}
+              renderCard={renderStoryGame}
+              emptyMessage="Todavía no hay juegos de historias."
             />
             <CardSection
               title="Historias destacadas"
@@ -290,6 +315,8 @@ export function HomeScreen({ session }: Props) {
             />
           </>
         )}
+
+        {tab === 'artists' && <ArtistsSection />}
 
         {tab === 'stories' && (
           <>
@@ -480,6 +507,22 @@ export function HomeScreen({ session }: Props) {
         />
       )}
 
+      {/* The editor makes the photo from the face of the character on its own, hidden, and closes */}
+      {choosingPhoto && uid && (
+        <ProfilePhotoDialog
+          uid={uid}
+          onChoose={(id) => {
+            setChoosingPhoto(false)
+            openEditor({ type: 'profilephoto', id })
+          }}
+          onCreate={() => {
+            setChoosingPhoto(false)
+            openEditor({ type: 'character' })
+          }}
+          onClose={() => setChoosingPhoto(false)}
+        />
+      )}
+
       <StoryPlayerOverlay
         storyId={openStoryId}
         onClose={closePlayer}
@@ -502,7 +545,14 @@ export function HomeScreen({ session }: Props) {
   )
 }
 
-function UserMenu({ uid, name, onOpenPage }: { uid: string; name: string; onOpenPage: () => void }) {
+interface UserMenuProps {
+  uid: string
+  name: string
+  onOpenPage: () => void
+  onOpenPhoto: () => void
+}
+
+function UserMenu({ uid, name, onOpenPage, onOpenPhoto }: UserMenuProps) {
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
   const loadPicture = useCallback(() => imageUrl(uid, 'profile', uid), [uid])
@@ -549,6 +599,16 @@ function UserMenu({ uid, name, onOpenPage }: { uid: string; name: string; onOpen
             }}
           >
             Mi página
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onOpenPhoto()
+            }}
+          >
+            Mi foto
           </button>
           <button type="button" role="menuitem" onClick={() => signOut()}>
             Cerrar sesión

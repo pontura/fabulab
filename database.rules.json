@@ -162,6 +162,24 @@
       				}
       		}
       },
+    // The public list of artists (users/{uid} is private): each one writes its name; any signed in artist likes
+    "artists": {
+      ".read": true,
+      ".indexOn": ["likes"],
+      "$uid": {
+        ".write": "$uid === auth.uid || 'K4TkdHr6QCNOPMATDGSHQuXLIkO2' === auth.uid",
+        "username": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "likes": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider != 'anonymous' && data.parent().exists()",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
       "reports": {
         ".read": true,
       "$contentId": {

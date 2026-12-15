@@ -8,6 +8,7 @@ import { CreatorsList } from '../home/CreatorsList'
 import { CreditsList } from '../home/CreditsList'
 import { useHomeActions } from '../home/HomeActions'
 import { LikeButton } from '../home/LikeButton'
+import { MakeMyVersionLink } from '../home/MakeMyVersionLink'
 
 // Same as the CSS of .story-info: the windows where the player leaves a column free at its left
 const WIDE = '(min-aspect-ratio: 17/10)'
@@ -57,8 +58,8 @@ interface Props {
 }
 
 // Shown next to the story or minigame being played: its name, its likes (and liking it), everyone that made it and,
-// for a work of another user, "Modificar" (the editor saves it as a new work of the user), like the popup of the
-// creators. Nothing while it loads, or when the work is not a saved one (ex: the original of a minigame mechanic)
+// for a work of another user, "Hacer mi versión" under the likes (the editor saves it as a new work of the user).
+// Nothing while it loads, or when the work is not a saved one (ex: the original of a minigame mechanic)
 export function WorkInfoPanel({ kind, workId, onCloseForEditor, onPlay }: Props) {
   const config = kinds[kind]
   const [work, setWork] = useState<PanelWork | null>(null)
@@ -124,6 +125,20 @@ export function WorkInfoPanel({ kind, workId, onCloseForEditor, onPlay }: Props)
         </button>
       </div>
 
+      {/* Under the likes, also while folded: the main action for a work of another artist */}
+      {isOthers && (
+        <div className="story-info-version">
+          <MakeMyVersionLink
+            prominent
+            onClick={() => {
+              onCloseForEditor()
+              openEditor({ type: config.editor, id: work.id })
+            }}
+          />
+          <p className="creators-modify-note">{config.copyNote}</p>
+        </div>
+      )}
+
       {/* Folded: hidden by the CSS (always shown in wide windows) */}
       <div className="story-info-body">
         <h3 className="story-info-subtitle">{config.makers}</h3>
@@ -131,24 +146,8 @@ export function WorkInfoPanel({ kind, workId, onCloseForEditor, onPlay }: Props)
 
         {credits.length > 0 && (
           <>
-            <h3 className="story-info-subtitle credits-title">Créditos</h3>
+            <h3 className="story-info-subtitle credits-title">Colaboraciones</h3>
             <CreditsList credits={credits} />
-          </>
-        )}
-
-        {isOthers && (
-          <>
-            <button
-              type="button"
-              className="button button-primary creators-modify"
-              onClick={() => {
-                onCloseForEditor()
-                openEditor({ type: config.editor, id: work.id })
-              }}
-            >
-              Modificar
-            </button>
-            <p className="creators-modify-note">{config.copyNote}</p>
           </>
         )}
       </div>

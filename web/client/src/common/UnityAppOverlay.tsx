@@ -32,6 +32,11 @@ interface Props {
   onMessage?: (event: string, payload: unknown) => void
   // Guests (anonymous users) open it too, as themselves (the minigames). Else they are asked to sign in (the editor)
   allowGuests?: boolean
+  // The build works on its own and is never shown (ex: the profile photo): the loading stays over it, with the
+  // steps it tells, until it closes
+  hidden?: boolean
+  // full: the close button and Escape stay once open (a build without its own back button, ex: the character view)
+  closable?: boolean
 }
 
 export function UnityAppOverlay({
@@ -44,8 +49,12 @@ export function UnityAppOverlay({
   info,
   onMessage: onAppMessage,
   allowGuests = false,
+  hidden = false,
+  closable = false,
 }: Props) {
   const isPlayer = layout === 'player'
+  // The page offers the way out (else the app does, with its back button)
+  const pageCloses = isPlayer || closable
   const iframe = useRef<HTMLIFrameElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [src, setSrc] = useState<string | null>(null)
@@ -145,7 +154,7 @@ export function UnityAppOverlay({
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') onClose()
     }
-    if (isPlayer) {
+    if (pageCloses) {
       closeButton.current?.focus()
       document.addEventListener('keydown', onKey)
     }
@@ -153,7 +162,7 @@ export function UnityAppOverlay({
       document.body.style.overflow = overflow
       document.removeEventListener('keydown', onKey)
     }
-  }, [open, isPlayer, onClose])
+  }, [open, pageCloses, onClose])
 
   if (!open) return null
 
@@ -169,12 +178,12 @@ export function UnityAppOverlay({
         />
       )}
 
-      {status !== 'ready' && (
+      {(status !== 'ready' || hidden) && (
         <div className="player-status">
           {status === 'missing' && <p>{texts.missing}</p>}
           {status === 'error' && <p>{texts.error}</p>}
           {status === 'signedOut' && <p>{texts.signedOut}</p>}
-          {(status === 'checking' || status === 'loading') && (
+          {(status === 'checking' || status === 'loading' || status === 'ready') && (
             <div className="loading-steps">
               <div className="spinner" aria-label="Cargando" />
               {step && (
@@ -190,7 +199,7 @@ export function UnityAppOverlay({
       {isPlayer && info}
 
       {/* full: once open, it is left with the back button of the app (it asks before losing changes) */}
-      {(isPlayer || status !== 'ready') && (
+      {(pageCloses || status !== 'ready' || hidden) && (
         <button ref={closeButton} type="button" className="player-close" onClick={onClose} aria-label="Cerrar">
           <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />

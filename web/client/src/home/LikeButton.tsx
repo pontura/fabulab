@@ -11,7 +11,7 @@ interface Props {
   className?: string
 }
 
-export function isLikeKind(folder: ImageFolder): folder is LikeKind {
+export function isLikeKind(folder: ImageFolder): folder is ImageFolder & LikeKind {
   return folder === 'stories' || folder === 'characters' || folder === 'so' || folder === 'minigames'
 }
 

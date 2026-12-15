@@ -55,6 +55,11 @@ function byLikes(a: MiniGameMeta, b: MiniGameMeta): number {
   return b.likes - a.likes || byNewest(a, b)
 }
 
+// All the minigames, public and private (who sees what is up to the caller)
+export function loadAllMiniGames(): Promise<MiniGameMeta[]> {
+  return loadAll()
+}
+
 // The originals of Fabulab (public), the most liked first
 export function loadOfficialMiniGames(): Promise<MiniGameMeta[]> {
   return loadAll().then((all) => all.filter((g) => g.isOfficial && g.isPublic).sort(byLikes))

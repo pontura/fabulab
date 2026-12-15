@@ -1,5 +1,6 @@
 import { onAuthStateChanged, signInAnonymously, type User } from 'firebase/auth'
 import { useCallback, useEffect, useState } from 'react'
+import { syncArtist } from '../data/artists'
 import { auth } from '../firebase'
 import { loadUserProfile, type UserProfile } from './authService'
 
@@ -62,6 +63,14 @@ export function useSession(): Session {
   }, [])
 
   const setProfile = useCallback((value: UserProfile) => setProfileState(value), [])
+
+  // Signed in or signed up: its name in the public list of artists
+  const artistId = profile?.uid
+  const artistName = profile?.username
+  useEffect(() => {
+    if (!artistId || !artistName || auth.currentUser?.uid !== artistId) return
+    syncArtist(artistId, artistName).catch((e) => console.error('Could not save the artist', e))
+  }, [artistId, artistName])
 
   return { ready, user, isGuest: !user || user.isAnonymous, profile, setProfile }
 }

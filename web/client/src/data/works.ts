@@ -39,7 +39,7 @@ interface ServerWorkMeta {
 // All the characters / objects, loaded once per visit (until invalidateWorks)
 const cache = new Map<WorkKind, Promise<WorkMeta[]>>()
 
-function loadAllWorks(kind: WorkKind): Promise<WorkMeta[]> {
+export function loadAllWorks(kind: WorkKind): Promise<WorkMeta[]> {
   let works = cache.get(kind)
   if (!works) {
     works = fetchAllWorks(kind).catch((error) => {

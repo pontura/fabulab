@@ -8,7 +8,17 @@ const EDITOR_URL = import.meta.env.VITE_EDITOR_URL || asset('editor/index.html')
 // What the editor opens (WebEditorController.WorkType). Without id it creates a new one.
 // minigame: always with id; editing one of another user saves a copy (the originals are made in the Unity editor).
 // storygame: plays a story game (games/{id}, ex: como_termina), with its id
-export type EditorWorkType = 'story' | 'character' | 'object' | 'background' | 'minigame' | 'storygame'
+// profilephoto: makes the profile photo from a character of the user (its id) on its own, hidden, and closes
+// characterview: shows a character (its id) alone, full screen, with random animations and expressions (also guests)
+export type EditorWorkType =
+  | 'story'
+  | 'character'
+  | 'object'
+  | 'background'
+  | 'minigame'
+  | 'storygame'
+  | 'profilephoto'
+  | 'characterview'
 
 export interface EditorRequest {
   type: EditorWorkType
@@ -19,6 +29,18 @@ const texts = {
   missing: 'El editor todavía no está publicado.',
   error: 'No pudimos abrir el editor.',
   signedOut: 'Tenés que ingresar para editar.',
+}
+
+const photoTexts = {
+  ...texts,
+  error: 'No pudimos hacer tu foto. Probá de nuevo en un rato.',
+  signedOut: 'Tenés que ingresar para hacer tu foto.',
+}
+
+const viewTexts = {
+  ...texts,
+  error: 'No pudimos mostrar este personaje.',
+  signedOut: 'No pudimos mostrar este personaje.',
 }
 
 interface Props {
@@ -35,6 +57,20 @@ export function EditorOverlay({ request, onClose }: Props) {
     if (request.id) params.set('id', request.id)
     return `${EDITOR_URL}?${params}`
   }, [request])
+  const isPhoto = request?.type === 'profilephoto'
+  const isView = request?.type === 'characterview'
 
-  return <UnityAppOverlay url={url} source="fabulab-editor" label="Editor" texts={texts} onClose={onClose} />
+  return (
+    <UnityAppOverlay
+      url={url}
+      source="fabulab-editor"
+      label={isPhoto ? 'Mi foto' : isView ? 'Personaje' : 'Editor'}
+      texts={isPhoto ? photoTexts : isView ? viewTexts : texts}
+      onClose={onClose}
+      hidden={isPhoto}
+      // Only looking: guests too, and closed from the page (the view has no UI)
+      allowGuests={isView}
+      closable={isView}
+    />
+  )
 }

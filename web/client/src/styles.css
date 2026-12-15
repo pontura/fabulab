@@ -260,9 +260,31 @@ body {
 }
 
 .header-logo {
+  display: block;
   height: 30px;
   width: auto;
   flex-shrink: 0;
+}
+
+/* The logo takes back to the home */
+.header-logo-button {
+  flex-shrink: 0;
+  padding: 4px;
+  margin: -4px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.header-logo-button:hover {
+  transform: scale(1.04);
+}
+
+.header-logo-button:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .tabs {
@@ -1476,13 +1498,37 @@ button.story-thumb.create-thumb:hover {
   font-size: 14px;
 }
 
+/* "Hacer mi versión": a small link with a pencil, centered */
 .creators-modify {
-  width: 100%;
-  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 20px auto 0;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 600;
+  font-size: 16px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.creators-modify:hover {
+  background: var(--nav-bg);
+}
+
+.creators-modify:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 0;
 }
 
 .creators-modify-note {
-  margin: 10px 0 0;
+  margin: 4px 0 0;
   text-align: center;
   font-size: 14px;
   color: var(--muted);
@@ -1583,6 +1629,27 @@ button.story-thumb.create-thumb:hover {
 
 .story-info-body {
   margin-top: 14px;
+}
+
+/* "Hacer mi versión" under the likes: the main action for a work of another artist */
+.story-info-version {
+  margin-top: 14px;
+}
+
+.make-version-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.story-info-version .creators-modify-note {
+  margin-top: 8px;
+  font-size: 13px;
 }
 
 .story-info:not(.is-expanded) .story-info-body {
@@ -1820,6 +1887,206 @@ button.story-thumb.create-thumb:hover {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* ---------- "Mi foto": choose a character of the artist for its profile photo ---------- */
+
+.work-dialog.photo-dialog {
+  max-width: 720px;
+}
+
+.photo-dialog-text {
+  margin: 8px 24px 20px;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.photo-grid {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 18px 14px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.photo-option {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.photo-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--placeholder);
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.photo-thumb .remote-image {
+  position: absolute;
+  inset: 0;
+}
+
+.photo-option:not(.is-placeholder):hover .photo-thumb {
+  transform: translateY(-3px);
+  box-shadow: 0 0 0 3px var(--primary), 0 10px 24px rgba(0, 0, 0, 0.16);
+}
+
+.photo-option:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 10px;
+}
+
+.photo-option.is-placeholder {
+  cursor: default;
+}
+
+.photo-option.is-placeholder .photo-thumb {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.photo-create .photo-thumb {
+  background: var(--nav-bg);
+  color: var(--primary);
+}
+
+.photo-name {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-option.is-placeholder .photo-thumb {
+    animation: none;
+  }
+  .photo-thumb {
+    transition: none;
+  }
+}
+
+/* ---------- Artists of the home: picture, name and likes, the most liked first ---------- */
+
+.artist-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 28px 20px;
+}
+
+.artist-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.artist-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px;
+  border: none;
+  border-radius: 16px;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.artist-avatar {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  border: 4px solid #ffffff;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s ease;
+}
+
+.artist-card.is-placeholder .artist-avatar {
+  border-radius: 50%;
+  background: var(--placeholder);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.artist-avatar .user-avatar-initial {
+  font-size: 42px;
+}
+
+.artist-link:hover .artist-avatar {
+  transform: translateY(-3px);
+}
+
+.artist-link:hover .artist-name {
+  color: var(--primary);
+}
+
+.artist-link:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 0;
+}
+
+.artist-name {
+  max-width: 100%;
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Not over a picture like on the cards: under the name */
+.story-likes.artist-likes {
+  position: static;
+}
+
+@media (max-width: 760px) {
+  .artist-grid {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 22px 12px;
+  }
+  .artist-avatar {
+    width: 84px;
+    height: 84px;
+  }
+  .artist-avatar .user-avatar-initial {
+    font-size: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artist-card.is-placeholder .artist-avatar {
+    animation: none;
+  }
+  .artist-avatar {
+    transition: none;
+  }
 }
 
 /* ---------- Page of a user (?user=<uid>) ---------- */

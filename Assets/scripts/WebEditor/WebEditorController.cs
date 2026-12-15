@@ -5,6 +5,7 @@ using MiniGames;
 using MiniGames.Editing;
 using Newtonsoft.Json;
 using UI;
+using UI.MainApp;
 using UnityEngine;
 using Yaguar.Auth;
 using Yaguar.FirebaseRest;
@@ -17,6 +18,11 @@ namespace WebEditor
     //   ?type=story|character|object|background        what to edit
     //   &id=<id>                                         edit that work of the user; without id, create a new one
     //   ?type=storygame&id=<game id>                     play a story game (games/{id}, ex: como_termina)
+    //   ?type=profilephoto&id=<character id>             make the profile photo from that character of the user (as
+    //                                                    its picture button) and close: the page keeps it hidden
+    //   ?type=characterview&id=<character id>            show any character alone (no UI), with its background,
+    //                                                    playing random animations and expressions until the page
+    //                                                    closes it
     //   ?game=<minigame id or mechanic>                  play a minigame: WebMiniGamesController takes over (the
     //                                                    minigames are played in this same build)
     // The user is the one signed in in the web page (FirebaseRestHostSession). When the app goes back to its home
@@ -25,7 +31,9 @@ namespace WebEditor
     public class WebEditorController : MonoBehaviour
     {
         // playminigame: only to test in the Unity editor (the web asks for it with ?game=)
-        public enum WorkType { story, character, @object, background, minigame, storygame, playminigame }
+        // profilephoto: makes the profile photo from a character of the user, with no one pressing anything, and closes
+        // characterview: shows a character alone, with no UI, playing random animations and expressions
+        public enum WorkType { story, character, @object, background, minigame, storygame, playminigame, profilephoto, characterview }
 
         [Tooltip("Used when the URL has no type (to test in the Unity editor). Play Minigame: plays Default Id " +
                  "(ex: shooter, or the id of a saved minigame) as the web does with ?game=")]
@@ -152,6 +160,14 @@ namespace WebEditor
             }
             if (type == WorkType.storygame) {
                 yield return OpenStoryGame();
+                yield break;
+            }
+            if (type == WorkType.profilephoto) {
+                yield return TakeProfilePhoto();
+                yield break;
+            }
+            if (type == WorkType.characterview) {
+                yield return ViewCharacter();
                 yield break;
             }
             // The home does not wait for the objects of the users: an object or background to edit needs them
@@ -287,6 +303,173 @@ namespace WebEditor
             StoryMakerEvents.EnableStoryEdition(games.IsEditing());
             StoryMakerEvents.EnableInputManager(games.IsEditing());
             WebEditorBridge.Notify("opened", Payload());
+        }
+
+        // Seconds the character is given to show its parts before the photo (CharacterEdition waits 1 more, zoomed to
+        // the head)
+        const float PhotoSettleSeconds = 1.5f;
+
+        // ?type=profilephoto&id=<character id>: opens the character as the app does and presses its picture button
+        // (CharacterEdition.SaveProfilePic). Once uploaded and saved, the page is told "closed"
+        IEnumerator TakeProfilePhoto() {
+            if (string.IsNullOrEmpty(id)) {
+                Fail("The profile photo needs a character: the id is missing");
+                yield break;
+            }
+            // The characters of the user are loaded after the home shows (first their metadata, then their content)
+            BoardItems.CharactersData characters = Data.Instance.charactersData;
+            float loading = 0;
+            while (characters.GetUserCharacter(id) == null && loading < MaxDataWait) {
+                // Once the metadata is there, a character that is not of the user will never be: no need to wait
+                if (characters.MetadataLoaded && !characters.IsMyCharacter(id))
+                    break;
+                yield return null;
+                loading += Time.unscaledDeltaTime;
+            }
+            if (characters.GetUserCharacter(id) == null) {
+                Fail(characters.MetadataLoaded && !characters.IsMyCharacter(id)
+                    ? "Not a character of the user: " + id
+                    : "The characters of the user did not load in time");
+                yield break;
+            }
+            CharacterEdition edition = FindFirstObjectByType<CharacterEdition>(FindObjectsInactive.Include);
+            if (edition == null) {
+                Fail("The scene has no CharacterEdition");
+                yield break;
+            }
+            WebEditorBridge.Notify("loading", JsonConvert.SerializeObject(new { message = "Haciendo tu foto…" }));
+
+            Data.Instance.charactersData.Game = false;
+            UIManager.Instance.OpenOthersInEdition = false;
+            UIManager.Instance.LoadWork(BoardUI.editingTypes.CHARACTER, id);
+            yield return new WaitForSecondsRealtime(PhotoSettleSeconds);
+
+            bool done = false;
+            bool saved = false;
+            edition.TakeProfilePicture(success => {
+                done = true;
+                saved = success;
+            });
+            float waited = 0;
+            while (!done && waited < MaxDataWait) {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            if (!saved) {
+                Fail(done ? "The profile photo could not be taken" : "The profile photo was not uploaded in time");
+                yield break;
+            }
+            // The time of the photo (users/{uid}/thumb_timestamp) is still being written: waited for before closing
+            closed = true;
+            yield return NotifyClosedWhenSaved();
+        }
+
+        // Seconds each animation / expression of the character view lasts, at least and at most
+        const float ViewAnimMin = 3f, ViewAnimMax = 6f;
+        const float ViewExpressionMin = 2f, ViewExpressionMax = 4.5f;
+
+        // ?type=characterview&id=<character id>: the character as its preview in the app, with the UI hidden (as
+        // the screenshots do), changing its animation and its expression at random. The page closes it
+        IEnumerator ViewCharacter() {
+            if (string.IsNullOrEmpty(id)) {
+                Fail("The character view needs a character: the id is missing");
+                yield break;
+            }
+            // Of the user (loaded after the home) or of another one (in the metadata of all the characters)
+            BoardItems.CharactersData characters = Data.Instance.charactersData;
+            float loading = 0;
+            while (characters.GetUserCharacter(id) == null && !(characters.MetadataLoaded && characters.GetMeta(id) != null)
+                   && loading < MaxDataWait) {
+                yield return null;
+                loading += Time.unscaledDeltaTime;
+            }
+            if (characters.GetUserCharacter(id) == null && characters.GetMeta(id) == null) {
+                Fail("Character not found: " + id);
+                yield break;
+            }
+            CharacterEdition edition = FindFirstObjectByType<CharacterEdition>(FindObjectsInactive.Include);
+
+            characters.Game = false;
+            UIManager.Instance.OpenOthersInEdition = false;
+            UIManager.Instance.LoadWork(BoardUI.editingTypes.CHARACTER, id);
+            // Its parts are shown, and CharacterEdition sets its preview
+            yield return new WaitForSecondsRealtime(PhotoSettleSeconds);
+            // One of the user opens in edition: the view is its preview
+            if (edition != null && !edition.isPreview)
+                edition.TogglePreview();
+            yield return null;
+
+            // Only the character and its background: the UI is hidden as when its picture is taken
+            Canvas ui = UIManager.Instance.boardUI.screenshot.canvas;
+            if (ui != null)
+                ui.enabled = false;
+            Events.EditMode(false);
+            WebEditorBridge.Notify("opened", Payload());
+
+            viewEffects = FindFirstObjectByType<MiniGameStage>(FindObjectsInactive.Include)?.Effects;
+            if (viewEffects == null)
+                Debug.LogWarning("[WebEditor] No MiniGameStage in the scene: the taps of the character view have no particles");
+            viewing = true;
+            ChangeAnimAndExpression();
+        }
+
+        // The character view is shown: a tap shows the particles of the grab there and changes the animation and the
+        // expression at once
+        bool viewing;
+        MiniGameEffects viewEffects;
+        Coroutine animCycle, expressionCycle;
+
+        void Update() {
+            if (!viewing || !Input.GetMouseButtonDown(0))
+                return;
+            ShowTapEffect(Input.mousePosition);
+            ChangeAnimAndExpression();
+        }
+
+        // Starts again the random animations and expressions, with a new one of each now
+        void ChangeAnimAndExpression() {
+            if (animCycle != null) StopCoroutine(animCycle);
+            if (expressionCycle != null) StopCoroutine(expressionCycle);
+            animCycle = StartCoroutine(PlayRandomly(Data.Instance.characterAnimsManager.all, a => a.clip,
+                clip => Events.OnCharacterAnim("", clip), ViewAnimMin, ViewAnimMax, lastAnim));
+            expressionCycle = StartCoroutine(PlayRandomly(Data.Instance.characterAnimsManager.emojis, e => e.clip,
+                clip => Events.OnCharacterExpression("", clip), ViewExpressionMin, ViewExpressionMax, lastExpression));
+        }
+
+        // The last ones played (in a box, kept by the cycles), so a tap never plays the same again
+        readonly int[] lastAnim = { -1 }, lastExpression = { -1 };
+
+        // The particles of the grab (as in the minigames) where the screen was touched, at the depth of the character
+        void ShowTapEffect(Vector3 screenPosition) {
+            if (viewEffects == null)
+                return;
+            BoardItems.Screenshot shot = UIManager.Instance.boardUI.screenshot;
+            Camera cam = shot.targetCamera != null ? shot.targetCamera : Camera.main;
+            if (cam == null)
+                return;
+            float depth = shot.targetRenderer != null
+                ? cam.WorldToScreenPoint(shot.targetRenderer.bounds.center).z
+                : -cam.transform.position.z;
+            Vector3 world = cam.ScreenToWorldPoint(new Vector3(screenPosition.x, screenPosition.y, depth));
+            viewEffects.Play(MiniGameEffect.Grab, null, world, 1);
+        }
+
+        // Plays one of the clips at random (never the same twice in a row, also between cycles: last keeps the one
+        // played), again and again
+        static IEnumerator PlayRandomly<T>(T[] all, Func<T, AnimationClip> clipOf, Action<string> play, float min, float max,
+                                           int[] last) {
+            if (all == null || all.Length == 0)
+                yield break;
+            while (true) {
+                int next = UnityEngine.Random.Range(0, all.Length);
+                if (all.Length > 1 && next == last[0])
+                    next = (next + 1 + UnityEngine.Random.Range(0, all.Length - 1)) % all.Length;
+                last[0] = next;
+                AnimationClip clip = clipOf(all[next]);
+                if (clip != null)
+                    play(clip.name);
+                yield return new WaitForSecondsRealtime(UnityEngine.Random.Range(min, max));
+            }
         }
 
         IEnumerator EditStory(bool own) {

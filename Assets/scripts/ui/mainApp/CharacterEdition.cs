@@ -248,6 +248,16 @@ namespace UI.MainApp
             Events.OnNewBodyPartSelected(null);
             UIManager.Instance.boardUI.screenshot.TakeShot(Vector2Int.zero, OnTakeShotDone);
         }
+        // Told once the profile picture is uploaded (true), or when it could not be taken (false)
+        System.Action<bool> profilePictureDone;
+
+        // The same as the picture button, told when it is uploaded (the web editor makes the photo with no one pressing it)
+        public void TakeProfilePicture(System.Action<bool> onDone)
+        {
+            profilePictureDone = onDone;
+            SaveProfilePic();
+        }
+
         public void SaveProfilePic()
         {
             print("SaveProfilePic");
@@ -264,10 +274,17 @@ namespace UI.MainApp
         {
             /*string thumb = System.Convert.ToBase64String(tex.EncodeToPNG());
             FirebaseStoryMakerDBManager.Instance.SaveProfilePicture(thumb);*/
+            System.Action<bool> onDone = profilePictureDone;
+            profilePictureDone = null;
+            if (tex == null) {
+                onDone?.Invoke(false);
+                return;
+            }
             FirebaseStoryMakerDBManager.Instance.SaveProfilePicture(tex, (timestamp) => {
                 Data.Instance.cacheData.SaveImageCache("profile", Data.Instance.userData.userDataInDatabase.uid, tex.EncodeToJPG(), timestamp);
                 Events.OnProfilePictureUpdated(tex);
-            });            
+                onDone?.Invoke(true);
+            });
         }
        
         bool savingPart = false;
