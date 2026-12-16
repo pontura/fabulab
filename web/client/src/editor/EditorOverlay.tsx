@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { asset } from '../common/asset'
 import { UnityAppOverlay } from '../common/UnityAppOverlay'
 
@@ -47,10 +47,12 @@ interface Props {
   request: EditorRequest | null
   // The editor was left. It may have saved changes
   onClose: () => void
+  // characterview: shown under the character (its author, likes...)
+  info?: ReactNode
 }
 
 // Every edition starts a new editor: Unity loads again with the work in its URL
-export function EditorOverlay({ request, onClose }: Props) {
+export function EditorOverlay({ request, onClose, info }: Props) {
   const url = useMemo(() => {
     if (!request) return null
     const params = new URLSearchParams({ type: request.type })
@@ -68,9 +70,10 @@ export function EditorOverlay({ request, onClose }: Props) {
       texts={isPhoto ? photoTexts : isView ? viewTexts : texts}
       onClose={onClose}
       hidden={isPhoto}
-      // Only looking: guests too, and closed from the page (the view has no UI)
+      // Only looking: guests too, and closed from the page (the view has no UI), with its info under it
       allowGuests={isView}
-      closable={isView}
+      layout={isView ? 'card' : 'full'}
+      info={isView ? info : undefined}
     />
   )
 }

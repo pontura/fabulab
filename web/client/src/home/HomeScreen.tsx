@@ -22,6 +22,7 @@ import { StoryPlayerOverlay } from '../player/StoryPlayerOverlay'
 import { useStoryUrl } from '../player/useStoryUrl'
 import { ArtistsSection } from './ArtistsSection'
 import { CardSection } from './CardSection'
+import { CharacterViewInfo } from './CharacterViewInfo'
 import { HomeActionsContext } from './HomeActions'
 import { LikesProvider } from './LikesContext'
 import type { ManagedKind } from '../data/workActions'
@@ -528,7 +529,27 @@ export function HomeScreen({ session }: Props) {
         onClose={closePlayer}
         info={openStoryId && <WorkInfoPanel kind="story" workId={openStoryId} onCloseForEditor={closePlayer} />}
       />
-      <EditorOverlay request={editorRequest} onClose={closeEditor} />
+      <EditorOverlay
+        request={editorRequest}
+        onClose={closeEditor}
+        info={
+          editorRequest?.type === 'characterview' &&
+          editorRequest.id && (
+            <CharacterViewInfo
+              characterId={editorRequest.id}
+              onMakeVersion={() => {
+                const id = editorRequest.id
+                setEditorRequest(null)
+                openEditor({ type: 'character', id })
+              }}
+              onOpenArtist={(artist) => {
+                setEditorRequest(null)
+                openUser(artist)
+              }}
+            />
+          )
+        }
+      />
       <MiniGamesOverlay gameId={miniGameId} onClose={closeMiniGames} onPlay={openMiniGame} />
 
       {signInPrompt && (

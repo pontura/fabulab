@@ -1084,6 +1084,175 @@ button.story-thumb:focus-visible {
   display: block;
 }
 
+/* ---------- Character view (UnityAppOverlay layout "card"): Unity in the top 2/3, its info in the third under it ---------- */
+
+.card-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+  display: flex;
+  justify-content: center;
+  background: rgba(20, 20, 30, 0.72);
+}
+
+/* Portrait: the whole window. Landscape (below): a column narrower than tall, centered */
+.card-overlay-box {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* The character is shown bigger: Unity draws at the size of the iframe with the same camera, so a bigger iframe
+   draws it bigger and sharp (more pixels, not a scaled picture). This frame cuts the edges */
+.card-overlay-frame {
+  /* How much bigger (1: as Unity frames it) */
+  --view-zoom: 1.7;
+  /* Where the character is in the frame of Unity, from the top (0.5: in the middle). The iframe is moved so that
+     point ends in the middle of this frame */
+  --view-center-y: 0.36;
+  --view-center-x: 0.5;
+  position: relative;
+  flex: 2 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.card-overlay-iframe {
+  position: absolute;
+  left: calc(50% + (0.5 - var(--view-center-x)) * var(--view-zoom) * 100%);
+  top: calc(50% + (0.5 - var(--view-center-y)) * var(--view-zoom) * 100%);
+  width: calc(100% * var(--view-zoom));
+  height: calc(100% * var(--view-zoom));
+  transform: translate(-50%, -50%);
+  border: none;
+  display: block;
+}
+
+.card-overlay-info {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px max(20px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .card-overlay {
+    align-items: center;
+  }
+  .card-overlay-box {
+    /* Narrower than tall: 3 wide for 4 high */
+    height: min(100dvh, 960px);
+    width: calc(min(100dvh, 960px) * 0.75);
+    max-width: 100vw;
+    border-radius: 0;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (min-aspect-ratio: 1/1) and (min-height: 700px) {
+  .card-overlay-box {
+    height: calc(100dvh - 48px);
+    width: calc((100dvh - 48px) * 0.75);
+    border-radius: 20px;
+  }
+}
+
+.character-view-info {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.character-view-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.character-view-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-view-author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -6px;
+  padding: 6px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.character-view-author:hover {
+  background: var(--nav-bg);
+}
+
+.character-view-author:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 0;
+}
+
+.character-view-avatar {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+}
+
+.character-view-avatar .user-avatar-initial {
+  font-size: 20px;
+}
+
+.character-view-by {
+  min-width: 0;
+  font-size: 17px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.character-view-by strong {
+  color: var(--title);
+  font-weight: 600;
+}
+
+@media (max-height: 640px) {
+  .character-view-info {
+    gap: 10px;
+  }
+  .character-view-title {
+    font-size: 20px;
+  }
+  .character-view-avatar {
+    width: 38px;
+    height: 38px;
+  }
+  .make-version-button {
+    min-height: 44px;
+    font-size: 17px;
+  }
+}
+
 .create-thumb {
   display: flex;
   flex-direction: column;

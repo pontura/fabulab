@@ -142,7 +142,7 @@ public class UserData : MonoBehaviour
                 Events.OnboardingStatesCheck();
             });
         } else
-            Invoke("OnTokenUpdated", 1);         
+            Invoke("OnTokenUpdated", 0.1f); // the user is set at once after the token: checked again soon
     }
 
     void OnPassport(bool isPassport) {

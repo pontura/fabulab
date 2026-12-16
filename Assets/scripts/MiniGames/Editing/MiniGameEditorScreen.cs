@@ -35,6 +35,9 @@ namespace MiniGames.Editing
         [SerializeField] Toggle publicToggle;
         [Tooltip("Takes the thumbnail from the preview")]
         [SerializeField] Button thumbnailButton;
+        [Tooltip("Optional: takes the thumbnail of the splash story as the thumbnail of the game (not interactable " +
+                 "without a splash)")]
+        [SerializeField] Button splashThumbnailButton;
         [Tooltip("Shows the thumbnail")]
         [SerializeField] RawImage thumbnailView;
         [SerializeField] string defaultName = "Mi juego";
@@ -117,6 +120,7 @@ namespace MiniGames.Editing
         void Start() {
             if (restartButton != null) restartButton.onClick.AddListener(RestartPreview);
             if (thumbnailButton != null) thumbnailButton.onClick.AddListener(TakeThumbnail);
+            if (splashThumbnailButton != null) splashThumbnailButton.onClick.AddListener(UseSplashThumbnail);
             if (saveButton != null) saveButton.onClick.AddListener(Save);
             if (closeButton == null) closeButton = MakeCloseButton();
             if (closeButton != null) closeButton.onClick.AddListener(CloseEditor);
@@ -570,6 +574,8 @@ namespace MiniGames.Editing
                     }, "Objeto del fondo");
                 });
             ShowThumbnail();
+            if (splashThumbnailButton != null)
+                splashThumbnailButton.interactable = !string.IsNullOrEmpty(config.splashStoryId);
         }
 
         // --- Settings (values of the minigame edited as text: numbers, etc) ---
@@ -1023,6 +1029,64 @@ namespace MiniGames.Editing
             newThumb = tex;
             MarkChanged();
             ShowThumbnail();
+        }
+
+        // Takes the thumbnail of the splash story (the one saved with the story) as the thumbnail of the game. Nothing
+        // without a splash, or when its thumbnail can not be loaded
+        public void UseSplashThumbnail() {
+            string splashId = config?.splashStoryId;
+            if (string.IsNullOrEmpty(splashId)) {
+                Debug.LogWarning("[MiniGameEditor] No splash story to take the thumbnail from");
+                return;
+            }
+            MiniGameOption splash = MiniGameEditorOptions.Find(MiniGameOptionKind.Story, splashId);
+            if (splash == null) {
+                Debug.LogWarning("[MiniGameEditor] Splash story not found: " + splashId);
+                return;
+            }
+            if (splashThumbnailButton != null) splashThumbnailButton.interactable = false;
+            MiniGameEditorOptions.LoadThumb(splash, tex => {
+                if (splashThumbnailButton != null) splashThumbnailButton.interactable = true;
+                // The splash changed while it loaded: that one is not the splash any more
+                if (config == null || config.splashStoryId != splashId) return;
+                if (tex == null) {
+                    Debug.LogWarning("[MiniGameEditor] The splash story has no thumbnail: " + splashId);
+                    return;
+                }
+                Texture2D thumb = ToThumbnail(tex);
+                if (thumb == null) return;
+                newThumb = thumb;
+                MarkChanged();
+                ShowThumbnail();
+            });
+        }
+
+        // A copy of a picture with the size of the thumbnails: cut in its center to their shape (not stretched).
+        // The picture itself is not changed (it may be the one shown in the slot)
+        static Texture2D ToThumbnail(Texture2D source) {
+            Vector2Int size = Data.Instance.charactersData.ThumbSize;
+            int width = source.width, height = source.height;
+            int cutWidth = width, cutHeight = height;
+            if (size.x > 0 && size.y > 0) {
+                float aspect = (float)size.x / size.y;
+                if ((float)width / height > aspect) cutWidth = Mathf.RoundToInt(height * aspect);
+                else cutHeight = Mathf.RoundToInt(width / aspect);
+            }
+            Texture2D cut = new Texture2D(cutWidth, cutHeight, TextureFormat.RGB24, false);
+            try {
+                cut.SetPixels(source.GetPixels((width - cutWidth) / 2, (height - cutHeight) / 2, cutWidth, cutHeight));
+            } catch (UnityException e) {
+                // A texture that can not be read from the CPU: copied through the GPU instead (stretched)
+                Debug.LogWarning("[MiniGameEditor] The thumbnail of the splash can not be read, scaled instead: " + e.Message);
+                Destroy(cut);
+                return size.x > 0 && size.y > 0 ? TextureUtils.GPUScaleTexture(source, size.x, size.y) : null;
+            }
+            cut.Apply();
+            if (size.x <= 0 || size.y <= 0 || (cutWidth == size.x && cutHeight == size.y))
+                return cut;
+            Texture2D thumb = TextureUtils.GPUScaleTexture(cut, size.x, size.y);
+            Destroy(cut);
+            return thumb;
         }
 
         Texture2D Capture() {

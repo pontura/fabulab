@@ -156,9 +156,9 @@ namespace BoardItems
             if (Data.Instance.userData.IsLogged()) {
                 CancelInvoke();
                 //LoadUserFilmMetadataFromServer();
-                LoadAllFilmMetadataFromServer();                            
+                LoadAllFilmMetadataFromServer();
         } else
-                Invoke("OnTokenUpdated", 1);
+                Invoke("OnTokenUpdated", 0.1f); // the user is set at once after the token: checked again soon
         }
 
         public void LoadAllFilmMetadataFromServer() {

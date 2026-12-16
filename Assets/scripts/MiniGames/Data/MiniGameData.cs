@@ -274,6 +274,40 @@ namespace MiniGames
         public FlyerDesign Clone() => (FlyerDesign)MemberwiseClone();
     }
 
+    // The game design of the demolition game (DemolitionMiniGame): MiniGameConfig.demolition. The main figure (a
+    // character or an object) is thrown with a slingshot at a construction made of the obstacles of the config (the
+    // blocks), built on its own from seed, with the targets (characters) on it: they have to be knocked down before
+    // the shots are over. 0 (or empty): the default of the game
+    [Serializable]
+    public class DemolitionDesign
+    {
+        // The characters to knock down: the construction has targetCount of them, taking these in turns
+        public List<MiniGameObstacle> targets = new List<MiniGameObstacle>();
+        public int targetCount;
+        // The construction: the same seed always builds the same one (another number, another construction)
+        public int seed;
+        // Floors of each tower (1 to 4)
+        public int floors;
+        public int shots;
+        // DemolitionGravity: moon, normal, heavy. Empty: normal
+        public string gravity;
+        // DemolitionBounce of the thrown figure: low, medium, high. Empty: low
+        public string bounce;
+        // What the thrown figure does while it flies, and the targets when they are knocked down (clips of
+        // CharacterAnimsManager.all). Empty: idle / they keep theirs
+        public string flyAnim;
+        public string downAnim;
+
+        public DemolitionDesign Clone() {
+            DemolitionDesign copy = (DemolitionDesign)MemberwiseClone();
+            copy.targets = new List<MiniGameObstacle>();
+            foreach (MiniGameObstacle o in targets ?? new List<MiniGameObstacle>())
+                if (o != null)
+                    copy.targets.Add(new MiniGameObstacle { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
+            return copy;
+        }
+    }
+
     // What a minigame shows, saved in minigames/{uid}/{id}. The mechanic (ex: runner) is the game that plays it
     // (MiniGame.Id): every minigame is a copy, made by a user, of one of the minigames Fabulab makes of each mechanic.
     // The fields are the ones every mechanic uses; the game design of each mechanic is in its own object (runner...),
@@ -318,9 +352,12 @@ namespace MiniGames
         public PuzzleDesign puzzle;
         public PeekabooDesign peekaboo;
         public FlyerDesign flyer;
+        public DemolitionDesign demolition;
 
         // The characters and objects of the designs of the mechanics (besides the obstacles)
         IEnumerable<MiniGameObstacle> DesignFigures() {
+            if (demolition?.targets != null)
+                foreach (MiniGameObstacle o in demolition.targets) if (o != null) yield return o;
             if (falling?.goods != null)
                 foreach (MiniGameObstacle o in falling.goods) if (o != null) yield return o;
             if (peekaboo?.goods != null)
@@ -449,6 +486,7 @@ namespace MiniGames
             copy.puzzle = puzzle?.Clone();
             copy.peekaboo = peekaboo?.Clone();
             copy.flyer = flyer?.Clone();
+            copy.demolition = demolition?.Clone();
             return copy;
         }
 
@@ -466,6 +504,10 @@ namespace MiniGames
             if (peekaboo != null) {
                 peekaboo.goods ??= new List<MiniGameObstacle>();
                 peekaboo.goods.RemoveAll(o => o == null || (string.IsNullOrEmpty(o.characterId) && string.IsNullOrEmpty(o.objectId)));
+            }
+            if (demolition != null) {
+                demolition.targets ??= new List<MiniGameObstacle>();
+                demolition.targets.RemoveAll(o => o == null || string.IsNullOrEmpty(o.characterId));
             }
             if (puzzle?.figure != null && string.IsNullOrEmpty(puzzle.figure.characterId) && string.IsNullOrEmpty(puzzle.figure.objectId))
                 puzzle.figure = null;

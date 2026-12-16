@@ -42,6 +42,10 @@ namespace MiniGames
         public const int PerTenthFlown = 1;
         // Each grabbable of a bonus zone (flyer): there are many
         public const int BonusGrabbable = 10;
+        // Knocking down a character (demolition), a block falling, and each shot left when all of them are down
+        public const int TargetDown = 100;
+        public const int BlockDown = 10;
+        public const int ShotLeft = 200;
 
         public static int PairFound(float seconds, int mistakes)
         {

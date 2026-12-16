@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using BoardItems.BoardData;
 using MiniGames;
 using MiniGames.Editing;
@@ -72,7 +73,7 @@ namespace WebEditor
                 return;
             }
 #endif
-            Debug.Log("[WebEditor] Start type=" + (typeParam ?? "(none)") + " url=" + Application.absoluteURL);
+            Debug.Log("[WebEditor] Start type=" + (typeParam ?? "(none)") + " at " + Elapsed + " url=" + Application.absoluteURL);
             if (string.IsNullOrEmpty(typeParam)) {
                 type = defaultType;
                 id = defaultId;
@@ -88,9 +89,21 @@ namespace WebEditor
                 }
             }
 
+            // Only the story editor, the story games and the minigame editor (its cutscenes are stories) use the
+            // stories: the others do not wait for all of them to load before opening
+            UIManager.HomeNeedsStories = type == WorkType.story || type == WorkType.storygame || type == WorkType.minigame;
+
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
             WebEditorBridge.Notify("loading", Payload());
+        }
+
+        // Seconds since Unity started, for the log of how long each step takes
+        static string Elapsed => Time.realtimeSinceStartup.ToString("0.00") + "s";
+
+        void NotifyOpened() {
+            Debug.Log("[WebEditor] Opened " + type + " at " + Elapsed);
+            WebEditorBridge.Notify("opened", Payload());
         }
 
         // Not an editor: the minigames take over (their own messages to the page, WebMiniGamesBridge)
@@ -118,6 +131,7 @@ namespace WebEditor
                 return;
             if (!opened) {
                 opened = true;
+                Debug.Log("[WebEditor] Home shown at " + Elapsed);
                 // The other listeners of this event are still showing the home
                 StartCoroutine(OpenNextFrame());
             } else {
@@ -173,14 +187,28 @@ namespace WebEditor
             // The home does not wait for the objects of the users: an object or background to edit needs them
             if (!string.IsNullOrEmpty(id) && (type == WorkType.@object || type == WorkType.background))
                 yield return new WaitUntil(() => Data.Instance.sObjectsData.MetadataLoaded);
-            // A character of another user is found in the metadata of all the characters
-            if (!string.IsNullOrEmpty(id) && type == WorkType.character && Data.Instance.charactersData.GetUserCharacter(id) == null)
+            // A character of another user is found in the metadata of all the characters. One of the user also needs
+            // its content, loaded after the metadata (the home may be shown before: it does not wait for the stories):
+            // without it, it would open as of another user and be saved as a copy
+            if (!string.IsNullOrEmpty(id) && type == WorkType.character && Data.Instance.charactersData.GetUserCharacter(id) == null) {
                 yield return new WaitUntil(() => Data.Instance.charactersData.MetadataLoaded);
+                if (Data.Instance.charactersData.IsMyCharacter(id))
+                    yield return WaitForUserCharacter(id);
+            }
             if (string.IsNullOrEmpty(id))
                 Create();
             else if (!Edit())
                 yield break;
-            WebEditorBridge.Notify("opened", Payload());
+            NotifyOpened();
+        }
+
+        // Until the content of that character of the user is loaded (at most MaxDataWait seconds)
+        IEnumerator WaitForUserCharacter(string characterId) {
+            float waited = 0;
+            while (Data.Instance.charactersData.GetUserCharacter(characterId) == null && waited < MaxDataWait) {
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
         }
 
         // Same entry points as the buttons of the app (with the onboarding videos skipped)
@@ -242,7 +270,7 @@ namespace WebEditor
             }
             editor.Open(id, found => {
                 if (found) {
-                    WebEditorBridge.Notify("opened", Payload());
+                    NotifyOpened();
                     return;
                 }
                 // The id of a mechanic (ex: fallingassets): its original of Fabulab
@@ -254,7 +282,7 @@ namespace WebEditor
                     }
                     editor.Open(official.id, foundOfficial => {
                         if (foundOfficial)
-                            WebEditorBridge.Notify("opened", Payload());
+                            NotifyOpened();
                         else
                             Fail("Minigame not found: " + official.id);
                     });
@@ -302,12 +330,76 @@ namespace WebEditor
             yield return null;
             StoryMakerEvents.EnableStoryEdition(games.IsEditing());
             StoryMakerEvents.EnableInputManager(games.IsEditing());
-            WebEditorBridge.Notify("opened", Payload());
+            NotifyOpened();
         }
 
-        // Seconds the character is given to show its parts before the photo (CharacterEdition waits 1 more, zoomed to
-        // the head)
-        const float PhotoSettleSeconds = 1.5f;
+        // Waiting for a character to be drawn: at least MinSettle (CharacterEdition sets its preview 0.1 s after it is
+        // shown), until its parts stop changing for StableSettle, and at most MaxSettle
+        const float MinSettle = 0.2f, StableSettle = 0.25f, MaxSettle = 4f;
+
+        // Until the character of the board shows all its parts (they arrive one by one: the same count for a while)
+        IEnumerator WaitForCharacterParts() {
+            float waited = 0, stable = 0;
+            int last = -1;
+            while (waited < MaxSettle) {
+                int parts = CountCharacterParts();
+                stable = parts > 0 && parts == last ? stable + Time.unscaledDeltaTime : 0;
+                last = parts;
+                if (waited >= MinSettle && stable >= StableSettle)
+                    break;
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            Debug.Log("[WebEditor] Character drawn (" + last + " parts) in " + waited.ToString("0.00") + "s, at " + Elapsed);
+        }
+
+        // Waiting for the animation that puts the parts together (Items.Cascade: one after the other they come up and
+        // turn to their place): until no part moved for StableSettle, at most AssembleMax
+        const float AssembleMax = 6f;
+        // Seconds the face takes to show a new expression before the photo
+        const float ExpressionSettle = 0.4f;
+
+        IEnumerator WaitForCharacterAssembled() {
+            float waited = 0, still = 0;
+            Dictionary<BoardItems.ItemInScene, Vector3> last = new Dictionary<BoardItems.ItemInScene, Vector3>();
+            while (waited < AssembleMax) {
+                bool moved = false;
+                BoardItems.Characters.CharacterManager character = UIManager.Instance.boardUI.characterManager;
+                BoardItems.ItemInScene[] items = character != null
+                    ? character.GetComponentsInChildren<BoardItems.ItemInScene>()
+                    : new BoardItems.ItemInScene[0];
+                if (items.Length != last.Count)
+                    moved = true;
+                foreach (BoardItems.ItemInScene item in items) {
+                    // Position and turn (z) of the part in its body part
+                    Transform t = item.transform;
+                    Vector3 pose = new Vector3(t.localPosition.x, t.localPosition.y, t.localEulerAngles.z);
+                    if (!last.TryGetValue(item, out Vector3 before) || (pose - before).sqrMagnitude > 0.000001f)
+                        moved = true;
+                    last[item] = pose;
+                }
+                still = moved || items.Length == 0 ? 0 : still + Time.unscaledDeltaTime;
+                if (still >= StableSettle)
+                    break;
+                yield return null;
+                waited += Time.unscaledDeltaTime;
+            }
+            Debug.Log("[WebEditor] Character assembled in " + waited.ToString("0.00") + "s, at " + Elapsed);
+        }
+
+        // The parts of the board character with their picture
+        static int CountCharacterParts() {
+            BoardItems.Characters.CharacterManager character = UIManager.Instance.boardUI.characterManager;
+            if (character == null)
+                return 0;
+            int count = 0;
+            foreach (BoardItems.ItemInScene item in character.GetComponentsInChildren<BoardItems.ItemInScene>()) {
+                SpriteRenderer r = item.GetComponentInChildren<SpriteRenderer>();
+                if (r != null && r.sprite != null)
+                    count++;
+            }
+            return count;
+        }
 
         // ?type=profilephoto&id=<character id>: opens the character as the app does and presses its picture button
         // (CharacterEdition.SaveProfilePic). Once uploaded and saved, the page is told "closed"
@@ -342,7 +434,11 @@ namespace WebEditor
             Data.Instance.charactersData.Game = false;
             UIManager.Instance.OpenOthersInEdition = false;
             UIManager.Instance.LoadWork(BoardUI.editingTypes.CHARACTER, id);
-            yield return new WaitForSecondsRealtime(PhotoSettleSeconds);
+            yield return WaitForCharacterParts();
+            // The photo once its parts are put together, with an expression at random: every photo is different
+            yield return WaitForCharacterAssembled();
+            PlayRandomExpression();
+            yield return new WaitForSecondsRealtime(ExpressionSettle);
 
             bool done = false;
             bool saved = false;
@@ -393,7 +489,7 @@ namespace WebEditor
             UIManager.Instance.OpenOthersInEdition = false;
             UIManager.Instance.LoadWork(BoardUI.editingTypes.CHARACTER, id);
             // Its parts are shown, and CharacterEdition sets its preview
-            yield return new WaitForSecondsRealtime(PhotoSettleSeconds);
+            yield return WaitForCharacterParts();
             // One of the user opens in edition: the view is its preview
             if (edition != null && !edition.isPreview)
                 edition.TogglePreview();
@@ -404,8 +500,10 @@ namespace WebEditor
             if (ui != null)
                 ui.enabled = false;
             Events.EditMode(false);
-            WebEditorBridge.Notify("opened", Payload());
+            NotifyOpened();
 
+            viewFrame = CharacterBounds();
+            Debug.Log("[WebEditor] Character view frame: " + (viewFrame.HasValue ? viewFrame.Value.ToString() : "none"));
             viewEffects = FindFirstObjectByType<MiniGameStage>(FindObjectsInactive.Include)?.Effects;
             if (viewEffects == null)
                 Debug.LogWarning("[WebEditor] No MiniGameStage in the scene: the taps of the character view have no particles");
@@ -426,6 +524,57 @@ namespace WebEditor
             ChangeAnimAndExpression();
         }
 
+        [Tooltip("Character view: the camera frames the character (centered, filling the screen). Off: the camera of " +
+                 "the editor, and the page makes the character bigger (a bigger iframe, cut: --view-zoom in its CSS). " +
+                 "Both at once make it too big")]
+        [SerializeField] bool fitViewCamera = false;
+        [Tooltip("Character view, with Fit View Camera: room around the character (1 = it touches the edges of the " +
+                 "screen). The animations move it, so a little more than 1")]
+        [SerializeField] float viewMargin = 1.3f;
+        [Tooltip("Character view: the character moved up (fraction of the height of the screen; negative: down). " +
+                 "0: centered")]
+        [SerializeField] float viewRaise = 0;
+
+        // The character, as it was when the view opened (null: no frame, the camera of the editor)
+        Bounds? viewFrame;
+
+        // After the animator of the zoom moves the camera every frame: the camera centered on the character, filling
+        // the screen with it (again when the size of the page changes)
+        void LateUpdate() {
+            if (!fitViewCamera || !viewing || viewFrame == null)
+                return;
+            Camera cam = UIManager.Instance.boardUI.screenshot.targetCamera;
+            if (cam == null || !cam.orthographic)
+                return;
+            Bounds b = viewFrame.Value;
+            float aspect = Mathf.Max(cam.aspect, 0.01f);
+            float size = Mathf.Max(b.extents.y, b.extents.x / aspect) * viewMargin;
+            cam.orthographicSize = Mathf.Max(size, 0.01f);
+            Vector3 center = b.center - Vector3.up * (viewRaise * 2 * cam.orthographicSize);
+            cam.transform.position = new Vector3(center.x, center.y, cam.transform.position.z);
+        }
+
+        // The box of the parts of the board character (the items put on it: head, eyes, shoes...). Not every renderer
+        // under it: the board has guides and helpers much bigger than the character. null: no part drawn
+        Bounds? CharacterBounds() {
+            BoardItems.Characters.CharacterManager character = UIManager.Instance.boardUI.characterManager;
+            if (character == null)
+                return null;
+            Bounds? all = null;
+            foreach (BoardItems.ItemInScene item in character.GetComponentsInChildren<BoardItems.ItemInScene>()) {
+                SpriteRenderer r = item.GetComponentInChildren<SpriteRenderer>();
+                if (r == null || !r.enabled || r.sprite == null || r.bounds.size == Vector3.zero)
+                    continue;
+                if (all == null) all = r.bounds;
+                else {
+                    Bounds grown = all.Value;
+                    grown.Encapsulate(r.bounds);
+                    all = grown;
+                }
+            }
+            return all;
+        }
+
         // Starts again the random animations and expressions, with a new one of each now
         void ChangeAnimAndExpression() {
             if (animCycle != null) StopCoroutine(animCycle);
@@ -434,6 +583,22 @@ namespace WebEditor
                 clip => Events.OnCharacterAnim("", clip), ViewAnimMin, ViewAnimMax, lastAnim));
             expressionCycle = StartCoroutine(PlayRandomly(Data.Instance.characterAnimsManager.emojis, e => e.clip,
                 clip => Events.OnCharacterExpression("", clip), ViewExpressionMin, ViewExpressionMax, lastExpression));
+        }
+
+        // One expression at random on the board character (not the one played last)
+        void PlayRandomExpression() {
+            var emojis = Data.Instance.characterAnimsManager.emojis;
+            if (emojis == null || emojis.Length == 0)
+                return;
+            int next = UnityEngine.Random.Range(0, emojis.Length);
+            if (emojis.Length > 1 && next == lastExpression[0])
+                next = (next + 1 + UnityEngine.Random.Range(0, emojis.Length - 1)) % emojis.Length;
+            lastExpression[0] = next;
+            AnimationClip clip = emojis[next].clip;
+            if (clip != null) {
+                Events.OnCharacterExpression("", clip.name);
+                Debug.Log("[WebEditor] Photo expression: " + clip.name);
+            }
         }
 
         // The last ones played (in a box, kept by the cycles), so a tap never plays the same again

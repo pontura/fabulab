@@ -98,7 +98,7 @@ namespace BoardItems
                 LoadSOMetadataFromServer();
             }
             else
-                Invoke("OnTokenUpdated", 1);
+                Invoke("OnTokenUpdated", 0.1f); // the user is set at once after the token: checked again soon
         }
         // Others' objects can only be loaded once the metadata is here (it says who owns each object)
         public bool MetadataLoaded { get; private set; }

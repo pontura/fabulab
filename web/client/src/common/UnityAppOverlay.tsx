@@ -25,8 +25,9 @@ interface Props {
   onClose: () => void
   // full: the whole window, left with the back button of the app once open (the editor).
   // player: like the story player, a square frame with a close button always shown (the minigames)
-  layout?: 'full' | 'player'
-  // player only: shown next to the frame (ex: the name and creators of the minigame)
+  // card: the build in the top 2/3 of a column and info under it, with a close button always shown (the character view)
+  layout?: 'full' | 'player' | 'card'
+  // player and card only: shown next to / under the frame (ex: the name and creators of the minigame)
   info?: ReactNode
   // Every message of the build (also the ones handled here), with its payload
   onMessage?: (event: string, payload: unknown) => void
@@ -54,7 +55,7 @@ export function UnityAppOverlay({
 }: Props) {
   const isPlayer = layout === 'player'
   // The page offers the way out (else the app does, with its back button)
-  const pageCloses = isPlayer || closable
+  const pageCloses = isPlayer || closable || layout === 'card'
   const iframe = useRef<HTMLIFrameElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const [src, setSrc] = useState<string | null>(null)
@@ -63,6 +64,8 @@ export function UnityAppOverlay({
   const [step, setStep] = useState<string | null>(null)
   // The app already told its own step: the generic ones of the template must not replace it
   const appStepShown = useRef(false)
+  // When it was asked to open (performance.now), for the log of how long it takes
+  const openedAt = useRef(0)
   const open = url !== null
 
   useEffect(() => {
@@ -78,20 +81,24 @@ export function UnityAppOverlay({
       return
     }
     let current = true
-    setStatus('checking')
     setStep(null)
     appStepShown.current = false
+    openedAt.current = performance.now()
+    // Unity starts loading at once; that the build exists is checked at the same time (not before: one request less
+    // to wait for). Missing, its status covers the frame
+    window.fabulabHostSession = {
+      refreshToken: user.refreshToken,
+      uid: user.uid,
+      email: user.email,
+      anonymous: user.isAnonymous,
+    }
+    setStatus('loading')
+    setSrc(url)
     isUnityBuild(url).then((built) => {
-      if (!current) return
-      if (!built) return setStatus('missing')
-      window.fabulabHostSession = {
-        refreshToken: user.refreshToken,
-        uid: user.uid,
-        email: user.email,
-        anonymous: user.isAnonymous,
+      if (current && !built) {
+        setSrc(null)
+        setStatus('missing')
       }
-      setStatus('loading')
-      setSrc(url)
     })
     return () => {
       current = false
@@ -112,6 +119,7 @@ export function UnityAppOverlay({
             break
           case 'ready':
             // Unity started: now the app loads the data of the user
+            console.info(`${label}: Unity started in ${seconds(openedAt.current)}`)
             if (!appStepShown.current) setStep('Abriendo…')
             break
           case 'error':
@@ -131,6 +139,7 @@ export function UnityAppOverlay({
           }
           break
         case 'opened':
+          console.info(`${label}: opened in ${seconds(openedAt.current)}`)
           setStatus('ready')
           break
         case 'closed':
@@ -166,46 +175,77 @@ export function UnityAppOverlay({
 
   if (!open) return null
 
-  return (
-    <div className={isPlayer ? 'player-overlay is-open' : 'editor-overlay'} role="dialog" aria-modal="true" aria-label={label}>
+  const frame = (
+    <>
       {src && (
         <iframe
           ref={iframe}
-          className={isPlayer ? 'player-frame' : 'editor-frame'}
+          className={isPlayer ? 'player-frame' : layout === 'card' ? 'card-overlay-iframe' : 'editor-frame'}
           src={src}
           title={label}
           allow="autoplay; fullscreen"
         />
       )}
+      {status !== 'ready' || hidden ? statusView() : null}
+    </>
+  )
 
-      {(status !== 'ready' || hidden) && (
-        <div className="player-status">
-          {status === 'missing' && <p>{texts.missing}</p>}
-          {status === 'error' && <p>{texts.error}</p>}
-          {status === 'signedOut' && <p>{texts.signedOut}</p>}
-          {(status === 'checking' || status === 'loading' || status === 'ready') && (
-            <div className="loading-steps">
-              <div className="spinner" aria-label="Cargando" />
-              {step && (
-                <p className="loading-step" aria-live="polite">
-                  {step}
-                </p>
-              )}
-            </div>
-          )}
+  function statusView() {
+    return (
+      <div className="player-status">
+        {status === 'missing' && <p>{texts.missing}</p>}
+        {status === 'error' && <p>{texts.error}</p>}
+        {status === 'signedOut' && <p>{texts.signedOut}</p>}
+        {(status === 'checking' || status === 'loading' || status === 'ready') && (
+          <div className="loading-steps">
+            <div className="spinner" aria-label="Cargando" />
+            {step && (
+              <p className="loading-step" aria-live="polite">
+                {step}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
+
+  const closeView = (
+    <button ref={closeButton} type="button" className="player-close" onClick={onClose} aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+      </svg>
+    </button>
+  )
+
+  // card: the build in the top 2/3 of a column (the whole width in portrait, narrower than tall in landscape), and
+  // info in the third under it
+  if (layout === 'card')
+    return (
+      <div
+        className="card-overlay"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        // Landscape: a click around the column closes it
+        onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      >
+        <div className="card-overlay-box">
+          <div className="card-overlay-frame">{frame}</div>
+          <div className="card-overlay-info">{info}</div>
+          {closeView}
         </div>
-      )}
+      </div>
+    )
+
+  return (
+    <div className={isPlayer ? 'player-overlay is-open' : 'editor-overlay'} role="dialog" aria-modal="true" aria-label={label}>
+      {frame}
 
       {isPlayer && info}
 
       {/* full: once open, it is left with the back button of the app (it asks before losing changes) */}
-      {(pageCloses || status !== 'ready' || hidden) && (
-        <button ref={closeButton} type="button" className="player-close" onClick={onClose} aria-label="Cerrar">
-          <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
-          </svg>
-        </button>
-      )}
+      {(pageCloses || status !== 'ready' || hidden) && closeView}
     </div>
   )
 }
@@ -217,6 +257,11 @@ interface LoadingPayload {
   progress?: number
   loaded?: number
   total?: number
+}
+
+// Seconds since a performance.now() time, for the logs ("2.35s")
+function seconds(since: number): string {
+  return `${((performance.now() - since) / 1000).toFixed(2)}s`
 }
 
 function megabytes(bytes: number) {

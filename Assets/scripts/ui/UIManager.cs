@@ -134,6 +134,13 @@ namespace UI
             homeShownAfterLoad = false;
         }
 
+        // False when what is opened needs neither the stories nor the story games (ex: the web editor opening a
+        // character): the home is shown without waiting for them (they keep loading)
+        public static bool HomeNeedsStories = true;
+
+        // Seconds between the checks of the data still loading
+        const float InitRetrySeconds = 0.1f;
+
         public void Init() {
             print("uimanager init");
             // One pending retry at most, whoever called
@@ -141,8 +148,7 @@ namespace UI
 
             if (
                 Data.Instance.userData.UserDataLoadedDone &&
-                Data.Instance.gamesManager.done &&
-                Data.Instance.scenesData.ScenesDataLoadedDone) {
+                (!HomeNeedsStories || (Data.Instance.gamesManager.done && Data.Instance.scenesData.ScenesDataLoadedDone))) {
                 if (homeShownAfterLoad)
                     return;
                 homeShownAfterLoad = true;
@@ -152,7 +158,7 @@ namespace UI
                 Debug.Log("# User Likes Count: " + Data.Instance.userData.userDataInDatabase.likes.Count);
                 Home();
             } else
-                Invoke(nameof(Init), 1);
+                Invoke(nameof(Init), InitRetrySeconds);
         }
 
         private void OnUserDone(CacheData.UserData uData, Texture2D tex) {
