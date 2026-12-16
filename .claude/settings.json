@@ -20,5 +20,20 @@
       "Bash(npx tsc -b --noEmit)",
       "Bash(npx tsc --noEmit -p tsconfig.json)"
     ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/check.sh\"",
+            "timeout": 300,
+            "statusMessage": "Chequeando que compile..."
+          }
+        ]
+      }
+    ]
   }
 }
