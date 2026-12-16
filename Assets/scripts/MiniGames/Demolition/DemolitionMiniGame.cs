@@ -43,6 +43,10 @@ namespace MiniGames.Demolition
         [SerializeField] List<MiniGameObstacle> targets = new List<MiniGameObstacle>();
         [Tooltip("Minigame editor: slots of targets and of blocks")]
         [SerializeField] int editorSlots = 4;
+        [Tooltip("The fixed object: it never moves, always between the slingshot and the construction. Empty: a plain pillar")]
+        [SerializeField] string fixedObjectId;
+        [Tooltip("What floats in the sky, on the way to the construction: touching it gives points. Empty: none")]
+        [SerializeField] string grabbableObjectId;
 
         [Header("Game design (defaults: a config with 0 uses these)")]
         [Tooltip("Characters in the construction (the targets in turns)")]
@@ -60,19 +64,37 @@ namespace MiniGames.Demolition
         [SerializeField] string flyAnim;
         [Tooltip("What a target does when it is knocked down. Empty: it keeps its animation")]
         [SerializeField] string downAnim;
+        [Tooltip("Size of the fixed object, times the one of a block")]
+        [SerializeField] float fixedScale = 2f;
+        [Tooltip("Grabbables in the sky (0 to 30)")]
+        [SerializeField] int skyGrabbables = 12;
 
-        [Header("Layout (local units of the stage: the view goes from -CameraSize to CameraSize)")]
+        [Header("Layout (local units of the stage: the field goes from -CameraSize to Field Right)")]
+        [Tooltip("Right edge of the field. Twice the view (3 * CameraSize): the slingshot on the left, the construction on the right")]
+        [SerializeField] float fieldRight = 15f;
         [SerializeField] float groundY = -3.6f;
         [SerializeField] float groundDepth = 1.6f;
         [SerializeField] Color groundColor = new Color(0.42f, 0.32f, 0.22f);
-        [Tooltip("Where the thrown figure waits, between the prongs of the slingshot")]
-        [SerializeField] Vector2 slingshotAnchor = new Vector2(-3.4f, -1.9f);
+        [Tooltip("Where the thrown figure waits, between the prongs of the slingshot. Away from the left edge, so it can be pulled left")]
+        [SerializeField] Vector2 slingshotAnchor = new Vector2(-2.6f, -1.9f);
         [SerializeField] Color slingshotColor = new Color(0.55f, 0.33f, 0.16f);
         [SerializeField] Color bandColor = new Color(0.3f, 0.14f, 0.08f);
         [Tooltip("The construction is built between these X, up to Construction Top")]
-        [SerializeField] float constructionLeft = -1.3f;
-        [SerializeField] float constructionRight = 4.6f;
+        [SerializeField] float constructionLeft = 6.5f;
+        [SerializeField] float constructionRight = 14.3f;
         [SerializeField] float constructionTop = 3.2f;
+        [Tooltip("Copies of each chosen block in the construction")]
+        [SerializeField] int blocksPerType = 4;
+        [Tooltip("Room between the piles (the least, and at most this much more at random)")]
+        [SerializeField] float pileGap = 1.1f;
+        [SerializeField] float pileGapRandom = 0.8f;
+        [Tooltip("Of every 3 characters, this many stand on the ground (the rest on the piles)")]
+        [Range(0, 3)] [SerializeField] int onGroundOfThree = 1;
+        [SerializeField] Color placeholderFixedColor = new Color(0.55f, 0.55f, 0.6f);
+        [Tooltip("Size of a grabbable in the sky (times the scale of the object)")]
+        [SerializeField] float skyGrabbableSize = 0.55f;
+        [Tooltip("The lowest a grabbable floats, over the ground")]
+        [SerializeField] float skyLowest = 2.6f;
         [Tooltip("The longest side of a block (times the scale of the object)")]
         [SerializeField] float blockLength = 1.5f;
         [Tooltip("Height of the targets (times the scale of the characters)")]
@@ -80,8 +102,8 @@ namespace MiniGames.Demolition
         [Tooltip("Size of the thrown figure (times the scale of the main one)")]
         [SerializeField] float projectileSize = 0.8f;
         [Tooltip("At most these blocks (WebGL: every block is a body of the physics)")]
-        [SerializeField] int maxBlocks = 22;
-        [SerializeField] int maxTowers = 3;
+        [SerializeField] int maxBlocks = 24;
+        [SerializeField] int maxTowers = 5;
         [Tooltip("The targets look at the slingshot")]
         [SerializeField] bool targetsFaceLeft = true;
         [SerializeField] Color placeholderBlockColor = new Color(0.8f, 0.6f, 0.35f);
@@ -93,9 +115,13 @@ namespace MiniGames.Demolition
         [Tooltip("How far back the figure can be pulled")]
         [SerializeField] float maxPull = 1.6f;
         [Tooltip("Speed of a full pull (world units per second, with the normal gravity)")]
-        [SerializeField] float launchSpeed = 13;
+        [SerializeField] float launchSpeed = 15;
+        [Tooltip("How much the invisible walls at the edges of the field bounce (0 to 1)")]
+        [SerializeField] float wallBounce = 0.6f;
         [Tooltip("A hit this fast (relative speed) knocks a target down")]
         [SerializeField] float knockSpeed = 4.5f;
+        [Tooltip("Blinks per second of a knocked down character, until it goes away before the next shot")]
+        [SerializeField] float blinkSpeed = 6f;
         [Tooltip("A target leaning more than this (degrees) is down")]
         [SerializeField] float fallenAngle = 55;
         [Tooltip("Seconds a shot lasts at most")]
@@ -107,6 +133,18 @@ namespace MiniGames.Demolition
         [Tooltip("Dots of the trajectory shown while aiming (a short part of it)")]
         [SerializeField] int previewDots = 9;
         [SerializeField] float previewStep = 0.06f;
+
+        [Header("Camera (the view is the one of the other minigames: it pans, never zooms)")]
+        [Tooltip("How much the background follows the camera: 0 = it doesn't move with the field, 1 = stuck to the camera. Lower: deeper")]
+        [SerializeField] float parallaxFactor = 0.5f;
+        [Tooltip("Seconds it shows the construction (the right of the field) before panning to the slingshot")]
+        [SerializeField] float introTime = 1.3f;
+        [Tooltip("How fast it pans back to the slingshot (seconds, smoothed)")]
+        [SerializeField] float panTime = 0.8f;
+        [Tooltip("Inertia while it follows the thrown figure (seconds, smoothed): more is lazier")]
+        [SerializeField] float followTime = 0.45f;
+        [Tooltip("Extra room around the thrown figure where a press grabs it to aim (local units)")]
+        [SerializeField] float grabMargin = 0.35f;
 
         bool defaultsKept;
         DemolitionDesign defaults;
@@ -128,9 +166,14 @@ namespace MiniGames.Demolition
                 gravity = gravity,
                 bounce = bounce,
                 flyAnim = flyAnim,
-                downAnim = downAnim
+                downAnim = downAnim,
+                fixedScale = fixedScale,
+                skyGrabbables = skyGrabbables
             };
         }
+
+        static float ClampFixedScale(float s) => Mathf.Clamp(s, 0.5f, 4f);
+        static int ClampSkyGrabbables(int n) => Mathf.Clamp(n, 0, 30);
 
         static DemolitionDesign Design(MiniGameConfig config)
         {
@@ -164,6 +207,8 @@ namespace MiniGames.Demolition
                     id => SetFigure(d.targets, index, id, false), clearable: true);
             }
             DescribeObjects(parts, "Bloque", config.obstacles, editorSlots);
+            parts.Object("Objeto Fijo", () => d.fixedObjectId, id => d.fixedObjectId = id);
+            parts.Object("Para agarrar en el cielo", () => config.grabbableObjectId, id => config.grabbableObjectId = id);
         }
 
         public override void FillDefaults(MiniGameConfig config)
@@ -177,6 +222,8 @@ namespace MiniGames.Demolition
             d.shots = ClampShots(d.shots <= 0 ? defaults.shots : d.shots);
             if (string.IsNullOrEmpty(d.gravity)) d.gravity = defaults.gravity;
             if (string.IsNullOrEmpty(d.bounce)) d.bounce = defaults.bounce;
+            d.fixedScale = ClampFixedScale(d.fixedScale <= 0 ? defaults.fixedScale : d.fixedScale);
+            d.skyGrabbables = ClampSkyGrabbables(d.skyGrabbables <= 0 ? defaults.skyGrabbables : d.skyGrabbables);
         }
 
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
@@ -187,6 +234,10 @@ namespace MiniGames.Demolition
             settings.Number("Tiros", () => d.shots, v => d.shots = ClampShots(Mathf.RoundToInt(v)));
             settings.Number("Personajes para derribar (1 a 6)", () => d.targetCount,
                 v => d.targetCount = ClampTargets(Mathf.RoundToInt(v)));
+            settings.Number("Tamaño del objeto fijo (0.5 a 4)", () => d.fixedScale > 0 ? d.fixedScale : fixedScale,
+                v => d.fixedScale = ClampFixedScale(v));
+            settings.Number("Objetos para agarrar en el cielo (1 a 30)", () => d.skyGrabbables > 0 ? d.skyGrabbables : skyGrabbables,
+                v => d.skyGrabbables = Mathf.Max(1, ClampSkyGrabbables(Mathf.RoundToInt(v))));
             string[] floorCounts = { "1", "2", "3", "4" };
             settings.Choice("Pisos de las torres", floorCounts, floorCounts,
                 () => ClampFloors(d.floors > 0 ? d.floors : floors).ToString(),
@@ -215,6 +266,10 @@ namespace MiniGames.Demolition
             bounce = string.IsNullOrEmpty(d.bounce) ? defaults.bounce : d.bounce;
             flyAnim = d.flyAnim;
             downAnim = d.downAnim;
+            fixedObjectId = d.fixedObjectId;
+            fixedScale = ClampFixedScale(d.fixedScale > 0 ? d.fixedScale : defaults.fixedScale);
+            skyGrabbables = ClampSkyGrabbables(d.skyGrabbables > 0 ? d.skyGrabbables : defaults.skyGrabbables);
+            grabbableObjectId = config.grabbableObjectId;
             targets = CopyFigures(d.targets);
             targets.RemoveAll(o => o.IsObject);
             blocks = CopyFigures(config.obstacles);
@@ -247,8 +302,12 @@ namespace MiniGames.Demolition
                 gravity = gravity,
                 bounce = bounce,
                 flyAnim = flyAnim,
-                downAnim = downAnim
+                downAnim = downAnim,
+                fixedObjectId = fixedObjectId,
+                fixedScale = fixedScale,
+                skyGrabbables = skyGrabbables
             };
+            config.grabbableObjectId = grabbableObjectId;
             config.obstacles = CopyFigures(blocks);
             config.Normalize();
             return config;
@@ -275,6 +334,8 @@ namespace MiniGames.Demolition
             public Vector2 size;
             public DemolitionBody body;
             public bool down;
+            public bool removed; // down and already gone (before the next shot)
+            public Vector3 drawnScale; // of its pivot when it went down (it blinks from it)
         }
 
         // Where a target can stand: on a tower, inside an arch, or on the ground between towers
@@ -283,6 +344,16 @@ namespace MiniGames.Demolition
             public Vector2 bottom;
             public float width;
             public float height;
+            public bool ground; // on the ground (between the piles or beside them); else on a pile or inside an arch
+        }
+
+        // Something to grab in the sky: touched by the thrown figure, it gives points and goes away
+        class SkyGrabbable
+        {
+            public Transform transform;
+            public Vector2 position;
+            public float radius;
+            public float phase; // of its floating
         }
 
         // A block of the plan: where it goes and whether it is turned 90 degrees
@@ -297,11 +368,15 @@ namespace MiniGames.Demolition
         readonly List<Target> targetList = new List<Target>();
         readonly List<SpriteRenderer> shotIcons = new List<SpriteRenderer>();
         readonly List<SpriteRenderer> previewDotList = new List<SpriteRenderer>();
+        readonly List<SkyGrabbable> skyList = new List<SkyGrabbable>();
+        readonly List<MiniGameFigure> skyFigures = new List<MiniGameFigure>();
+        MiniGameFigure fixedFigure;
+        float projectileRadius;
         MiniGameFigure projectile;
         DemolitionBody projectileBody;
         SpriteRenderer backBand, frontBand;
         Vector2 backTip, frontTip;
-        PhysicsMaterial2D blockMaterial, targetMaterial, projectileMaterial, groundMaterial;
+        PhysicsMaterial2D blockMaterial, targetMaterial, projectileMaterial, groundMaterial, wallMaterial;
         Coroutine buildRoutine;
         Phase phase;
         int shotsLeft;
@@ -313,8 +388,25 @@ namespace MiniGames.Demolition
         float settleTime;
         float endTimer;
         int knockedThisShot;
+        // The camera: where it is (local units of Content), smoothed with some inertia. It only pans: the view is
+        // always the normal one, so the field (wider than it) is partly out of the view
+        Vector2 viewCenter, viewVelocity;
+        // Where it rests while aiming: the slingshot, or where the player dragged the scene
+        Vector2 restCenter;
+        float introLeft;
+        // Dragging the scene (a press that doesn't start on the thrown figure): the point of the stage under the finger
+        bool panning;
+        Vector2 panGrab;
+        float grabRadius;
+        // What stays still on the screen while the camera moves (the shots left)
+        Transform onScreen;
+        // The background, repeated side by side: it moves slower than the camera
+        Transform parallax;
 
         float GravityScale => DemolitionGravity.Scale(gravity);
+        float FieldLeft => -stage.CameraSize;
+        // The bottom of every view: a bit of ground under the construction
+        float ViewBottom => groundY - groundDepth * 0.6f;
 
         public override void Play()
         {
@@ -326,22 +418,34 @@ namespace MiniGames.Demolition
             targetList.Clear();
             shotIcons.Clear();
             previewDotList.Clear();
+            skyList.Clear();
+            skyFigures.Clear();
+            fixedFigure = null;
             projectile = null;
             projectileBody = null;
             dragging = false;
 
-            background.Vertical = true;
-            background.StartBackgroundId = null;
-            background.EndBackgroundId = null;
-            background.Init(stage);
+            // What stays put on the screen (the shots left)
+            onScreen = new GameObject("OnScreen").transform;
+            onScreen.SetParent(stage.Content, false);
+            CreateParallax();
 
             CreateMaterials();
             CreateGround();
+            CreateWalls();
             CreateSlingshot();
             shotsLeft = ClampShots(shots);
             CreateShotIcons();
             bonus = 0;
             ResetScore();
+
+            // It starts on the construction (the right of the field), and pans to the slingshot once it is built
+            viewCenter = ConstructionCenter;
+            restCenter = SlingshotCenter;
+            viewVelocity = Vector2.zero;
+            introLeft = introTime;
+            panning = false;
+            ApplyView();
             phase = Phase.Loading;
             IsPlaying = true;
             if (isActiveAndEnabled)
@@ -353,6 +457,7 @@ namespace MiniGames.Demolition
             base.Stop();
             StopBuilding();
             dragging = false;
+            panning = false;
             ShowPreview(false);
         }
 
@@ -362,24 +467,78 @@ namespace MiniGames.Demolition
             buildRoutine = null;
         }
 
+        // The background (made for one view) is repeated side by side, as many times as the camera needs, in a layer
+        // that moves slower than the camera: the parallax
+        void CreateParallax()
+        {
+            parallax = new GameObject("Parallax").transform;
+            parallax.SetParent(stage.Content, false);
+            background.Vertical = true;
+            background.StartBackgroundId = null;
+            background.EndBackgroundId = null;
+            float travel = Mathf.Max(0, (fieldRight - stage.CameraSize) - (FieldLeft + stage.CameraSize));
+            int copies = Mathf.Max(1, Mathf.CeilToInt(travel * (1 - ParallaxFactor) / ParallaxSpacing - 0.001f) + 1);
+            for (int i = 0; i < copies; i++) {
+                // Each Init makes a new copy in Content (the stage clears them all with the rest): moved to the layer
+                HashSet<Transform> before = new HashSet<Transform>();
+                foreach (Transform child in stage.Content) before.Add(child);
+                background.Init(stage);
+                List<Transform> added = new List<Transform>();
+                foreach (Transform child in stage.Content)
+                    if (!before.Contains(child)) added.Add(child);
+                foreach (Transform child in added) {
+                    child.SetParent(parallax, false);
+                    child.localPosition += new Vector3(i * ParallaxSpacing, 0, 0);
+                }
+            }
+        }
+
+        float ParallaxFactor => Mathf.Clamp01(parallaxFactor);
+        // One background is fitted to the width of the view
+        float ParallaxSpacing => stage.CameraSize * 2;
+
         void CreateMaterials()
         {
             blockMaterial ??= new PhysicsMaterial2D("DemolitionBlock") { friction = 0.7f, bounciness = 0.05f };
             targetMaterial ??= new PhysicsMaterial2D("DemolitionTarget") { friction = 0.6f, bounciness = 0.1f };
             groundMaterial ??= new PhysicsMaterial2D("DemolitionGround") { friction = 0.8f, bounciness = 0 };
+            wallMaterial ??= new PhysicsMaterial2D("DemolitionWall") { friction = 0.2f };
+            wallMaterial.bounciness = Mathf.Clamp01(wallBounce);
             projectileMaterial ??= new PhysicsMaterial2D("DemolitionProjectile") { friction = 0.5f };
             projectileMaterial.bounciness = DemolitionBounce.Value(bounce);
         }
 
         void CreateGround()
         {
-            float width = stage.CameraSize * 2 + 0.4f;
+            // The whole field, and more on both sides (the widest view never shows its ends)
+            float width = fieldRight - FieldLeft + 4;
             SpriteRenderer sr = stage.CreatePlaceholder("Ground", groundColor,
-                new Vector3(0, groundY - groundDepth * 0.5f, 0), new Vector3(width, groundDepth, 1));
+                new Vector3((FieldLeft + fieldRight) * 0.5f, groundY - groundDepth * 0.5f, 0), new Vector3(width, groundDepth, 1));
             sr.sortingOrder = sortingOrder - 5;
             BoxCollider2D box = sr.gameObject.AddComponent<BoxCollider2D>();
             box.size = Vector2.one; // the sprite is 1 x 1, scaled
             box.sharedMaterial = groundMaterial;
+        }
+
+        // Invisible walls at both edges of the field: the thrown figure and everything it hits bounce back in
+        void CreateWalls()
+        {
+            CreateWall("WallLeft", FieldLeft - WallThickness * 0.5f);
+            CreateWall("WallRight", fieldRight + WallThickness * 0.5f);
+        }
+
+        const float WallThickness = 1;
+
+        void CreateWall(string name, float x)
+        {
+            // Tall enough that nothing flies over it
+            const float Height = 80;
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(stage.Content, false);
+            go.transform.localPosition = new Vector3(x, groundY - groundDepth + Height * 0.5f, 0);
+            BoxCollider2D box = go.AddComponent<BoxCollider2D>();
+            box.size = new Vector2(WallThickness, Height);
+            box.sharedMaterial = wallMaterial;
         }
 
         // A fork on a trunk, with two bands: the back one behind the figure, the front one over it
@@ -418,8 +577,9 @@ namespace MiniGames.Demolition
         void CreateShotIcons()
         {
             float half = stage.CameraSize;
+            // On the screen: in the corner of the view, wherever the camera is
             for (int i = 0; i < shotsLeft; i++)
-                shotIcons.Add(MiniGameShapes.Create(stage.Content, "Shot", MiniGameShapes.Circle,
+                shotIcons.Add(MiniGameShapes.Create(onScreen, "Shot", MiniGameShapes.Circle,
                     new Vector3(-half + 0.45f + i * 0.42f, half - 0.45f, 0), Vector2.one * 0.32f, Color.white, sortingOrder + 100));
             ShowShotIcons();
         }
@@ -438,10 +598,10 @@ namespace MiniGames.Demolition
             loading.SetParent(stage.Content, false);
             loading.localPosition = new Vector3(0, -40, 0); // out of the view while they load
 
-            // Blocks: enough of each kind for the whole construction (the unused ones are removed)
+            // Blocks: Blocks Per Type copies of each kind (the ones that don't fit in the construction are removed)
             bool placeholders = blocks.Count == 0;
             int types = placeholders ? 2 : blocks.Count;
-            int perType = Mathf.Max(3, Mathf.CeilToInt(maxBlocks / (float)types));
+            int perType = Mathf.Max(1, Mathf.Min(blocksPerType, maxBlocks / types));
             List<List<Block>> pool = new List<List<Block>>();
             List<MiniGameFigure> all = new List<MiniGameFigure>();
             for (int t = 0; t < types; t++) {
@@ -474,6 +634,21 @@ namespace MiniGames.Demolition
             projectile = MiniGameFigure.Create(stage, thrown, "Thrown", loading, placeholderProjectileColor, 1,
                 charactersScale, objectsScale, sortingOrder + 30);
             all.Add(projectile);
+            // The fixed object (a plain pillar without one)
+            fixedFigure = MiniGameFigure.Create(stage,
+                string.IsNullOrEmpty(fixedObjectId) ? null : new MiniGameObstacle { objectId = fixedObjectId },
+                "Fixed", loading, placeholderFixedColor, 1, charactersScale, objectsScale, sortingOrder);
+            if (string.IsNullOrEmpty(fixedObjectId)) fixedFigure.content.localScale = new Vector3(0.45f, 1, 1);
+            all.Add(fixedFigure);
+            // The grabbables of the sky
+            if (!string.IsNullOrEmpty(grabbableObjectId)) {
+                for (int i = 0; i < ClampSkyGrabbables(skyGrabbables); i++) {
+                    MiniGameFigure f = MiniGameFigure.Create(stage, new MiniGameObstacle { objectId = grabbableObjectId },
+                        "SkyGrabbable", loading, Color.yellow, 1, charactersScale, objectsScale, sortingOrder + 20);
+                    skyFigures.Add(f);
+                    all.Add(f);
+                }
+            }
 
             // Until every figure is drawn (the same pieces for a while), fitted to its size
             float time = 0, stable = 0;
@@ -518,6 +693,8 @@ namespace MiniGames.Demolition
                     if (b.body == null) Destroy(b.figure.pivot.gameObject);
 
             PlaceTargets(spots, plan);
+            Rect fixedRect = PlaceFixed();
+            PlaceSkyGrabbables(fixedRect, new System.Random(seed + 7));
             CreateProjectileBody();
             Destroy(loading.gameObject);
 
@@ -529,7 +706,115 @@ namespace MiniGames.Demolition
         {
             if (f == projectile) return Vector2.one * projectileSize * playerScale;
             if (targetList.Exists(t => t.figure == f)) return new Vector2(targetHeight * 2, targetHeight) * charactersScale;
+            if (f == fixedFigure) return Vector2.one * blockLength * ClampFixedScale(fixedScale) * f.configScale;
+            if (skyFigures.Contains(f)) return Vector2.one * skyGrabbableSize * f.configScale;
             return Vector2.one * blockLength * f.configScale;
+        }
+
+        // The fixed object, standing on the ground halfway between the slingshot and the construction. It never moves
+        // (a static body: things bounce on it). Returns where it is
+        Rect PlaceFixed()
+        {
+            if (fixedFigure == null) return Rect.zero;
+            Vector2 size = SizeOf(fixedFigure, BoxOf(fixedFigure));
+            float left = slingshotAnchor.x + 1.6f + size.x * 0.5f;
+            float right = constructionLeft - 0.6f - size.x * 0.5f;
+            float x = (left + right) * 0.5f;
+            Vector2 center = new Vector2(x, groundY + size.y * 0.5f);
+            DemolitionBody body = MakeBody(fixedFigure, center, 0, "Fixed");
+            body.Body.bodyType = RigidbodyType2D.Static;
+            Collider2D shape = fixedFigure.character == null && fixedFigure.key != "square"
+                ? PieceShapes(fixedFigure, body.gameObject) : null;
+            if (shape == null) {
+                BoxCollider2D box = body.gameObject.AddComponent<BoxCollider2D>();
+                box.size = size;
+                shape = box;
+            }
+            shape.sharedMaterial = blockMaterial;
+            return new Rect(center - size * 0.5f, size);
+        }
+
+        // Scattered in the sky from past the slingshot to the right end of the field, over the construction too (the
+        // same seed, the same places). Only in the sky: always above everything under it (the fixed object, the
+        // blocks, the characters), never touching anything nor too close to each other
+        void PlaceSkyGrabbables(Rect fixedRect, System.Random rng)
+        {
+            float xMin = slingshotAnchor.x + 2.2f, xMax = fieldRight - 0.6f;
+            float yMin = groundY + skyLowest, yMax = ViewY + stage.CameraSize - 0.8f;
+            List<Rect> solid = SolidRects();
+            if (fixedRect.width > 0) solid.Add(fixedRect);
+            List<Vector2> taken = new List<Vector2>();
+            foreach (MiniGameFigure f in skyFigures) {
+                Vector2 size = SizeOf(f, BoxOf(f));
+                float radius = Mathf.Max(size.x, size.y) * 0.5f;
+                float spacing = radius * 2 + 0.35f;
+                Vector2 at = Vector2.zero;
+                bool found = false;
+                for (int attempt = 0; attempt < 60 && !found; attempt++) {
+                    at = new Vector2(Mathf.Lerp(xMin, xMax, (float)rng.NextDouble()),
+                        Mathf.Lerp(yMin, Mathf.Max(yMin, yMax), (float)rng.NextDouble()));
+                    found = InTheSky(at, radius, solid) && !taken.Exists(p => Vector2.Distance(p, at) < spacing);
+                }
+                if (!found) {
+                    Destroy(f.pivot.gameObject);
+                    continue;
+                }
+                taken.Add(at);
+                f.pivot.SetParent(stage.Content, false);
+                f.pivot.localPosition = at;
+                skyList.Add(new SkyGrabbable {
+                    transform = f.pivot, position = at, radius = radius, phase = (float)rng.NextDouble() * 6.28f
+                });
+            }
+        }
+
+        // What the blocks and the characters take up where they were placed (local units, not turned)
+        List<Rect> SolidRects()
+        {
+            List<Rect> rects = new List<Rect>();
+            foreach (Block b in placedBlocks) {
+                Vector2 size = Mathf.Abs(Mathf.DeltaAngle(0, b.startAngle)) > 45 ? new Vector2(b.size.y, b.size.x) : b.size;
+                rects.Add(new Rect(b.start - size * 0.5f, size));
+            }
+            foreach (Target t in targetList) {
+                if (t.body == null) continue;
+                Vector2 center = t.body.transform.localPosition;
+                rects.Add(new Rect(center - t.size * 0.5f, t.size));
+            }
+            return rects;
+        }
+
+        // Above everything under it, with room (the floating included), and touching nothing
+        static bool InTheSky(Vector2 at, float radius, List<Rect> solid)
+        {
+            const float Room = 0.45f;
+            foreach (Rect r in solid) {
+                bool overIt = at.x + radius + Room > r.xMin && at.x - radius - Room < r.xMax;
+                if (overIt && at.y - radius - Room < r.yMax) return false;
+            }
+            return true;
+        }
+
+        // The thrown figure takes the grabbables it touches; they float meanwhile
+        void UpdateSkyGrabbables()
+        {
+            Vector2 thrown = projectileBody != null && projectileBody.gameObject.activeInHierarchy && phase == Phase.Flying
+                ? (Vector2)projectileBody.transform.localPosition : new Vector2(float.MaxValue, 0);
+            for (int i = skyList.Count - 1; i >= 0; i--) {
+                SkyGrabbable g = skyList[i];
+                if (g.transform == null) {
+                    skyList.RemoveAt(i);
+                    continue;
+                }
+                g.transform.localPosition = g.position + new Vector2(0, Mathf.Sin(Time.time * 2 + g.phase) * 0.08f);
+                if (Vector2.Distance(thrown, g.position) > g.radius + projectileRadius) continue;
+                Vector3 at = g.transform.position;
+                stage.PlayEffect(MiniGameEffect.Grab, at, 1);
+                bonus += MiniGameScoring.SkyGrabbable;
+                ReportPointsWon(MiniGameScoring.SkyGrabbable, at);
+                Destroy(g.transform.gameObject);
+                skyList.RemoveAt(i);
+            }
         }
 
         static int DrawnPieces(MiniGameFigure f)
@@ -560,7 +845,8 @@ namespace MiniGames.Demolition
         // target inside) or a lying block. The spots: the top of each tower, inside the arches, the ground between them
         void PlanConstruction(List<List<Block>> pool, List<Placement> plan, List<Spot> spots, System.Random rng)
         {
-            int towers = 1 + rng.Next(Mathf.Max(1, maxTowers));
+            // As many towers as fit, until the blocks run out
+            int towers = Mathf.Max(1, maxTowers);
             float cursor = constructionLeft;
             float groupLeft = float.MaxValue, groupRight = float.MinValue;
             List<float> gapCenters = new List<float>();
@@ -602,10 +888,11 @@ namespace MiniGames.Demolition
                 groupLeft = Mathf.Min(groupLeft, cursor);
                 groupRight = Mathf.Max(groupRight, cursor + width);
                 lastRight = cursor + width;
-                cursor += width + 0.5f + (float)rng.NextDouble() * 0.6f;
+                // Piles well apart: room on the ground between them for characters
+                cursor += width + Mathf.Max(0.3f, pileGap) + (float)rng.NextDouble() * Mathf.Max(0, pileGapRandom);
             }
             for (int i = 0; i < gapCenters.Count; i++)
-                spots.Add(new Spot { bottom = new Vector2(gapCenters[i], groundY), width = gapWidths[i], height = float.MaxValue });
+                spots.Add(new Spot { bottom = new Vector2(gapCenters[i], groundY), width = gapWidths[i], height = float.MaxValue, ground = true });
             if (plan.Count == 0) return;
 
             // The whole construction towards the right, leaving room in front of the slingshot
@@ -616,8 +903,11 @@ namespace MiniGames.Demolition
                 plan[i] = p;
             }
             foreach (Spot s in spots) s.bottom.x += shift;
-            // The ground in front of the construction, for the targets without a spot
-            spots.Add(new Spot { bottom = new Vector2(groupLeft + shift - 0.6f, groundY), width = 0.9f, height = float.MaxValue });
+            // The ground in front of the construction and behind it (if there is room before the wall)
+            spots.Add(new Spot { bottom = new Vector2(groupLeft + shift - 0.7f, groundY), width = 1.1f, height = float.MaxValue, ground = true });
+            float behind = groupRight + shift + 0.7f;
+            if (behind + 0.6f < fieldRight)
+                spots.Add(new Spot { bottom = new Vector2(behind, groundY), width = 1.1f, height = float.MaxValue, ground = true });
 
             // Shuffled (by the seed): the targets take the first ones they fit in
             for (int i = spots.Count - 1; i > 0; i--) {
@@ -705,9 +995,14 @@ namespace MiniGames.Demolition
         void PlaceTargets(List<Spot> spots, List<Placement> plan)
         {
             float extraX = 0;
-            foreach (Target t in targetList) {
+            for (int i = 0; i < targetList.Count; i++) {
+                Target t = targetList[i];
                 Vector2 collider = TargetCollider(t);
-                Spot spot = spots.Find(s => s.width >= collider.x + 0.05f && s.height >= collider.y);
+                // Of every 3, On Ground Of Three on the ground and the rest on the piles (or inside the arches); any
+                // other spot if none of those is left
+                bool wantsGround = i % 3 >= 3 - Mathf.Clamp(onGroundOfThree, 0, 3);
+                bool Fits(Spot s) => s.width >= collider.x + 0.05f && s.height >= collider.y;
+                Spot spot = spots.Find(s => s.ground == wantsGround && Fits(s)) ?? spots.Find(Fits);
                 Vector2 bottom;
                 if (spot != null) {
                     spots.Remove(spot);
@@ -777,6 +1072,10 @@ namespace MiniGames.Demolition
             }
             shape.sharedMaterial = projectileMaterial;
             shape.density = 3;
+            // A press this close to it grabs it to aim (any other press drags the scene)
+            Vector2 drawn = SizeOf(projectile, BoxOf(projectile));
+            projectileRadius = Mathf.Max(drawn.x, drawn.y) * 0.45f;
+            grabRadius = Mathf.Max(drawn.x, drawn.y) * 0.5f + Mathf.Max(0, grabMargin);
             if (projectile.character != null) projectile.SetSortingOrder(sortingOrder + 30);
         }
 
@@ -836,6 +1135,7 @@ namespace MiniGames.Demolition
             projectile.PlayAnim(null);
             dragging = false;
             pull = Vector2.zero;
+            restCenter = SlingshotCenter; // back to the slingshot for the next shot
             phase = Phase.Aiming;
         }
 
@@ -851,10 +1151,20 @@ namespace MiniGames.Demolition
         Vector2 LaunchVelocity(Vector2 pulled) =>
             -pulled / Mathf.Max(0.01f, maxPull) * launchSpeed * Mathf.Sqrt(GravityScale);
 
+        // A press on the thrown figure aims it; any other press drags the scene
         void Aim()
         {
             bool over = stage.ScreenToStage(Input.mousePosition, out Vector3 point);
-            if (Input.GetMouseButtonDown(0) && over) dragging = true;
+            if (Input.GetMouseButtonDown(0) && over && !panning) {
+                bool onFigure = introLeft <= 0
+                    && Vector2.Distance(point, projectileBody.transform.localPosition) <= grabRadius;
+                if (onFigure) dragging = true;
+                else StartPan(point);
+            }
+            if (panning) {
+                Pan(over, point);
+                return;
+            }
             if (!dragging) return;
             if (Input.GetMouseButton(0)) {
                 if (over) {
@@ -916,12 +1226,15 @@ namespace MiniGames.Demolition
                     Fly(dt);
                     break;
                 case Phase.Settling:
+                    DragScene(); // the scene can be looked around while it settles
                     settleTime += dt;
                     if (AllStill() || settleTime >= settleMaxTime) NextShot();
                     break;
             }
             if (!IsPlaying) return;
+            UpdateSkyGrabbables();
             CheckTargets();
+            BlinkDownTargets();
             CheckBlocks();
             UpdateBands(projectileBody.transform.localPosition, phase == Phase.Aiming);
             SetScore(bonus);
@@ -943,8 +1256,7 @@ namespace MiniGames.Demolition
             flightTime += dt;
             Rigidbody2D rb = projectileBody.Body;
             Vector2 local = projectileBody.transform.localPosition;
-            float half = stage.CameraSize;
-            bool gone = local.x > half + 1 || local.x < -half - 1 || local.y < -half - 1;
+            bool gone = local.x > fieldRight + 1 || local.x < FieldLeft - 1 || local.y < groundY - 2;
             slowTime = rb.linearVelocity.sqrMagnitude < 0.04f ? slowTime + dt : 0;
             if (gone || slowTime >= 0.8f || flightTime >= shotMaxTime) EndShot(gone);
         }
@@ -960,8 +1272,34 @@ namespace MiniGames.Demolition
 
         void NextShot()
         {
+            RemoveDownTargets();
             if (shotsLeft > 0) ReadyProjectile();
             else Finish();
+        }
+
+        // The characters out of the game blink until the next shot
+        void BlinkDownTargets()
+        {
+            // By the scale of what it draws (its body keeps its physics): its pieces turn on and off on their own
+            // (expressions), so their renderers are not touched
+            bool visible = Mathf.Repeat(Time.time * blinkSpeed, 1) < 0.5f;
+            foreach (Target t in targetList) {
+                if (!t.down || t.removed || t.figure.pivot == null) continue;
+                t.figure.pivot.localScale = visible ? t.drawnScale : Vector3.zero;
+            }
+        }
+
+        // Before the next shot, the characters out of the game go away (a puff where they were)
+        void RemoveDownTargets()
+        {
+            foreach (Target t in targetList) {
+                if (!t.down || t.removed) continue;
+                t.removed = true;
+                if (t.body == null || !t.body.gameObject.activeInHierarchy) continue;
+                t.figure.pivot.localScale = t.drawnScale;
+                stage.PlayEffect(MiniGameEffect.Grab, t.figure.pivot.position, t.figure.scale);
+                t.body.gameObject.SetActive(false);
+            }
         }
 
         void Win()
@@ -994,8 +1332,104 @@ namespace MiniGames.Demolition
 
         bool OutOfView(Vector2 local)
         {
+            return local.y < groundY - 1.5f || local.x > fieldRight + 1 || local.x < FieldLeft - 1;
+        }
+
+        // --- Camera ---
+
+        // The camera only pans left and right, always at the height of the normal view (the ground at the bottom)
+        float ViewY => ViewBottom + stage.CameraSize;
+        // The right part of the field, where the construction is
+        Vector2 ConstructionCenter => ClampToField(new Vector2(fieldRight, ViewY));
+        // The left part of the field, where the slingshot is
+        Vector2 SlingshotCenter => ClampToField(new Vector2(FieldLeft, ViewY));
+
+        void LateUpdate()
+        {
+            if (!IsPlaying || stage == null || onScreen == null) return;
+            float dt = Time.deltaTime;
+            if (panning) return; // the finger moves it (Pan)
+            if (phase == Phase.Loading) {
+                SmoothView(ConstructionCenter, panTime, dt);
+                return;
+            }
+            if (introLeft > 0) {
+                // Shows the construction for a while, then pans to the slingshot
+                introLeft -= dt;
+                SmoothView(ConstructionCenter, panTime, dt);
+                return;
+            }
+            if (phase == Phase.Aiming) {
+                SmoothView(restCenter, panTime, dt);
+                return;
+            }
+            if (phase == Phase.Flying && projectileBody != null) {
+                // After the thrown figure, lazily; never past the edges of the field
+                SmoothView(projectileBody.transform.localPosition, followTime, dt);
+                return;
+            }
+            // Settling and ending: it stays where the shot ended
+            SmoothView(viewCenter, followTime, dt);
+        }
+
+        void SmoothView(Vector2 center, float moveTime, float dt)
+        {
+            viewCenter = Vector2.SmoothDamp(viewCenter, ClampToField(center), ref viewVelocity,
+                Mathf.Max(0.01f, moveTime), Mathf.Infinity, dt);
+            viewCenter = ClampToField(viewCenter);
+            ApplyView();
+        }
+
+        // Inside the field (the view never shows past its edges), at the height of the view
+        Vector2 ClampToField(Vector2 center)
+        {
             float half = stage.CameraSize;
-            return local.y < groundY - 1.5f || local.x > half + 1 || local.x < -half - 1;
+            float minX = FieldLeft + half, maxX = fieldRight - half;
+            float x = minX <= maxX ? Mathf.Clamp(center.x, minX, maxX) : (FieldLeft + fieldRight) * 0.5f;
+            return new Vector2(x, ViewY);
+        }
+
+        void ApplyView()
+        {
+            stage.SetView(viewCenter, stage.CameraSize);
+            // The shots left stay put on the screen
+            onScreen.localPosition = new Vector3(viewCenter.x, viewCenter.y, 0);
+            // The background follows the camera only in part: with the camera at the slingshot the first copy fills
+            // the view; as the camera goes right, the copies slide in slower than it
+            if (parallax != null) {
+                float start = FieldLeft + stage.CameraSize;
+                parallax.localPosition = new Vector3(start + (viewCenter.x - start) * ParallaxFactor, viewCenter.y, 0);
+            }
+        }
+
+        // --- Dragging the scene ---
+
+        // Outside of aiming (ex: while everything settles): any press drags the scene
+        void DragScene()
+        {
+            bool over = stage.ScreenToStage(Input.mousePosition, out Vector3 point);
+            if (Input.GetMouseButtonDown(0) && over && !panning) StartPan(point);
+            if (panning) Pan(over, point);
+        }
+
+        void StartPan(Vector2 point)
+        {
+            panning = true;
+            panGrab = point;
+            introLeft = 0; // the player looks around: no more intro
+            viewVelocity = Vector2.zero;
+        }
+
+        // The point grabbed stays under the finger, until the edges of the field
+        void Pan(bool over, Vector2 point)
+        {
+            if (Input.GetMouseButton(0) && over) {
+                viewCenter = ClampToField(viewCenter + new Vector2(panGrab.x - point.x, 0));
+                ApplyView();
+            }
+            // It stays where it was left
+            restCenter = viewCenter;
+            if (!Input.GetMouseButton(0)) panning = false;
         }
 
         void CheckTargets()
@@ -1016,6 +1450,7 @@ namespace MiniGames.Demolition
         void KnockDown(Target t)
         {
             t.down = true;
+            t.drawnScale = t.figure.pivot.localScale;
             knockedThisShot++;
             Vector3 at = t.figure.pivot.position;
             stage.PlayEffect(MiniGameEffect.Explosion, at, t.figure.scale);

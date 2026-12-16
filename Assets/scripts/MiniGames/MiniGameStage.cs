@@ -22,6 +22,16 @@ namespace MiniGames
         [SerializeField] float characterScale = 1;
         [Header("Particle effects (the same for every minigame)")]
         [SerializeField] MiniGameEffects effects = new MiniGameEffects();
+        [Header("Light of the background (MiniGameConfig.backgroundLight)")]
+        [Tooltip("The palettes of the stories. Empty: the one of the story editor of the scene")]
+        [SerializeField] BackgroundLighting backgroundLighting;
+        [Tooltip("Over the backgrounds (RunnerBackground: -300) and under the rest (the parallax of the runner: -200)")]
+        [SerializeField] int backgroundLightOrder = -299;
+
+        // The layer of the light: a square of the color of the light that covers the view, child of the camera
+        SpriteRenderer backgroundLight;
+
+        public BackgroundLighting BackgroundLighting => backgroundLighting;
 
         Camera cam;
         RenderTexture renderTexture;
@@ -132,10 +142,40 @@ namespace MiniGames
             SetBackgroundColor(backgroundColor);
         }
 
+        // The light of the background of the minigame being played ("<palette>:<step>", MiniGameBackgroundLight). Empty
+        // or unknown: none. It stays across Clear: each minigame sets its own when it starts (MiniGame.Init)
+        public void SetBackgroundLight(string value)
+        {
+            Build();
+            bool on = MiniGameBackgroundLight.TryGetColor(MiniGameBackgroundLight.Lighting(this), value, out Color color);
+            if (!on) {
+                if (backgroundLight != null) backgroundLight.gameObject.SetActive(false);
+                return;
+            }
+            if (backgroundLight == null) {
+                backgroundLight = new GameObject("BackgroundLight").AddComponent<SpriteRenderer>();
+                backgroundLight.transform.SetParent(cam.transform, false);
+                backgroundLight.transform.localPosition = new Vector3(0, 0, 1); // in front of the camera, inside its clip
+                backgroundLight.sprite = WhiteSprite;
+            }
+            backgroundLight.sortingOrder = backgroundLightOrder;
+            backgroundLight.color = color;
+            backgroundLight.gameObject.SetActive(true);
+            FitBackgroundLight();
+        }
+
+        // Covers the whole view (with a margin), also when the camera zooms
+        void FitBackgroundLight()
+        {
+            if (backgroundLight == null || cam == null) return;
+            backgroundLight.transform.localScale = Vector3.one * cam.orthographicSize * 2 * 1.2f;
+        }
+
         public void Close()
         {
             Clear();
             SetWorks(null);
+            SetBackgroundLight(null);
             if (cam != null) {
                 cam.enabled = false;
                 cam.targetTexture = null;
@@ -150,10 +190,23 @@ namespace MiniGames
 
         public void Clear()
         {
+            ResetView();
             if (Content == null) return;
             foreach (Transform child in Content)
                 Destroy(child.gameObject);
         }
+
+        // Moves and zooms the camera (center in local units of Content, half the height of the view). Only the
+        // demolition moves it; Clear puts it back, so the other minigames always find it centered
+        public void SetView(Vector2 center, float size)
+        {
+            if (cam == null) return;
+            cam.transform.localPosition = new Vector3(center.x, center.y, -10);
+            cam.orthographicSize = Mathf.Max(0.1f, size);
+            FitBackgroundLight();
+        }
+
+        public void ResetView() => SetView(Vector2.zero, cameraSize);
 
         // A burst of particles at that world position (ex: where the character crashed). scale: of the effect (ex: the
         // scale of the character). Removed with the rest of the stage when it is cleared

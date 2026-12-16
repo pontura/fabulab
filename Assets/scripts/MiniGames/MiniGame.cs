@@ -68,6 +68,9 @@ namespace MiniGames
         [SerializeField] string uiFontColor;
         [Tooltip("Font of the texts of the UI: the id of a font of FontAssets, as text. Empty: the ones of the prefab")]
         [SerializeField] string uiFont;
+        [Tooltip("Light over the background, like the one of the stories: \"<palette of BackgroundLighting>:<step>\" " +
+                 "(ex: \"default:1\"). Empty: none")]
+        [SerializeField] string backgroundLight;
 
         [Header("Expressions of the main character, when it is a character (clips of CharacterAnimsManager.emojis)")]
         [Tooltip("When it does something right. Empty: " + DefaultHappy + ". " + NoEmotion + ": none")]
@@ -158,7 +161,10 @@ namespace MiniGames
             uiFont = config.uiFont;
             happyEmotion = config.happyEmotion;
             sadEmotion = config.sadEmotion;
+            backgroundLight = config.backgroundLight;
             works = config.works;
+            // The preview of the editor shows the change right away
+            if (stage != null) stage.SetBackgroundLight(backgroundLight);
         }
 
         // Sets the values the config does not have (saved before they existed) to the defaults of this game, so the
@@ -292,6 +298,7 @@ namespace MiniGames
             config.uiFont = b.uiFont;
             config.happyEmotion = b.happyEmotion;
             config.sadEmotion = b.sadEmotion;
+            config.backgroundLight = b.backgroundLight;
             return config;
         }
 
@@ -309,7 +316,8 @@ namespace MiniGames
                 uiFontColor = uiFontColor,
                 uiFont = uiFont,
                 happyEmotion = happyEmotion,
-                sadEmotion = sadEmotion
+                sadEmotion = sadEmotion,
+                backgroundLight = backgroundLight
             };
         }
 
@@ -332,6 +340,7 @@ namespace MiniGames
             this.characterId = characterId;
             // From now on the stage shows the copies of the minigame instead of the originals
             stage.SetWorks(works);
+            stage.SetBackgroundLight(backgroundLight);
         }
 
         public abstract void Play();

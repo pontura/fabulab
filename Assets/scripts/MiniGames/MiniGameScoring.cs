@@ -46,6 +46,8 @@ namespace MiniGames
         public const int TargetDown = 100;
         public const int BlockDown = 10;
         public const int ShotLeft = 200;
+        // Each grabbable the thrown figure touches in the sky (demolition): there are many
+        public const int SkyGrabbable = 20;
 
         public static int PairFound(float seconds, int mistakes)
         {

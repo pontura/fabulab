@@ -297,6 +297,13 @@ namespace MiniGames
         // CharacterAnimsManager.all). Empty: idle / they keep theirs
         public string flyAnim;
         public string downAnim;
+        // The fixed object: it doesn't move, always between the slingshot and the construction. Its size, times the
+        // one of a block. Empty: a plain one
+        public string fixedObjectId;
+        public float fixedScale;
+        // How many of the grabbable object (MiniGameConfig.grabbableObjectId) float in the sky, on the way to the
+        // construction
+        public int skyGrabbables;
 
         public DemolitionDesign Clone() {
             DemolitionDesign copy = (DemolitionDesign)MemberwiseClone();
@@ -400,6 +407,9 @@ namespace MiniGames
         // Font of every text of the UI: the id of a font of FontAssets (the ones of the balloons), as text. Empty: the
         // ones of the prefab
         public string uiFont;
+        // Light over the background, like the one of the stories (MiniGameBackgroundLight): "<palette>:<step>" of
+        // BackgroundLighting (ex: "default:1"). Empty: none
+        public string backgroundLight;
         // Expressions of the main character (clips of CharacterAnimsManager.emojis) when it does something right / wrong.
         // Empty: the default one (MiniGame.DefaultHappy / DefaultSad). MiniGame.NoEmotion: none
         public string happyEmotion;
@@ -470,6 +480,7 @@ namespace MiniGames
             foreach (MiniGameObstacle o in DesignFigures())
                 if (o.IsObject) yield return o.objectId;
             if (!string.IsNullOrEmpty(peekaboo?.coverObjectId)) yield return peekaboo.coverObjectId;
+            if (!string.IsNullOrEmpty(demolition?.fixedObjectId)) yield return demolition.fixedObjectId;
         }
 
         public MiniGameConfig Clone() {

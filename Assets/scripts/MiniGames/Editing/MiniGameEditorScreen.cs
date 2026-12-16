@@ -644,6 +644,24 @@ namespace MiniGames.Editing
             AddColorSetting("Color del texto de la UI",
                 () => config.uiFontColor, v => config.uiFontColor = v);
             AddFontSetting("Fuente de la UI", () => config.uiFont, v => config.uiFont = v);
+            AddBackgroundLightSetting("Luz del fondo", () => config.backgroundLight, v => config.backgroundLight = v);
+        }
+
+        // The light over the background, like the one of the stories (the palettes of BackgroundLighting): darker,
+        // lighter, warm or cold, saved as "<palette>:<step>". The first option is none (saved empty)
+        void AddBackgroundLightSetting(string title, Func<string> get, Action<string> set) {
+            List<string> values = new List<string>();
+            List<string> labels = new List<string>();
+            MiniGameBackgroundLight.GetChoices(MiniGameBackgroundLight.Lighting(Stage), "Normal", values, labels);
+            AddSetting(title, () => get() ?? "",
+                value => {
+                    if (value == (get() ?? "")) return false;
+                    set(value);
+                    return true;
+                },
+                affectsPreview: true,
+                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
+                display: LabelOf(values, labels));
         }
 
         // The font of every text of the UI: one of FontAssets (the ones of the balloons of the stories), saved by its id

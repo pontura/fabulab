@@ -738,21 +738,49 @@ namespace BoardItems
             if (soIDs == null) // para el caso de elementos borrados en historias de otros
                 return;
 
-            foreach (SavedIData soID in soIDs) {
+            for (int i = 0; i < soIDs.Count; i++) {
+                SavedIData soID = soIDs[i];
+                int order = i; // its place in the saved background, whenever it arrives
              //   print("open SO in background soID: " + soID.soID);
                 SOPartData soPartData = FindOverride(soID.soID) as SObjectData ?? Data.Instance.sObjectsData.GetSO(soID.soID);
                 if(soPartData != null) {
-                    LoadBgSo(soID, soPartData, boardItemManager, bgContainer, container);
+                    LoadBgSo(soID, soPartData, boardItemManager, bgContainer, container, order);
                 } else {
                     Data.Instance.sObjectsData.LoadOthersObject(soID.soID, (partData) => {
-                        LoadBgSo(soID, partData, boardItemManager, bgContainer, container);
+                        LoadBgSo(soID, partData, boardItemManager, bgContainer, container, order);
                     });
-                }                    
-            }            
+                }
+            }
             bgContainer.localScale *= 0.5f;
         }
 
-        void LoadBgSo(SavedIData soID, SOPartData soPartData, BoardItemManager boardItemManager, Transform bgContainer, Transform container) {
+        // The objects inside the backgrounds, by their place in the saved background (LoadBgSos): the ones loaded from
+        // the server arrive in any order, and their depth (BodyPart.SetArrengedItems) follows the order of the hierarchy
+        readonly Dictionary<Transform, int> bgObjectOrder = new Dictionary<Transform, int>();
+
+        // Puts it among the objects of the background already there, by its saved place (not by when it arrived)
+        void PlaceByBgOrder(Transform child, int order)
+        {
+            Transform parent = child.parent;
+            if (parent == null) return;
+            // The ones already gone are forgotten
+            List<Transform> gone = null;
+            foreach (Transform t in bgObjectOrder.Keys)
+                if (t == null) (gone ??= new List<Transform>()).Add(t);
+            if (gone != null) foreach (Transform t in gone) bgObjectOrder.Remove(t);
+
+            bgObjectOrder[child] = order;
+            for (int i = 0; i < parent.childCount; i++) {
+                Transform sibling = parent.GetChild(i);
+                if (sibling != child && bgObjectOrder.TryGetValue(sibling, out int other) && other > order) {
+                    child.SetSiblingIndex(sibling.GetSiblingIndex());
+                    return;
+                }
+            }
+            child.SetAsLastSibling();
+        }
+
+        void LoadBgSo(SavedIData soID, SOPartData soPartData, BoardItemManager boardItemManager, Transform bgContainer, Transform container, int order = -1) {
             if (soPartData == null) // objeto borrado (o sin metadata) usado dentro de un fondo
                 return;
 
@@ -804,6 +832,8 @@ namespace BoardItems
             //float scale = snapScale * (8 / snapScale);
             //UIManager.Instance.boardUI.items.ScaleSnaped(-snapScale);
 
+            // Before its depth is set (OnObjectMerged): in front of or behind the others as it was saved
+            if (order >= 0) PlaceByBgOrder(childBoardItemManager.transform, order);
             childBoardItemManager.SetInteractableObject(soPartData.id, OnObjectMerged, soID);
         }
 
