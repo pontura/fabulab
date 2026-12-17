@@ -104,6 +104,31 @@ namespace WebEditor
         void NotifyOpened() {
             Debug.Log("[WebEditor] Opened " + type + " at " + Elapsed);
             WebEditorBridge.Notify("opened", Payload());
+            if (type == WorkType.character || type == WorkType.@object || type == WorkType.background)
+                StartCoroutine(KeepLoadingOff());
+        }
+
+        // Seconds after opening a character, object or background in which a loading left on is turned off
+        const float LoadingGuardTime = 15;
+
+        // The loading of the app (LoadingPanel) is turned on and off by the loads of the app: on when signed in
+        // (LoginManager.OnLogged), off when the home has its works (ThumbsScreen). In the web build they may come in
+        // another order, and the last one to arrive is an "on" that nothing turns off: the loading covers the editor
+        // for ever. A character, object or background already open shows no loading, except while it is saved
+        IEnumerator KeepLoadingOff() {
+            bool loadingOn = true; // as it may be now
+            Action<bool> onLoading = isOn => loadingOn = isOn;
+            Events.OnLoading += onLoading;
+            float waited = 0;
+            while (waited < LoadingGuardTime && !closed) {
+                if (loadingOn && !FirebaseRestHttp.HasPendingWrites) {
+                    Debug.Log("[WebEditor] Loading left on after opening: turned off");
+                    Events.OnLoading(false);
+                }
+                yield return new WaitForSecondsRealtime(0.5f);
+                waited += 0.5f;
+            }
+            Events.OnLoading -= onLoading;
         }
 
         // Not an editor: the minigames take over (their own messages to the page, WebMiniGamesBridge)

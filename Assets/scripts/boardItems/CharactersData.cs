@@ -122,26 +122,27 @@ namespace BoardItems
             LoadPresetsFromServer();
         }
 
-        int loadedParts = 0;
+        // The presets of every part are asked for at once (one after the other, the last part waited for all the others)
+        bool presetsRequested;
         void LoadPresetsFromServer() {
-            if (loadedParts + 1 >= BoardItems.Characters.CharacterPartsHelper.GetServerPartsLength()) 
+            if (presetsRequested)
                 return;
-            loadedParts++;
-            string partName = BoardItems.Characters.CharacterPartsHelper.GetServerUniquePartsId(loadedParts);
-            //Debug.Log("#partName "+partName + ":  " + loadedParts);
-            if (partName == null) {
-                LoadPresetsFromServer();
-                return;
+            presetsRequested = true;
+            for (int partId = 1; partId < BoardItems.Characters.CharacterPartsHelper.GetServerPartsLength(); partId++) {
+                if (BoardItems.Characters.CharacterPartsHelper.GetServerUniquePartsId(partId) != null)
+                    FirebaseStoryMakerDBManager.Instance.LoadBodypartPresetsFromServer(partId, OnLoadPresetsFromServer);
             }
-            FirebaseStoryMakerDBManager.Instance.LoadBodypartPresetsFromServer(loadedParts, OnLoadPresetsFromServer);
         }
-        
-        void OnLoadPresetsFromServer(int partId, Dictionary<string, SOPartServerData> data) {            
+
+        // The presets of a part arrived (its id): the selector shows them if that part is open
+        public event System.Action<int> OnPresetsLoaded;
+
+        void OnLoadPresetsFromServer(int partId, Dictionary<string, SOPartServerData> data) {
             if (data != null) {
                 GetPreset(partId).Clear();
                 LoadBodyPartsFromServer(data);
             }
-            LoadPresetsFromServer();
+            OnPresetsLoaded?.Invoke(partId);
         }
         System.Action<bool, string> OnSaved;
         public void SaveCharacter(Texture2D tex, System.Action<bool, string> OnSaved)

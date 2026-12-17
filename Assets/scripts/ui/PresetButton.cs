@@ -17,9 +17,21 @@ namespace UI
 
         public void Init(System.Action<PresetButton> OnClicked, SOPartData workData)
         {
+            Init(OnClicked, workData, workData.thumb != null ? workData.GetSprite() : null);
+        }
+        // The button works before its image arrives: until SetThumb the image is see-through (it still takes clicks)
+        public void Init(System.Action<PresetButton> OnClicked, SOPartData workData, Sprite thumb)
+        {
             this.workData = workData;
             this.OnClicked = OnClicked;
-            image.sprite = workData.GetSprite();
+            SetThumb(thumb);
+        }
+        public void SetThumb(Sprite thumb)
+        {
+            image.sprite = thumb;
+            Color c = image.color;
+            c.a = thumb != null ? 1 : 0;
+            image.color = c;
         }
         public void Init(System.Action<PresetButton> OnClicked, colorNames _color, int partToColorizeID)
         {

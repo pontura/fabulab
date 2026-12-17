@@ -14,15 +14,22 @@ function normalize(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 }
 
-// The works whose name or the name of one of their tags has the text, and that have all the tags chosen.
-// Undefined: nothing to filter (all are shown)
-export function makeSearchFilter(text: string, chosenTags: string[], tags: Tag[]): SearchFilter | undefined {
+// The works whose name or the name of one of their tags has the text, and that have all the tags chosen (anyTag: at
+// least one of them, for tags a work has only one of, like the mechanic of a game). Undefined: nothing to filter
+// (all are shown)
+export function makeSearchFilter(
+  text: string,
+  chosenTags: string[],
+  tags: Tag[],
+  anyTag = false,
+): SearchFilter | undefined {
   const query = normalize(text)
   if (!query && chosenTags.length === 0) return undefined
   const tagNames = new Map(tags.map((t) => [t.id, normalize(t.name)]))
   return (item) => {
     const itemTags = item.tags ?? []
-    if (!chosenTags.every((t) => itemTags.includes(t))) return false
+    const has = (t: string) => itemTags.includes(t)
+    if (chosenTags.length > 0 && !(anyTag ? chosenTags.some(has) : chosenTags.every(has))) return false
     if (!query) return true
     if (normalize(item.name).includes(query)) return true
     return itemTags.some((t) => (tagNames.get(t) ?? normalize(t)).includes(query))

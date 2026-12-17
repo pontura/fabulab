@@ -1236,6 +1236,81 @@ button.story-thumb:focus-visible {
   font-weight: 600;
 }
 
+/* "Aparece en...": the stories and games of a character, in a list that scrolls when it is long */
+.appearances {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.appearance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 6px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.appearance:hover {
+  background: var(--nav-bg);
+}
+
+.appearance:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 0;
+}
+
+.appearance-thumb {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--nav-bg);
+}
+
+.appearance-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.appearance-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.appearance-name {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--title);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appearance-kind {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.appearances-message {
+  margin: 0;
+  color: var(--muted);
+}
+
 @media (max-height: 640px) {
   .character-view-info {
     gap: 10px;

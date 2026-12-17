@@ -1,6 +1,7 @@
 import { get, ref } from 'firebase/database'
 import { db } from '../firebase'
 import { parseCreators } from './creators'
+import type { Tag } from './workActions'
 import { byNewest } from './timestamps'
 
 // metadata/minigames/{id} (MiniGameMetaData in the app). Their thumbnail: images/{userID}/minigames/{id}.jpg
@@ -10,6 +11,8 @@ export interface MiniGameMeta {
   userID: string
   // The game that plays it (MiniGame.Id in Unity, ex: runner)
   mechanic: string
+  // The tag of its mechanic (mechanicTags), for the search of the games
+  tags: string[]
   isPublic: boolean
   timestamp: string
   // The minigame it was copied from
@@ -60,15 +63,24 @@ export function loadAllMiniGames(): Promise<MiniGameMeta[]> {
   return loadAll()
 }
 
-// The originals of Fabulab (public), the most liked first
-export function loadOfficialMiniGames(): Promise<MiniGameMeta[]> {
-  return loadAll().then((all) => all.filter((g) => g.isOfficial && g.isPublic).sort(byLikes))
+// Every public minigame, the originals of Fabulab and the versions of the artists together, the most liked first
+export function loadPublicMiniGames(): Promise<MiniGameMeta[]> {
+  return loadAll().then((all) => all.filter((g) => g.isPublic).sort(byLikes))
 }
 
-// The public versions made by the users, the most liked first
-export function loadCommunityMiniGames(): Promise<MiniGameMeta[]> {
-  return loadAll().then((all) => all.filter((g) => !g.isOfficial && g.isPublic).sort(byLikes))
-}
+// The mechanics (MiniGame.Id in Unity), as the tags the games are filtered by: each minigame has the tag of its
+// mechanic (MiniGameMeta.tags). A mechanic missing here still works, it only has no tag to filter by
+export const mechanicTags: Tag[] = [
+  { id: 'runner', name: 'Carrera' },
+  { id: 'shooter', name: 'Naves' },
+  { id: 'flyer', name: 'Vuelo' },
+  { id: 'fallingassets', name: 'Atrapar' },
+  { id: 'peekaboo', name: 'Escondidas' },
+  { id: 'demolition', name: 'Derrumbe' },
+  { id: 'memotest', name: 'Memoria' },
+  { id: 'simon', name: 'Secuencias' },
+  { id: 'puzzle', name: 'Rompecabezas' },
+]
 
 // One minigame by its id (null: there is none, ex: the id of a mechanic like runner)
 export function findMiniGame(id: string): Promise<MiniGameMeta | null> {
@@ -109,6 +121,7 @@ async function fetchAll(): Promise<MiniGameMeta[]> {
       name: v.name ?? '',
       userID: v.userID ?? '',
       mechanic: v.mechanic ?? '',
+      tags: v.mechanic ? [v.mechanic] : [],
       isPublic: v.isPublic === true || v.isPublic === 'true',
       timestamp: v.timestamp ?? '',
       sourceId: v.sourceId ?? '',

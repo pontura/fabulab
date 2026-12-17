@@ -10,9 +10,9 @@ import { invalidateStories, loadFeaturedStories, loadUserStories, type StoryMeta
 import { invalidateWorks, loadPublicWorks, loadUserWorks, ObjectType, type WorkMeta } from '../data/works'
 import {
   invalidateMiniGames,
-  loadCommunityMiniGames,
-  loadOfficialMiniGames,
+  loadPublicMiniGames,
   loadUserMiniGames,
+  mechanicTags,
   type MiniGameMeta,
 } from '../data/minigames'
 import { useUrlParam } from '../common/useUrlParam'
@@ -32,7 +32,7 @@ import { ProfilePhotoDialog } from './ProfilePhotoDialog'
 import { SearchBar } from './SearchBar'
 import { StoryGameCard } from './StoryGameCard'
 import { UserPage } from './UserPage'
-import { loadStoryGames, type StoryGameMeta } from '../data/storyGames'
+import { loadStoryGames, storyGameTag, type StoryGameMeta } from '../data/storyGames'
 import { makeSearchFilter, useTags } from './search'
 
 type Tab = 'home' | 'stories' | 'characters' | 'objects' | 'games' | 'artists'
@@ -46,7 +46,8 @@ const tabs: { id: Tab; label: string }[] = [
   { id: 'artists', label: 'Artistas' },
 ]
 
-// The tags the search of each tab offers (null: no search, or works without tags)
+// The tags the search of each tab offers, the ones the artists put on their works (null: no search, or works without
+// them). The games are filtered by their mechanic instead (gameTags)
 const tabTags: Record<Tab, ManagedKind | null> = {
   home: null,
   stories: 'stories',
@@ -55,6 +56,9 @@ const tabTags: Record<Tab, ManagedKind | null> = {
   games: null,
   artists: null,
 }
+
+// The tags of the search of the games: the mechanic of each minigame, and the story games
+const gameTags = [...mechanicTags, storyGameTag]
 
 // Stable loaders: CardSection loads again when its loader changes
 const loadCharacters = () => loadPublicWorks('characters')
@@ -126,8 +130,14 @@ export function HomeScreen({ session }: Props) {
   // The search of the tab (all but the home): it filters all its sections by name and tags
   const [searchText, setSearchText] = useState('')
   const [searchTags, setSearchTags] = useState<string[]>([])
-  const tags = useTags(tabTags[tab])
-  const filter = useMemo(() => makeSearchFilter(searchText, searchTags, tags), [searchText, searchTags, tags])
+  const workTags = useTags(tabTags[tab])
+  const isGames = tab === 'games'
+  const tags = isGames ? gameTags : workTags
+  // A game has a single mechanic: choosing several shows the games of any of them
+  const filter = useMemo(
+    () => makeSearchFilter(searchText, searchTags, tags, isGames),
+    [searchText, searchTags, tags, isGames],
+  )
 
   // Another tab: a new search
   useEffect(() => {
@@ -287,18 +297,11 @@ export function HomeScreen({ session }: Props) {
         {tab === 'home' && (
           <>
             <CardSection
-              title="Juegos de Fabulab"
-              load={loadOfficialMiniGames}
+              title="Juegos destacados"
+              load={loadPublicMiniGames}
               getKey={itemKey}
               renderCard={renderPublicMiniGame}
               emptyMessage="Todavía no hay juegos publicados."
-            />
-            <CardSection
-              title="Juegos de la comunidad"
-              load={loadCommunityMiniGames}
-              getKey={itemKey}
-              renderCard={renderPublicMiniGame}
-              emptyMessage="Todavía nadie publicó su versión de un juego."
             />
             <CardSection
               title="Juegos de historias"
@@ -465,8 +468,8 @@ export function HomeScreen({ session }: Props) {
             />
             <CardSection
               filter={filter}
-              title="Juegos de Fabulab"
-              load={loadOfficialMiniGames}
+              title="Juegos"
+              load={loadPublicMiniGames}
               getKey={itemKey}
               renderCard={renderPublicMiniGame}
               emptyMessage="Todavía no hay juegos publicados."
@@ -478,14 +481,6 @@ export function HomeScreen({ session }: Props) {
               getKey={itemKey}
               renderCard={renderStoryGame}
               emptyMessage="Todavía no hay juegos de historias."
-            />
-            <CardSection
-              filter={filter}
-              title="Juegos de la comunidad"
-              load={loadCommunityMiniGames}
-              getKey={itemKey}
-              renderCard={renderPublicMiniGame}
-              emptyMessage="Todavía nadie publicó su versión de un juego."
             />
           </>
         )}
@@ -545,6 +540,14 @@ export function HomeScreen({ session }: Props) {
               onOpenArtist={(artist) => {
                 setEditorRequest(null)
                 openUser(artist)
+              }}
+              onOpenStory={(id) => {
+                setEditorRequest(null)
+                openStory(id)
+              }}
+              onOpenMiniGame={(id) => {
+                setEditorRequest(null)
+                openMiniGame(id)
               }}
             />
           )

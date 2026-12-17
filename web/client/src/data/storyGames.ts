@@ -12,7 +12,12 @@ export interface StoryGameMeta {
   description: string
   // The first template story: the game opens with it
   firstStoryId: string
+  // storyGameTag, so the search of the games filters them like the minigames
+  tags: string[]
 }
+
+// The tag of the story games in the search of the games (next to the ones of the mechanics of the minigames)
+export const storyGameTag = { id: 'storygame', name: 'Historias' }
 
 interface ServerGameData {
   section?: string
@@ -60,6 +65,7 @@ async function fetchAll(): Promise<StoryGameMeta[]> {
       name: g.title ?? '',
       description: g.description ?? '',
       firstStoryId: g.ids ? (Object.keys(g.ids)[0] ?? '') : '',
+      tags: [storyGameTag.id],
     }))
     .filter((g) => g.firstStoryId !== '')
 }
