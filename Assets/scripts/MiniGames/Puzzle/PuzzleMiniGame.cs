@@ -333,7 +333,7 @@ namespace MiniGames.Puzzle
             SortingGroup group = board.gameObject.AddComponent<SortingGroup>();
             group.sortingOrder = sortingOrder;
             float frame = boardSize * 0.04f;
-            MiniGameShapes.Create(board, "Frame", MiniGameShapes.RoundedSquare, Vector3.zero, Vector2.one * (boardSize + frame * 2), frameColor, 0);
+            MiniGameShapes.Create(board, "Frame", MiniGameStage.WhiteSprite, Vector3.zero, Vector2.one * (boardSize + frame * 2), frameColor, 0);
 
             int px = texture.width / n;
             float ppu = texture.width / boardSize;

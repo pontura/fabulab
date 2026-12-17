@@ -27,6 +27,15 @@ namespace MiniGames
             bounds = default;
         }
 
+        // The boxes of another one, moved (ex: the copies of a picture: MiniGameFigurePicture)
+        public void CopyFrom(HitShape other, Vector2 offset)
+        {
+            Clear();
+            foreach (Rect box in other.boxes)
+                boxes.Add(new Rect(box.position + offset, box.size));
+            bounds = new Rect(other.bounds.position + offset, other.bounds.size);
+        }
+
         // Like Measure, plus the exact shape of each piece: the triangles of its mesh, which hug the drawing (tight
         // meshes), rotated with it. OverlapsExact uses them
         public void MeasureExact(SpriteRenderer[] renderers)

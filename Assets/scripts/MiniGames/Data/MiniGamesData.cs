@@ -271,8 +271,14 @@ namespace MiniGames
             });
         }
 
-        static void UploadThumb(Texture2D thumb, string uid, string id, Action onDone) {
-            _ = FirebaseStoryMakerDBManager.Instance.UploadTexture(thumb, Folder, id, uid, onDone: onDone);
+        // Also done when it fails: the minigame is already saved, only its picture is the one before
+        static async void UploadThumb(Texture2D thumb, string uid, string id, Action onDone) {
+            try {
+                await FirebaseStoryMakerDBManager.Instance.UploadTexture(thumb, Folder, id, uid);
+            } catch (Exception e) {
+                Debug.LogError("[MiniGamesData] The thumbnail of " + id + " could not be uploaded: " + e.Message);
+            }
+            onDone();
         }
 #endif
 

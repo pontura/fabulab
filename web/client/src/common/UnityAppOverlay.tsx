@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { auth } from '../firebase'
 
 // The full screen Unity WebGL builds that run the app as the signed in user (the editor, the minigames).
@@ -26,8 +26,10 @@ interface Props {
   // full: the whole window, left with the back button of the app once open (the editor).
   // player: like the story player, a square frame with a close button always shown (the minigames)
   // card: the build in the top 2/3 of a column and info under it, with a close button always shown (the character view)
-  layout?: 'full' | 'player' | 'card'
-  // player and card only: shown next to / under the frame (ex: the name and creators of the minigame)
+  // split: the build in a square and info (the editor of the page) taking the rest, with a close button always shown.
+  // It can change between full and split while open: the build is not loaded again
+  layout?: 'full' | 'player' | 'card' | 'split'
+  // player, card and split only: shown next to / under the frame (ex: the name and creators of the minigame)
   info?: ReactNode
   // Every message of the build (also the ones handled here), with its payload
   onMessage?: (event: string, payload: unknown) => void
@@ -38,6 +40,8 @@ interface Props {
   hidden?: boolean
   // full: the close button and Escape stay once open (a build without its own back button, ex: the character view)
   closable?: boolean
+  // Gets the iframe of the build, to send it messages
+  frameRef?: RefObject<HTMLIFrameElement>
 }
 
 export function UnityAppOverlay({
@@ -52,11 +56,14 @@ export function UnityAppOverlay({
   allowGuests = false,
   hidden = false,
   closable = false,
+  frameRef,
 }: Props) {
   const isPlayer = layout === 'player'
+  const isSplit = layout === 'split'
   // The page offers the way out (else the app does, with its back button)
-  const pageCloses = isPlayer || closable || layout === 'card'
-  const iframe = useRef<HTMLIFrameElement>(null)
+  const pageCloses = isPlayer || isSplit || closable || layout === 'card'
+  const ownFrame = useRef<HTMLIFrameElement>(null)
+  const iframe = frameRef ?? ownFrame
   const closeButton = useRef<HTMLButtonElement>(null)
   const [src, setSrc] = useState<string | null>(null)
   const [status, setStatus] = useState<Status>('checking')
@@ -153,7 +160,7 @@ export function UnityAppOverlay({
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [url, source, label, onClose, onAppMessage])
+  }, [url, source, label, onClose, onAppMessage, iframe])
 
   useEffect(() => {
     if (!open) return
@@ -165,13 +172,14 @@ export function UnityAppOverlay({
     }
     if (pageCloses) {
       closeButton.current?.focus()
-      document.addEventListener('keydown', onKey)
+      // split: Escape also closes the lists of its fields, it would close the editor with them
+      if (!isSplit) document.addEventListener('keydown', onKey)
     }
     return () => {
       document.body.style.overflow = overflow
       document.removeEventListener('keydown', onKey)
     }
-  }, [open, pageCloses, onClose])
+  }, [open, pageCloses, isSplit, onClose])
 
   if (!open) return null
 
@@ -239,10 +247,16 @@ export function UnityAppOverlay({
     )
 
   return (
-    <div className={isPlayer ? 'player-overlay is-open' : 'editor-overlay'} role="dialog" aria-modal="true" aria-label={label}>
+    <div
+      className={isPlayer ? 'player-overlay is-open' : isSplit ? 'editor-overlay is-split' : 'editor-overlay'}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+    >
       {frame}
 
       {isPlayer && info}
+      {isSplit && status === 'ready' && <div className="editor-panel">{info}</div>}
 
       {/* full: once open, it is left with the back button of the app (it asks before losing changes) */}
       {(pageCloses || status !== 'ready' || hidden) && closeView}

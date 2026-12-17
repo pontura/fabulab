@@ -461,6 +461,13 @@ namespace MiniGames
                 score.fieldTitle.text = _score.ToString();
         }
 
+        // A copy of the UI of the game over another view of it (the preview of the minigame editor, as big as the
+        // biggest square that fits in parent). It takes its colors with MinigameUIContainer.ApplyAll
+        public MiniGameUICopy CopyUI(RectTransform parent)
+        {
+            return new MiniGameUICopy(parent, score, actionButton, gameOverText, gameWinText);
+        }
+
         // The character set in the minigame. Otherwise, the first character of the logged user's list,
         // or the default one if there are none
         public string GetCharacterId()
@@ -485,6 +492,63 @@ namespace MiniGames
         {
             if (step != Step.Closed && stage != null)
                 stage.Close();
+        }
+    }
+
+    // The score and the GAME OVER / YOU WIN of MiniGameScreen, only to be seen: the clicks go through to the game
+    public class MiniGameUICopy
+    {
+        readonly MinigameUIContainer score;
+        readonly GameObject finished;
+        readonly TMPro.TMP_Text finishedLabel;
+        readonly string gameOverText;
+        readonly string gameWinText;
+
+        // Both are placed in a square as the one they have in MiniGameScreen, so they look the same in this one
+        public MiniGameUICopy(RectTransform parent, MinigameUIContainer scoreModel, Button actionModel,
+            string gameOverText, string gameWinText)
+        {
+            this.gameOverText = gameOverText;
+            this.gameWinText = gameWinText;
+            GameObject square = new GameObject("GameUI", typeof(RectTransform), typeof(AspectRatioFitter), typeof(CanvasGroup));
+            square.layer = parent.gameObject.layer;
+            square.transform.SetParent(parent, false);
+            AspectRatioFitter fitter = square.GetComponent<AspectRatioFitter>();
+            fitter.aspectRatio = 1;
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            CanvasGroup group = square.GetComponent<CanvasGroup>();
+            group.blocksRaycasts = false;
+
+            if (scoreModel != null)
+                score = Object.Instantiate(scoreModel, square.transform);
+            if (actionModel != null) {
+                Button copy = Object.Instantiate(actionModel, square.transform);
+                finished = copy.gameObject;
+                finishedLabel = finished.GetComponentInChildren<TMPro.TMP_Text>(true);
+                Object.Destroy(copy); // only its look
+            }
+            ShowPlaying();
+        }
+
+        public void ShowPlaying()
+        {
+            ShowScore(0);
+            if (score != null) score.gameObject.SetActive(true);
+            if (finished != null) finished.SetActive(false);
+        }
+
+        public void ShowScore(int value)
+        {
+            if (score != null && score.fieldTitle != null)
+                score.fieldTitle.text = value.ToString();
+        }
+
+        // As MiniGameScreen: the score is hidden after losing
+        public void ShowFinished(bool won)
+        {
+            if (score != null) score.gameObject.SetActive(won);
+            if (finishedLabel != null) finishedLabel.text = won ? gameWinText : gameOverText;
+            if (finished != null) finished.SetActive(true);
         }
     }
 

@@ -5,7 +5,7 @@ namespace UI.MainApp
 {
     public class MainScreen : MonoBehaviour
     {
-        [SerializeField] GameObject panel;
+        [SerializeField] protected GameObject panel;
         UIManager.screenType lastType = UIManager.screenType.WorkDetail;
 
         private void Awake()

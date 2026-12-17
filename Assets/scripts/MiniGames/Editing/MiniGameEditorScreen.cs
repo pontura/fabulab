@@ -1,8 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using Common.UI;
-using TMPro;
 using UI;
 using UI.MainApp;
 using UnityEngine;
@@ -10,84 +8,21 @@ using UnityEngine.UI;
 
 namespace MiniGames.Editing
 {
-    // Screen to edit a minigame (UIManager.screenType.MiniGameEditor): its name, background, main character,
-    // obstacles (characters doing an action), objects of the parallax, intro story and final story, with a preview
-    // where it can be played and a button to take its thumbnail from it.
+    // Edits a minigame for the page that has the editor (MiniGameWebEditor): it keeps the config being edited and its
+    // rules (the parts and the settings of each mechanic, described for the page), opens the editors of its works and
+    // saves it. On the screen (UIManager.screenType.MiniGameEditor) there is only the preview, where it can be played.
     // Saving a minigame of another user makes a copy in the account of the user (MiniGamesData.Save).
-    // Opened by WebEditorController (?type=minigame&id=<id>). The views are optional: the prefab assigns the ones it has
+    // Opened by WebEditorController (?type=minigame&id=<id>)
     public class MiniGameEditorScreen : MainScreen
     {
         [Tooltip("Gives the game and the stage of the preview. Empty: the one of the scene")]
         [SerializeField] MiniGameScreen miniGameScreen;
-        [SerializeField] TabController tabController;
-        [Header("Preview")]
-        [Tooltip("Shows the game. Required")]
-        [SerializeField] RawImage preview;
-        [Tooltip("Plays it again from the start")]
-        [SerializeField] Button restartButton;
         [Tooltip("Seconds after losing before the preview starts again")]
         [SerializeField] float restartDelay = 1.5f;
         [Tooltip("Optional: shown over the preview every time points are won (not the ones of the distance), ex: \"+50\"")]
         [SerializeField] MiniGamePointsPopup pointsPopupPrefab;
 
-        [Header("Name and thumbnail")]
-        [SerializeField] TMP_InputField nameField;
-        [SerializeField] Toggle publicToggle;
-        [Tooltip("Takes the thumbnail from the preview")]
-        [SerializeField] Button thumbnailButton;
-        [Tooltip("Optional: takes the thumbnail of the splash story as the thumbnail of the game (not interactable " +
-                 "without a splash)")]
-        [SerializeField] Button splashThumbnailButton;
-        [Tooltip("Shows the thumbnail")]
-        [SerializeField] RawImage thumbnailView;
         [SerializeField] string defaultName = "Mi juego";
-
-        [Header("Parts")]
-        [Tooltip("The background that loops during the whole level")]
-        [SerializeField] MiniGameEditorSlot backgroundSlot;
-        [Tooltip("Background shown once at the start of the level (optional)")]
-        [SerializeField] MiniGameEditorSlot startBackgroundSlot;
-        [Tooltip("Background shown at the end of the level: reaching its center ends the game (optional)")]
-        [SerializeField] MiniGameEditorSlot endBackgroundSlot;
-        [Tooltip("Optional: what is hidden with the start background, for the games of one background " +
-                 "(MiniGame.UsesStartEndBackgrounds), ex: the slot and its title. Empty: the slot")]
-        [SerializeField] GameObject startBackgroundSection;
-        [Tooltip("Optional: the same for the end background. Empty: the slot")]
-        [SerializeField] GameObject endBackgroundSection;
-        [Tooltip("The objects of the background (tab of the backgrounds), shown only for the mechanics that use them")]
-        [SerializeField] MiniGameEditorList parallaxList;
-        [Tooltip("What is hidden with the parallax list when the mechanic doesn't use it (ex: its title line)")]
-        [SerializeField] GameObject[] parallaxExtras = new GameObject[0];
-        [Tooltip("Story of the poster (Splash), shown with PLAY")]
-        [SerializeField] MiniGameEditorSlot splashSlot;
-        [SerializeField] MiniGameEditorSlot introSlot;
-        [Tooltip("Story played after losing")]
-        [SerializeField] MiniGameEditorSlot outroSlot;
-        [Tooltip("Story played after reaching the end of the level")]
-        [SerializeField] MiniGameEditorSlot winSlot;
-        [Tooltip("Required if there are slots or lists")]
-        [SerializeField] MiniGameEditorPicker picker;
-
-        [Header("Tab \"Juego\": made from the parts the mechanic describes (MiniGame.DescribeParts)")]
-        [Tooltip("Template of a part with one character or object: a MiniGameEditorSlot (its label shows the title " +
-                 "of the part; its second button leaves it empty). The copies go in its same parent, in the order of " +
-                 "the mechanic. It is hidden")]
-        [SerializeField] GameObject slotPartTemplate;
-
-        [Header("Settings")]
-        [Tooltip("Template of a setting (title + field): one copy of it per setting (ex: the length of the level), " +
-                 "in its same parent. The template itself is hidden")]
-        [SerializeField] MinigameEditorSetting settingTemplate;
-
-        [Header("Save")]
-        [Tooltip("Only saves: the editor stays open")]
-        [SerializeField] Button saveButton;
-        [Tooltip("Leaves the editor (asks first if there are changes not saved). Empty: made at runtime as a copy of " +
-                 "the restart button, next to the save button")]
-        [SerializeField] Button closeButton;
-        [SerializeField] string closeLabel = "CERRAR";
-        [Tooltip("Shown when the minigame is of another user: saving makes a copy")]
-        [SerializeField] GameObject copyNotice;
 
         // The minigame being edited (the originals of Fabulab are uploaded from the Unity editor, see MiniGame)
         MiniGameMetaData meta;
@@ -96,6 +31,10 @@ namespace MiniGames.Editing
         // stories too (MiniGameStoryReplacer)
         MiniGameConfig openedConfig;
         Texture2D newThumb;
+        // Shows the game: the biggest square that fits in the panel (CreatePreview)
+        RawImage preview;
+        // The UI of the game, over the preview
+        MiniGameUICopy previewUI;
         bool isOpen;
         bool saving;
         Coroutine restarting;
@@ -118,100 +57,16 @@ namespace MiniGames.Editing
         MiniGameStage Stage => GameScreen != null ? GameScreen.Stage : null;
 
         void Start() {
-            if (restartButton != null) restartButton.onClick.AddListener(RestartPreview);
-            if (thumbnailButton != null) thumbnailButton.onClick.AddListener(TakeThumbnail);
-            if (splashThumbnailButton != null) splashThumbnailButton.onClick.AddListener(UseSplashThumbnail);
-            if (saveButton != null) saveButton.onClick.AddListener(Save);
-            if (closeButton == null) closeButton = MakeCloseButton();
-            if (closeButton != null) closeButton.onClick.AddListener(CloseEditor);
-            if (nameField != null) nameField.onValueChanged.AddListener(_ => MarkChanged());
-            if (publicToggle != null) publicToggle.onValueChanged.AddListener(_ => MarkChanged());
-
-            // The 3 backgrounds (start, loop and end) work the same way
-            SetUpBackgroundSlot(backgroundSlot, "Fondo", () => config.backgroundId, id => config.backgroundId = id);
-            SetUpBackgroundSlot(startBackgroundSlot, "Fondo de inicio", () => config.startBackgroundId, id => config.startBackgroundId = id);
-            SetUpBackgroundSlot(endBackgroundSlot, "Fondo de final", () => config.endBackgroundId, id => config.endBackgroundId = id);
+            // The minigames are also played in this scene: if the panel was saved on, it would cover them
+            if (!isOpen) Show(false);
+            AddPart(backgroundParts, MiniGameOptionKind.Background, "Fondo", () => config.backgroundId, id => config.backgroundId = id);
+            AddPart(backgroundParts, MiniGameOptionKind.Background, "Fondo de inicio", () => config.startBackgroundId, id => config.startBackgroundId = id);
+            AddPart(backgroundParts, MiniGameOptionKind.Background, "Fondo de final", () => config.endBackgroundId, id => config.endBackgroundId = id);
+            AddPart(storyParts, MiniGameOptionKind.Story, "Portada", () => config.splashStoryId, id => config.splashStoryId = id);
+            AddPart(storyParts, MiniGameOptionKind.Story, "Intro", () => config.introStoryId, id => config.introStoryId = id);
+            AddPart(storyParts, MiniGameOptionKind.Story, "Al perder", () => config.outroStoryId, id => config.outroStoryId = id);
+            AddPart(storyParts, MiniGameOptionKind.Story, "Al ganar", () => config.winStoryId, id => config.winStoryId = id);
             CreateSettings();
-            if (splashSlot != null) {
-                const string splashTitle = "Splash";
-                splashSlot.UseCreate();
-                splashSlot.OnPick += () => Pick(MiniGameOptionKind.Story, splashTitle, o => { config.splashStoryId = o.id; Changed(false); });
-                splashSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.splashStoryId = id; return false; }, splashTitle);
-                splashSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.splashStoryId, id => { config.splashStoryId = id; return false; }, splashTitle);
-                splashSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.splashStoryId, id => { config.splashStoryId = id; return false; }, splashTitle);
-            }
-            if (introSlot != null) {
-                introSlot.UseCreate();
-                introSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de intro", o => { config.introStoryId = o.id; Changed(false); });
-                introSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.introStoryId = id; return false; });
-            }
-            if (outroSlot != null) {
-                outroSlot.UseCreate();
-                outroSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de game over", o => { config.outroStoryId = o.id; Changed(false); });
-                outroSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.outroStoryId = id; return false; });
-            }
-            if (winSlot != null) {
-                winSlot.UseCreate();
-                winSlot.OnPick += () => Pick(MiniGameOptionKind.Story, "Historia de game win", o => { config.winStoryId = o.id; Changed(false); });
-                winSlot.OnCreate += () => Create(MiniGameOptionKind.Story, id => { config.winStoryId = id; return false; });
-                winSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.winStoryId, id => { config.winStoryId = id; return false; });
-            }
-            // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
-            // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
-            if (introSlot != null)
-                introSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.introStoryId, id => { config.introStoryId = id; return false; });
-            if (outroSlot != null)
-                outroSlot.OnEdit += () => Edit(MiniGameOptionKind.Story, config.outroStoryId, id => { config.outroStoryId = id; return false; });
-            // Duplicate: edits a copy (a new story of the user), the minigame uses it once saved
-            if (introSlot != null)
-                introSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.introStoryId, id => { config.introStoryId = id; return false; }, "Historia de intro");
-            if (outroSlot != null)
-                outroSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.outroStoryId, id => { config.outroStoryId = id; return false; }, "Historia de game over");
-            if (winSlot != null)
-                winSlot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Story, config.winStoryId, id => { config.winStoryId = id; return false; }, "Historia de game win");
-            // Delete: the minigame goes on without that story (the story itself is kept)
-            if (splashSlot != null) splashSlot.OnClear += () => { config.splashStoryId = null; Changed(false); };
-            if (introSlot != null) introSlot.OnClear += () => { config.introStoryId = null; Changed(false); };
-            if (outroSlot != null) outroSlot.OnClear += () => { config.outroStoryId = null; Changed(false); };
-            if (winSlot != null) winSlot.OnClear += () => { config.winStoryId = null; Changed(false); };
-
-            if (slotPartTemplate != null) slotPartTemplate.SetActive(false);
-            if (parallaxList != null)
-                parallaxList.OnAdd += () => Pick(MiniGameOptionKind.Object, "Objeto del fondo", o => {
-                    config.parallaxObjectIds.Add(o.id);
-                    Changed(true);
-                });
-                tabController.Init(OnTabClicked, 0);
-        }
-        [SerializeField] private GameObject charactersScreen;
-        [SerializeField] private GameObject backgroundsScreen;
-        [SerializeField] private GameObject StoriesScreen;
-        [SerializeField] private GameObject SettingsScreen;
-
-        private void OnTabClicked(int obj)
-        {
-            charactersScreen.SetActive(obj == 0);
-            backgroundsScreen.SetActive(obj == 1);
-            StoriesScreen.SetActive(obj == 2);
-            SettingsScreen.SetActive(obj == 3);
-        }
-
-        // A background of the minigame: it is changed for another one (picker) or edited (an own one is edited as it
-        // is; one of another user is saved as a copy of the user with the tag "minigame", see Edit). It is only
-        // created from scratch when it has none
-
-        void SetUpBackgroundSlot(MiniGameEditorSlot slot, string title, Func<string> get, Action<string> set) {
-            if (slot == null) return;
-            slot.UseCreateWhenEmpty();
-            slot.OnPick += () => Pick(MiniGameOptionKind.Background, title, o => { set(o.id); Changed(true); });
-            // Delete: the minigame goes on without that background (the background itself is kept)
-            slot.OnClear += () => { set(null); Changed(true); };
-            slot.OnEdit += () => Edit(MiniGameOptionKind.Background, get(), id => { set(id); return true; }, title);
-            slot.OnDuplicate += () => Duplicate(MiniGameOptionKind.Background, get(), id => { set(id); return true; }, title);
-            slot.OnCreate += () => {
-                if (string.IsNullOrEmpty(get()))
-                    Create(MiniGameOptionKind.Background, id => { set(id); return true; }, title);
-            };
         }
 
         // --- Opening ---
@@ -225,10 +80,7 @@ namespace MiniGames.Editing
                     onDone?.Invoke(false);
                     return;
                 }
-                MiniGamesData.LoadThumb(loadedMeta, tex => {
-                    loadedMeta.thumb = tex;
-                    if (meta == loadedMeta) ShowThumbnail();
-                });
+                MiniGamesData.LoadThumb(loadedMeta, tex => loadedMeta.thumb = tex);
                 Begin(loadedMeta, loadedConfig);
                 onDone?.Invoke(true);
             });
@@ -247,120 +99,68 @@ namespace MiniGames.Editing
             if (Game != null)
                 Game.FillDefaults(config);
             CreateMechanicSettings();
-            ShowOfficialValues();
+            LoadOfficialValues();
             CreateParts();
             newThumb = null;
-            if (nameField != null) nameField.SetTextWithoutNotify(meta != null && !string.IsNullOrEmpty(meta.name) ? meta.name : defaultName);
-            if (publicToggle != null) publicToggle.SetIsOnWithoutNotify(meta == null || meta.isPublic);
-            if (copyNotice != null) copyNotice.SetActive(IsCopy);
             UIManager.Instance.boardUI.SetEditingType(BoardUI.editingTypes.NONE);
             Events.ShowScreen(UIManager.screenType.MiniGameEditor);
             UIManager.Instance.hasUnsavedChanges = false;
+            OnDescribed?.Invoke();
         }
 
-        // --- The tab "Juego" of the mechanic ---
+        // --- The parts: the works of the minigame that can be changed ---
 
-        // One part of the tab: its copy of a template, and how it shows the config now
         class Part
         {
-            public GameObject root;
-            public Action refresh;
+            public string title;
+            public MiniGameOptionKind kind;
+            public bool clearable;
+            public Func<string> get;
+            // Only of the figures: whether the one it has is an object
+            public Func<bool> getIsObject;
+            // The id (null: empty), and whether it is an object (only the figures need it)
+            public Action<string, bool> set;
         }
 
+        // The ones the mechanic describes: made again on each opening
         readonly List<Part> parts = new List<Part>();
+        // The backgrounds (loop, start, end) and the stories: always the same ones
+        readonly List<Part> backgroundParts = new List<Part>();
+        readonly List<Part> storyParts = new List<Part>();
 
-        // Made again on each opening, from what the mechanic describes (they read and write that config)
+        static void AddPart(List<Part> list, MiniGameOptionKind kind, string title, Func<string> get, Action<string> set, bool clearable = true) {
+            list.Add(new Part { title = title, kind = kind, clearable = clearable, get = get, set = (id, _) => set(id) });
+        }
+
+        // From what the mechanic describes (they read and write the config being edited)
         void CreateParts() {
-            foreach (Part part in parts)
-                Destroy(part.root);
             parts.Clear();
-            bool parallax = Game != null && Game.UsesParallax;
-            if (parallaxList != null) parallaxList.gameObject.SetActive(parallax);
-            foreach (GameObject go in parallaxExtras)
-                if (go != null) go.SetActive(parallax);
             if (Game != null && config != null)
-                Game.DescribeParts(config, new MechanicParts(this));
+                Game.DescribeParts(config, new MechanicParts(parts));
         }
 
-        void RefreshParts() {
-            foreach (Part part in parts)
-                part.refresh?.Invoke();
-        }
-
-        // A copy of the template, after the parts already made (in the content of the tab), with its title in the
-        // label of its slot
-        GameObject NewPart(string title, out MiniGameEditorSlot slot) {
-            slot = null;
-            if (slotPartTemplate == null) {
-                Debug.LogWarning("[MiniGameEditor] No Slot Part Template: \"" + title + "\" can't be edited");
-                return null;
-            }
-            GameObject root = Instantiate(slotPartTemplate, slotPartTemplate.transform.parent);
-            root.name = "Part_" + title;
-            root.transform.SetAsLastSibling();
-            root.SetActive(true);
-            slot = root.GetComponentInChildren<MiniGameEditorSlot>(true);
-            if (slot != null) slot.SetTitle(title);
-            return root;
-        }
-
-        void AddSlotPart(MiniGameOptionKind kind, string title, Func<string> get, Action<string> set, bool clearable) {
-            GameObject root = NewPart(title, out MiniGameEditorSlot slot);
-            if (root == null) return;
-            parts.Add(new Part { root = root, refresh = () => slot?.Show(MiniGameEditorOptions.Find(kind, get())) });
-            if (slot == null) return;
-            slot.SetClearable(clearable);
-            slot.OnPick += () => Pick(kind, title, o => { set(o.id); Changed(true); });
-            slot.OnClear += () => { set(null); Changed(true); };
-            // Edit: opens the work in its editor. An own one is edited as it is; one of another user is saved as a new
-            // one of the user. Either way it gets the tag "minigame" and the minigame uses the saved one
-            slot.OnEdit += () => Edit(kind, get(), id => { set(id); return true; }, title);
-            slot.OnDuplicate += () => Duplicate(kind, get(), id => { set(id); return true; }, title);
-        }
-
-        // A character or an object: the picker shows both, and what is picked tells which one it is
-        void AddFigurePart(string title, Func<string> get, Func<bool> getIsObject, Action<string, bool> set, bool clearable) {
-            GameObject root = NewPart(title, out MiniGameEditorSlot slot);
-            if (root == null) return;
-            MiniGameOptionKind KindNow() => getIsObject() ? MiniGameOptionKind.Object : MiniGameOptionKind.Character;
-            parts.Add(new Part { root = root, refresh = () => slot?.Show(MiniGameEditorOptions.Find(KindNow(), get())) });
-            if (slot == null) return;
-            slot.SetClearable(clearable);
-            slot.OnPick += () => Pick(MiniGameOptionKind.Figure, title, o => {
-                set(o.id, o.kind == MiniGameOptionKind.Object);
-                Changed(true);
-            });
-            slot.OnClear += () => { set(null, false); Changed(true); };
-            // Edited (or duplicated) as what it is now: the saved one is of that same kind
-            slot.OnEdit += () => {
-                MiniGameOptionKind kind = KindNow();
-                Edit(kind, get(), id => { set(id, kind == MiniGameOptionKind.Object); return true; }, title);
-            };
-            slot.OnDuplicate += () => {
-                MiniGameOptionKind kind = KindNow();
-                Duplicate(kind, get(), id => { set(id, kind == MiniGameOptionKind.Object); return true; }, title);
-            };
-        }
-
-        // What the mechanics use to describe the tab (MiniGame.DescribeParts)
+        // What the mechanics use to describe their parts (MiniGame.DescribeParts)
         class MechanicParts : IMiniGameParts
         {
-            readonly MiniGameEditorScreen editor;
+            readonly List<Part> parts;
 
-            public MechanicParts(MiniGameEditorScreen editor) {
-                this.editor = editor;
+            public MechanicParts(List<Part> parts) {
+                this.parts = parts;
             }
 
             public void Character(string title, Func<string> get, Action<string> set, bool clearable = false) {
-                editor.AddSlotPart(MiniGameOptionKind.Character, title, get, set, clearable);
+                AddPart(parts, MiniGameOptionKind.Character, title, get, set, clearable);
             }
 
             public void Object(string title, Func<string> get, Action<string> set, bool clearable = true) {
-                editor.AddSlotPart(MiniGameOptionKind.Object, title, get, set, clearable);
+                AddPart(parts, MiniGameOptionKind.Object, title, get, set, clearable);
             }
 
             public void Figure(string title, Func<string> get, Func<bool> getIsObject, Action<string, bool> set, bool clearable = true) {
-                editor.AddFigurePart(title, get, getIsObject, set, clearable);
+                parts.Add(new Part {
+                    title = title, kind = MiniGameOptionKind.Figure, clearable = clearable, get = get,
+                    getIsObject = getIsObject, set = set
+                });
             }
         }
 
@@ -381,17 +181,16 @@ namespace MiniGames.Editing
 
         public override void OnInit() {
             isOpen = true;
+            if (preview == null) CreatePreview();
             if (Game == null || Stage == null) {
                 Debug.LogError("[MiniGameEditor] The scene has no MiniGameScreen with a game and a stage");
                 return;
             }
             Game.OnFinished += OnPreviewFinished;
             Game.OnPointsWon += OnPreviewPointsWon;
-           // MiniGameScreen.KeepSquare(preview);
+            Game.OnScoreChanged += OnPreviewScoreChanged;
             Stage.Open(preview);
             ApplyUIColors();
-            ShowAnimationSettings();
-            RefreshAll();
             StartPreview();
         }
 
@@ -400,10 +199,10 @@ namespace MiniGames.Editing
             StopAllCoroutines();
             restarting = null;
             pendingPreview = null;
-            if (picker != null) picker.Close();
             if (Game != null) {
                 Game.OnFinished -= OnPreviewFinished;
                 Game.OnPointsWon -= OnPreviewPointsWon;
+                Game.OnScoreChanged -= OnPreviewScoreChanged;
                 Game.Stop();
             }
             if (Stage != null) Stage.Close();
@@ -415,27 +214,26 @@ namespace MiniGames.Editing
                 Stage.Close();
         }
 
-        // --- Editing ---
-
-        void Pick(MiniGameOptionKind kind, string title, Action<MiniGameOption> onPick) {
-            if (picker != null)
-                picker.Open(kind, title, onPick);
-        }
-
-        // --- Creating a story or a background for the minigame ---
+        // --- Creating a work for the minigame ---
 
         // Assigns the work created to the minigame. Returns whether the preview shows it
         Func<string, bool> creating;
         // The minigame had changes not saved before going to create
         bool changedBeforeCreating;
 
-        // Opens the editor of a new story or background, that gets the tag "minigame". Leaving it comes back here
+        // The editor of a work of the minigame takes the place of this screen
+        public event Action OnWorkEditorOpened;
+        // Back in this screen. The id of the work saved there (null: nothing was saved), already in its part
+        public event Action<string> OnWorkEditorClosed;
+
+        // Opens the editor of a new work (never Figure), that gets the tag "minigame". Leaving it comes back here
         // title: of the part of the minigame, the name of the work if it is saved without one (MiniGameCreation.DefaultName)
         void Create(MiniGameOptionKind kind, Func<string, bool> assign, string title = null) {
             if (creating != null) return;
             Events.OnLoading(true);
             MiniGameCreation.GetTagId(tagId => {
                 Events.OnLoading(false);
+                if (creating != null) return; // asked twice in a row
                 if (string.IsNullOrEmpty(tagId)) {
                     Events.OnPopupTopSignalText("No se pudo crear");
                     return;
@@ -443,8 +241,19 @@ namespace MiniGames.Editing
                 creating = assign;
                 changedBeforeCreating = UIManager.Instance.hasUnsavedChanges;
                 MiniGameCreation.Begin(kind, tagId, title);
-                UIManager.Instance.CreateSelected(kind == MiniGameOptionKind.Story ? 1 : 4, true);
+                OnWorkEditorOpened?.Invoke();
+                UIManager.Instance.CreateSelected(CreateId(kind), true);
             });
+        }
+
+        // The id of each kind in UIManager.CreateSelected
+        static int CreateId(MiniGameOptionKind kind) {
+            switch (kind) {
+                case MiniGameOptionKind.Story: return 1;
+                case MiniGameOptionKind.Character: return 2;
+                case MiniGameOptionKind.Object: return 3;
+                default: return 4;
+            }
         }
 
         // --- Editing a work of the minigame ---
@@ -469,6 +278,7 @@ namespace MiniGames.Editing
             Events.OnLoading(true);
             MiniGameCreation.GetTagId(tagId => {
                 Events.OnLoading(false);
+                if (creating != null) return; // asked twice in a row
                 if (string.IsNullOrEmpty(tagId)) {
                     Events.OnPopupTopSignalText(duplicate ? "No se pudo duplicar" : "No se pudo editar");
                     return;
@@ -498,6 +308,7 @@ namespace MiniGames.Editing
                         Data.Instance.sObjectsData.CopySourceId = id;
                     }
                 }
+                OnWorkEditorOpened?.Invoke();
             });
         }
 
@@ -539,12 +350,12 @@ namespace MiniGames.Editing
             UIManager.Instance.hasUnsavedChanges = changedBeforeCreating;
             if (!string.IsNullOrEmpty(createdId))
                 Changed(assign(createdId));
+            OnWorkEditorClosed?.Invoke(createdId);
         }
 
         // affectsPreview: the game shows it (the stories are only played in the real game)
         void Changed(bool affectsPreview) {
             MarkChanged();
-            RefreshAll();
             if (affectsPreview)
                 SchedulePreview();
         }
@@ -553,92 +364,83 @@ namespace MiniGames.Editing
             UIManager.Instance.hasUnsavedChanges = true;
         }
 
-        void RefreshAll() {
-            if (config == null) return;
-            if (backgroundSlot != null) backgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.backgroundId));
-            if (startBackgroundSlot != null) startBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.startBackgroundId));
-            if (endBackgroundSlot != null) endBackgroundSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Background, config.endBackgroundId));
-            ShowSettings();
-            if (splashSlot != null) splashSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.splashStoryId));
-            if (introSlot != null) introSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.introStoryId));
-            if (outroSlot != null) outroSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.outroStoryId));
-            if (winSlot != null) winSlot.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Story, config.winStoryId));
-            RefreshParts();
-            if (parallaxList != null)
-                parallaxList.Show(config.parallaxObjectIds.Count, (item, i) => {
-                    item.Show(MiniGameEditorOptions.Find(MiniGameOptionKind.Object, config.parallaxObjectIds[i]));
-                    item.OnRemove += () => { config.parallaxObjectIds.RemoveAt(i); Changed(true); };
-                    item.OnEdit += () => Edit(MiniGameOptionKind.Object, config.parallaxObjectIds[i], id => {
-                        if (i < config.parallaxObjectIds.Count) config.parallaxObjectIds[i] = id;
-                        return true;
-                    }, "Objeto del fondo");
-                });
-            ShowThumbnail();
-            if (splashThumbnailButton != null)
-                splashThumbnailButton.interactable = !string.IsNullOrEmpty(config.splashStoryId);
-        }
-
         // --- Settings (values of the minigame edited as text: numbers, etc) ---
 
         // A setting: shows a value of the config as text and sets it back from the text edited
         class Setting
         {
-            public MinigameEditorSetting view;
             public string title;
             public Func<string> get;
             public Action<string> set;
-            // How a value of get is shown in the title (ex: the label of a choice). Null: as it is
-            public Func<string, string> display;
-
-            public string Display(string value) => display != null ? display(value) : value;
+            // What it is chosen from (null: it is a number)
+            public List<SettingOption> options;
+            // The options are colors: the web editor shows their swatches
+            public bool isColor;
+            // Its value in the original of Fabulab (null: not known)
+            public string official;
+            // Whether the game of this mechanic uses it (null: all of them do)
+            public Func<bool> isUsed;
         }
 
-        // The label of each value (the values and labels of a list), for the titles
-        static Func<string, string> LabelOf(IList<string> values, IList<string> labels) {
-            return value => {
-                int i = values.IndexOf(value ?? "");
-                return i >= 0 && i < labels.Count ? labels[i] : value;
-            };
+        // An option of a setting: the value saved, and how it is shown. color: of its swatch, "#rrggbb" (null: none)
+        public class SettingOption
+        {
+            public string value;
+            public string label;
+            public string color;
+        }
+
+        static List<SettingOption> OptionsOf(IList<string> values, IList<string> labels) {
+            List<SettingOption> options = new List<SettingOption>();
+            for (int i = 0; i < values.Count && i < labels.Count; i++)
+                options.Add(new SettingOption { value = values[i], label = labels[i] });
+            return options;
+        }
+
+        // The colors of UIPaletteColors, by their name. The first option is empty: its label is defaultLabel
+        static List<SettingOption> ColorOptionsOf(string defaultLabel) {
+            List<SettingOption> options = new List<SettingOption>();
+            List<string> values = UIPaletteColors.Names();
+            values.Insert(0, "");
+            foreach (string value in values) {
+                bool visible = UIPaletteColors.TryGet(value, out Color color) && color.a > 0;
+                options.Add(new SettingOption {
+                    value = value,
+                    label = string.IsNullOrEmpty(value) ? defaultLabel : visible ? UIPaletteColors.Label(value) : "Transparente",
+                    color = visible ? "#" + ColorUtility.ToHtmlStringRGB(color) : null
+                });
+            }
+            return options;
         }
 
         readonly List<Setting> settings = new List<Setting>();
         // The ones of the game design of the mechanic being edited (MiniGame.DescribeSettings): made again when a
         // minigame opens, in their own place after the length of the level
         readonly List<Setting> mechanicSettings = new List<Setting>();
-        // The animations of the characters: hidden for the mechanics without characters (MiniGame.UsesCharacterAnims)
-        readonly List<Setting> animationSettings = new List<Setting>();
-        // The expressions of the main character: hidden for the mechanics without one (MiniGame.UsesHeroEmotions)
-        readonly List<Setting> emotionSettings = new List<Setting>();
         Setting levelDurationSetting;
 
-        // One copy of the template per setting. The ones every mechanic has are here; the game design of each one is
-        // added by the mechanic (CreateMechanicSettings)
+        // The ones every mechanic has. The game design of each one is added by the mechanic (CreateMechanicSettings)
         void CreateSettings() {
-            if (settingTemplate == null) return;
-            settingTemplate.gameObject.SetActive(false);
-
             levelDurationSetting = AddNumberSetting("Duración del nivel (segundos, 0 = infinito)",
                 () => config.levelDuration, v => config.levelDuration = Mathf.Max(0, v), affectsPreview: true);
             AddNumberSetting("Escala del personaje principal (1 = normal)",
                 () => config.playerScale, v => { if (v > 0) config.playerScale = v; }, affectsPreview: true);
             AddNumberSetting("Escala de los personajes (1 = normal)",
                 () => config.charactersScale, v => { if (v > 0) config.charactersScale = v; }, affectsPreview: true);
-            // The obstacles list shows it in the objects without a scale of their own: refreshed when it changes
             AddNumberSetting("Escala de los objetos (1 = normal)",
-                () => config.objectsScale, v => { if (v > 0 && !Mathf.Approximately(v, config.objectsScale)) { config.objectsScale = v; RefreshAll(); } },
-                affectsPreview: true);
-            animationSettings.Add(AddAnimationSetting("Animación por defecto de los personajes", "Caminar",
-                () => config.charactersAnim, v => config.charactersAnim = v));
-            animationSettings.Add(AddAnimationSetting("Animación al chocar", "Choque",
-                () => config.playerHitAnim, v => config.playerHitAnim = v));
-            animationSettings.Add(AddAnimationSetting("Animación de los personajes chocados", "Quieto",
-                () => config.characterHitAnim, v => config.characterHitAnim = v));
-            animationSettings.Add(AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
-                () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v));
-            emotionSettings.Add(AddEmotionSetting("Emoción del personaje principal al hacer algo bien", MiniGame.DefaultHappy,
-                () => config.happyEmotion, v => config.happyEmotion = v));
-            emotionSettings.Add(AddEmotionSetting("Emoción del personaje principal al hacer algo mal", MiniGame.DefaultSad,
-                () => config.sadEmotion, v => config.sadEmotion = v));
+                () => config.objectsScale, v => { if (v > 0) config.objectsScale = v; }, affectsPreview: true);
+            AddAnimationSetting("Animación por defecto de los personajes", "Caminar",
+                () => config.charactersAnim, v => config.charactersAnim = v).isUsed = () => Game == null || Game.UsesCharacterAnims && Game.UsesDefaultAnim;
+            AddAnimationSetting("Animación al chocar", "Choque",
+                () => config.playerHitAnim, v => config.playerHitAnim = v).isUsed = () => Game == null || Game.UsesCharacterAnims && Game.UsesCrashAnim;
+            AddAnimationSetting("Animación de los personajes chocados", "Quieto",
+                () => config.characterHitAnim, v => config.characterHitAnim = v).isUsed = () => Game == null || Game.UsesCharacterAnims && Game.UsesCrashedAnims;
+            AddAnimationSetting("Animación de los otros personajes cuando el principal choca", "Siguen igual",
+                () => config.othersOnCrashAnim, v => config.othersOnCrashAnim = v).isUsed = () => Game == null || Game.UsesCharacterAnims && Game.UsesCrashedAnims;
+            AddEmotionSetting("Emoción del personaje principal al hacer algo bien", MiniGame.DefaultHappy,
+                () => config.happyEmotion, v => config.happyEmotion = v).isUsed = () => Game == null || Game.UsesHeroEmotions;
+            AddEmotionSetting("Emoción del personaje principal al hacer algo mal", MiniGame.DefaultSad,
+                () => config.sadEmotion, v => config.sadEmotion = v).isUsed = () => Game == null || Game.UsesHeroEmotions;
             AddColorSetting("Color de fondo de la UI",
                 () => config.uiBackgroundColor, v => config.uiBackgroundColor = v);
             AddColorSetting("Color del texto de la UI",
@@ -653,78 +455,38 @@ namespace MiniGames.Editing
             List<string> values = new List<string>();
             List<string> labels = new List<string>();
             MiniGameBackgroundLight.GetChoices(MiniGameBackgroundLight.Lighting(Stage), "Normal", values, labels);
-            AddSetting(title, () => get() ?? "",
-                value => {
-                    if (value == (get() ?? "")) return false;
-                    set(value);
-                    return true;
-                },
-                affectsPreview: true,
-                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
-                display: LabelOf(values, labels));
+            AddChoiceSetting(title, OptionsOf(values, labels), get, set);
         }
 
         // The font of every text of the UI: one of FontAssets (the ones of the balloons of the stories), saved by its id
-        // as text. The first option keeps the ones of the prefab (saved empty). The containers of this screen change at
-        // once; the preview, the next time points are won
+        // as text. The first option keeps the ones of the prefab (saved empty)
         void AddFontSetting(string title, Func<string> get, Action<string> set) {
             List<string> values = new List<string> { "" };
             List<string> labels = new List<string> { UIPaletteColors.DefaultLabel };
             MinigameUIContainer.GetChoices(values, labels);
-            // The dropdown says fontSampleText in each font (as the one of the balloons, EditFieldUI); the names are
-            // kept for the texts that show the value
-            List<string> optionLabels = new List<string> { UIPaletteColors.DefaultLabel };
-            List<TMP_FontAsset> optionFonts = new List<TMP_FontAsset> { null };
-            for (int i = 1; i < values.Count; i++) {
-                optionLabels.Add(fontSampleText);
-                optionFonts.Add(MinigameUIContainer.GetFont(values[i]));
-            }
-            AddSetting(title, () => get() ?? "",
-                value => {
-                    if (value == (get() ?? "")) return false;
-                    set(value);
-                    ApplyUIColors();
-                    return true;
-                },
-                affectsPreview: false,
-                init: (view, onChanged) => {
-                    view.InitChoice(title, optionLabels, values, "", onChanged);
-                    view.SetOptionFonts(optionFonts);
-                },
-                display: LabelOf(values, labels));
+            AddUISetting(title, OptionsOf(values, labels), get, set);
         }
-
-        [Tooltip("Text of every option of the font setting, written in its font")]
-        [SerializeField] string fontSampleText = "Hola";
 
         // A color of the UI (UIPaletteColors), saved by its name. The first option keeps the one of the prefab (saved
-        // empty). The preview shows it the next time points are won; the containers of this screen, at once
+        // empty)
         void AddColorSetting(string title, Func<string> get, Action<string> set) {
-            // Each color is shown as its swatch (the dropdown of the template needs its Caption Image and Item Image)
-            List<TMPro.TMP_Dropdown.OptionData> options = UIPaletteColors.Options(UIPaletteColors.DefaultLabel, colorSwatch, out List<string> values);
-            AddSetting(title, () => get() ?? "",
-                value => {
-                    if (value == (get() ?? "")) return false;
-                    set(value);
-                    ApplyUIColors();
-                    return true;
-                },
-                affectsPreview: false,
-                init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged),
-                display: LabelOf(values, options.ConvertAll(o => o.text)));
+            AddUISetting(title, ColorOptionsOf(UIPaletteColors.DefaultLabel), get, set).isColor = true;
         }
 
-        [Tooltip("Optional: the image of each color in the color settings, tinted with it (empty: a square)")]
-        [SerializeField] Sprite colorSwatch;
+        // It changes the UI over the preview at once: the game goes on
+        Setting AddUISetting(string title, List<SettingOption> options, Func<string> get, Action<string> set) {
+            return AddChoiceSetting(title, options, get, value => {
+                set(value);
+                ApplyUIColors();
+            }, affectsPreview: false);
+        }
 
-        // The MinigameUIContainer of this screen, with the colors of the minigame being edited
+        // The UI over the preview, with the colors of the minigame being edited
         void ApplyUIColors() {
             if (config != null)
                 MinigameUIContainer.ApplyAll(this, config.uiBackgroundColor, config.uiFontColor, config.uiFont);
         }
 
-        // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
-        // The first option is the default one (saved empty)
         // An expression of the face (CharacterAnimsManager.emojis), by the name of its clip: the first option is the
         // default one (saved empty), then none (MiniGame.NoEmotion), then each one as "<its emoji> (<its clip>)"
         Setting AddEmotionSetting(string title, string defaultClip, Func<string> get, Action<string> set) {
@@ -735,17 +497,11 @@ namespace MiniGames.Editing
                 labels.Add(string.IsNullOrEmpty(emoji.name) ? emoji.clip.name : emoji.name + "  (" + emoji.clip.name + ")");
                 values.Add(emoji.clip.name);
             }
-            return AddSetting(title, () => get() ?? "",
-                value => {
-                    if (value == (get() ?? "")) return false;
-                    set(value);
-                    return true;
-                },
-                affectsPreview: true,
-                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
-                display: LabelOf(values, labels));
+            return AddChoiceSetting(title, OptionsOf(values, labels), get, set);
         }
 
+        // An animation of the characters (CharacterAnimsManager.all), saved by the name of its clip.
+        // The first option is the default one (saved empty)
         Setting AddAnimationSetting(string title, string defaultLabel, Func<string> get, Action<string> set) {
             List<string> labels = new List<string> { defaultLabel };
             List<string> values = new List<string> { "" };
@@ -754,15 +510,7 @@ namespace MiniGames.Editing
                 labels.Add(string.IsNullOrEmpty(anim.name) ? anim.clip.name : anim.name);
                 values.Add(anim.clip.name);
             }
-            return AddSetting(title, () => get() ?? "",
-                value => {
-                    if (value == (get() ?? "")) return false;
-                    set(value);
-                    return true;
-                },
-                affectsPreview: true,
-                init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
-                display: LabelOf(values, labels));
+            return AddChoiceSetting(title, OptionsOf(values, labels), get, set);
         }
 
         // A number: empty is 0, and a text that is not a number keeps the value it had
@@ -776,76 +524,45 @@ namespace MiniGames.Editing
                     set(value);
                     return !Mathf.Approximately(get(), before);
                 },
-                affectsPreview, TMP_InputField.ContentType.DecimalNumber);
+                affectsPreview);
         }
 
-        // set returns whether the value changed. init: how the view is made (default: a field of that content type)
-        Setting AddSetting(string title, Func<string> get, Func<string, bool> set, bool affectsPreview,
-            TMP_InputField.ContentType contentType = TMP_InputField.ContentType.Standard,
-            Action<MinigameEditorSetting, Action<string>> init = null, Func<string, string> display = null) {
-            MinigameEditorSetting view = Instantiate(settingTemplate, settingTemplate.transform.parent);
-            view.gameObject.SetActive(true);
-            Setting setting = new Setting { view = view, title = title, get = get, display = display };
+        // One of the options, saved by its value (empty: the default one)
+        Setting AddChoiceSetting(string title, List<SettingOption> options, Func<string> get, Action<string> set, bool affectsPreview = true) {
+            return AddSetting(title, () => get() ?? "",
+                value => {
+                    if (value == (get() ?? "")) return false;
+                    set(value);
+                    return true;
+                },
+                affectsPreview, options);
+        }
+
+        // set returns whether the value changed
+        Setting AddSetting(string title, Func<string> get, Func<string, bool> set, bool affectsPreview, List<SettingOption> options = null) {
+            Setting setting = new Setting { title = title, get = get, options = options };
             setting.set = text => {
-                if (config == null) return;
-                if (set(text)) {
-                    MarkChanged();
-                    if (affectsPreview) SchedulePreview();
-                }
-                view.Show(get()); // shows it as it was kept
+                if (config == null || !set(text)) return;
+                MarkChanged();
+                if (affectsPreview) SchedulePreview();
             };
-            if (init != null)
-                init(view, setting.set);
-            else
-                view.Init(title, "", setting.set, contentType);
             (addingMechanicSettings ? mechanicSettings : settings).Add(setting);
             return setting;
         }
 
         bool addingMechanicSettings;
 
-        void ShowAnimationSettings() {
-            // In the order of CreateSettings: the default one, the crash of the main one, the crashed ones, the others
-            bool[] shown = {
-                Game == null || Game.UsesCharacterAnims && Game.UsesDefaultAnim,
-                Game == null || Game.UsesCharacterAnims && Game.UsesCrashAnim,
-                Game == null || Game.UsesCharacterAnims && Game.UsesCrashedAnims,
-                Game == null || Game.UsesCharacterAnims && Game.UsesCrashedAnims
-            };
-            for (int i = 0; i < animationSettings.Count; i++)
-                animationSettings[i].view.gameObject.SetActive(i < shown.Length ? shown[i] : shown[0]);
-            bool emotions = Game == null || Game.UsesHeroEmotions;
-            foreach (Setting setting in emotionSettings)
-                setting.view.gameObject.SetActive(emotions);
-            // The games of one background: without the ones of the start and of the end
-            bool startEnd = Game == null || Game.UsesStartEndBackgrounds;
-            GameObject start = startBackgroundSection != null ? startBackgroundSection
-                : startBackgroundSlot != null ? startBackgroundSlot.gameObject : null;
-            GameObject end = endBackgroundSection != null ? endBackgroundSection
-                : endBackgroundSlot != null ? endBackgroundSlot.gameObject : null;
-            if (start != null) start.SetActive(startEnd);
-            if (end != null) end.SetActive(startEnd);
-        }
-
         // The settings of the game design of the mechanic of the config being edited. Made again on each opening:
         // they read and write that config
         void CreateMechanicSettings() {
-            foreach (Setting setting in mechanicSettings)
-                Destroy(setting.view.gameObject);
             mechanicSettings.Clear();
-            ShowAnimationSettings();
-            if (settingTemplate == null || Game == null || config == null) return;
+            if (Game == null || config == null) return;
             addingMechanicSettings = true;
             try {
                 Game.DescribeSettings(config, new MechanicSettings(this));
             } finally {
                 addingMechanicSettings = false;
             }
-            // In their place: after the length of the level
-            if (levelDurationSetting == null) return;
-            int index = levelDurationSetting.view.transform.GetSiblingIndex() + 1;
-            foreach (Setting setting in mechanicSettings)
-                setting.view.transform.SetSiblingIndex(index++);
         }
 
         // What the mechanics use to add their settings (MiniGame.DescribeSettings)
@@ -866,34 +583,16 @@ namespace MiniGames.Editing
             }
 
             public void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set) {
-                editor.AddSetting(title, () => get() ?? "",
-                    value => {
-                        if (value == (get() ?? "")) return false;
-                        set(value);
-                        return true;
-                    },
-                    affectsPreview: true,
-                    init: (view, onChanged) => view.InitChoice(title, labels, values, "", onChanged),
-                    display: LabelOf(values, labels));
+                editor.AddChoiceSetting(title, OptionsOf(values, labels), get, set);
             }
 
             public void Color(string title, string defaultLabel, Func<string> get, Action<string> set) {
-                // Each color shown as its swatch, like the colors of the UI
-                List<TMP_Dropdown.OptionData> options = UIPaletteColors.Options(defaultLabel, editor.colorSwatch, out List<string> values);
-                editor.AddSetting(title, () => get() ?? "",
-                    value => {
-                        if (value == (get() ?? "")) return false;
-                        set(value);
-                        return true;
-                    },
-                    affectsPreview: true,
-                    init: (view, onChanged) => view.InitChoice(title, options, values, "", onChanged),
-                    display: LabelOf(values, options.ConvertAll(o => o.text)));
+                editor.AddChoiceSetting(title, ColorOptionsOf(defaultLabel), get, set).isColor = true;
             }
         }
 
         // Only reads the values the mechanic describes (in the same order as MechanicSettings adds them): the ones of
-        // the original minigame, for the titles
+        // the original minigame
         class RecordedSettings : IMiniGameSettings
         {
             public readonly List<string> values = new List<string>();
@@ -904,19 +603,19 @@ namespace MiniGames.Editing
             public void Color(string title, string defaultLabel, Func<string> get, Action<string> set) => values.Add(get() ?? "");
         }
 
-        // --- The values of the original of Fabulab (the official minigame of the mechanic), next to each title ---
+        // --- The values of the original of Fabulab (the official minigame of the mechanic) ---
 
         // By mechanic, loaded once (null: it has none)
         readonly Dictionary<string, MiniGameConfig> officialConfigs = new Dictionary<string, MiniGameConfig>();
         readonly HashSet<string> loadingOfficials = new HashSet<string>();
 
-        // The titles without values, and then with the ones of the official minigame once it is loaded
-        void ShowOfficialValues() {
-            ShowTitles(null);
+        // None, and then the ones of the official minigame once it is loaded
+        void LoadOfficialValues() {
+            KeepOfficialValues(null);
             if (config == null || string.IsNullOrEmpty(config.mechanic)) return;
             string mechanic = config.mechanic;
             if (officialConfigs.TryGetValue(mechanic, out MiniGameConfig official)) {
-                ShowTitles(official);
+                KeepOfficialValues(official);
                 return;
             }
             if (!loadingOfficials.Add(mechanic)) return;
@@ -932,12 +631,14 @@ namespace MiniGames.Editing
         void OnOfficialLoaded(string mechanic, MiniGameConfig official) {
             loadingOfficials.Remove(mechanic);
             officialConfigs[mechanic] = official;
-            if (this != null && config != null && config.mechanic == mechanic)
-                ShowTitles(official);
+            if (this != null && config != null && config.mechanic == mechanic) {
+                KeepOfficialValues(official);
+                OnDescribed?.Invoke();
+            }
         }
 
-        // Each title with the value of reference next to it, in parentheses (null: only the titles)
-        void ShowTitles(MiniGameConfig reference) {
+        // The value each setting has in the reference (null: not known)
+        void KeepOfficialValues(MiniGameConfig reference) {
             List<string> generalValues = null;
             List<string> mechanicValues = null;
             if (reference != null && config != null) {
@@ -957,25 +658,13 @@ namespace MiniGames.Editing
                     mechanicValues = recorded.values;
                 }
             }
-            ShowTitles(settings, generalValues);
-            ShowTitles(mechanicSettings, mechanicValues);
+            KeepOfficialValues(settings, generalValues);
+            KeepOfficialValues(mechanicSettings, mechanicValues);
         }
 
-        static void ShowTitles(List<Setting> list, List<string> values) {
-            for (int i = 0; i < list.Count; i++) {
-                Setting s = list[i];
-                bool withValue = values != null && i < values.Count;
-                string shown = withValue ? s.Display(values[i]) : null;
-                s.view.SetTitle(string.IsNullOrEmpty(shown) ? s.title : s.title + " (" + shown + ")");
-            }
-        }
-
-        void ShowSettings() {
-            if (config == null) return;
-            foreach (Setting setting in settings)
-                setting.view.Show(setting.get());
-            foreach (Setting setting in mechanicSettings)
-                setting.view.Show(setting.get());
+        static void KeepOfficialValues(List<Setting> list, List<string> values) {
+            for (int i = 0; i < list.Count; i++)
+                list[i].official = values != null && i < values.Count ? values[i] : null;
         }
 
         static string FormatNumber(float value) {
@@ -989,7 +678,235 @@ namespace MiniGames.Editing
                 System.Globalization.CultureInfo.InvariantCulture, out value);
         }
 
+        // --- What the page shows (MiniGameWebEditor) ---
+
+        // A minigame opened, or the values of its original arrived: the page has to show its settings again
+        public event Action OnDescribed;
+
+        // A setting as the page shows it
+        public class SettingDescription
+        {
+            public string id;
+            public string title;
+            // number, choice or color
+            public string kind;
+            public string value;
+            // Its value in the original of Fabulab (null: not known)
+            public string official;
+            // Null: it is a number
+            public List<SettingOption> options;
+        }
+
+        public string MiniGameId => meta != null ? meta.id : "";
+        public string MiniGameName => meta != null && !string.IsNullOrEmpty(meta.name) ? meta.name : defaultName;
+        public bool IsPublic => meta == null || meta.isPublic;
+        // Its thumbnail is in the images of this artist
+        public string OwnerId => meta?.userID ?? "";
+        // Not saved yet
+        public bool HasChanges => config != null && UIManager.Instance.hasUnsavedChanges;
+
+        // A new thumbnail was taken, not saved yet. Null: it was asked for and there is none
+        public event Action<Texture2D> OnThumbnailTaken;
+
+        // The settings shown, with their ids (the same until another minigame opens): the length of the level, the
+        // ones of the mechanic, and the rest
+        IEnumerable<KeyValuePair<string, Setting>> ShownSettings() {
+            if (config == null) yield break;
+            for (int i = 0; i < settings.Count; i++) {
+                if (settings[i].isUsed == null || settings[i].isUsed())
+                    yield return new KeyValuePair<string, Setting>("general" + i, settings[i]);
+                if (settings[i] != levelDurationSetting) continue;
+                for (int m = 0; m < mechanicSettings.Count; m++)
+                    yield return new KeyValuePair<string, Setting>("mechanic" + m, mechanicSettings[m]);
+            }
+        }
+
+        public List<SettingDescription> DescribeSettings() {
+            List<SettingDescription> list = new List<SettingDescription>();
+            foreach (KeyValuePair<string, Setting> e in ShownSettings()) {
+                Setting s = e.Value;
+                list.Add(new SettingDescription {
+                    id = e.Key,
+                    title = s.title,
+                    kind = s.options == null ? "number" : s.isColor ? "color" : "choice",
+                    value = s.get(),
+                    official = s.official,
+                    options = s.options
+                });
+            }
+            return list;
+        }
+
+        // The value of each setting, by its id
+        public Dictionary<string, string> SettingValues() {
+            Dictionary<string, string> values = new Dictionary<string, string>();
+            foreach (KeyValuePair<string, Setting> e in ShownSettings())
+                values[e.Key] = e.Value.get();
+            return values;
+        }
+
+        // The mechanic may adjust the value. False: there is no such setting
+        public bool SetSetting(string id, string value) {
+            foreach (KeyValuePair<string, Setting> e in ShownSettings()) {
+                if (e.Key != id) continue;
+                e.Value.set(value);
+                return true;
+            }
+            return false;
+        }
+
+        // A work, as the page names it. kind: character, object, background or story
+        public class WorkReference
+        {
+            public string kind;
+            public string id;
+        }
+
+        // A character, object, background or story of the minigame, as the page shows it
+        public class PartDescription
+        {
+            public string id;
+            public string title;
+            // What can be picked for it: character, object, background, story, or figure (a character or an object)
+            public string kind;
+            public bool clearable;
+            // Null: empty
+            public WorkReference work;
+        }
+
+        static string KindName(MiniGameOptionKind kind) => kind.ToString().ToLowerInvariant();
+
+        // What the part has now (a figure: a character or an object)
+        static MiniGameOptionKind KindNow(Part part) {
+            return part.getIsObject == null ? part.kind
+                : part.getIsObject() ? MiniGameOptionKind.Object : MiniGameOptionKind.Character;
+        }
+
+        static WorkReference WorkOf(Part part) {
+            string id = part.get();
+            return string.IsNullOrEmpty(id) ? null : new WorkReference { kind = KindName(KindNow(part)), id = id };
+        }
+
+        // The tabs of the page with works: the ids of their parts start with their name
+        public enum PartGroup { part, background, story }
+        public static readonly PartGroup[] PartGroups = { PartGroup.part, PartGroup.background, PartGroup.story };
+
+        // The parts of a tab, with their ids (the same until another minigame opens)
+        IEnumerable<KeyValuePair<string, Part>> ShownParts(PartGroup group) {
+            if (config == null) yield break;
+            List<Part> list = group == PartGroup.part ? parts : group == PartGroup.background ? backgroundParts : storyParts;
+            int count = list.Count;
+            // The games of one background: without the ones of the start and of the end
+            if (group == PartGroup.background && Game != null && !Game.UsesStartEndBackgrounds) count = Mathf.Min(count, 1);
+            for (int i = 0; i < count; i++)
+                yield return new KeyValuePair<string, Part>(group.ToString() + i, list[i]);
+        }
+
+        Part FindPart(string id) {
+            foreach (PartGroup group in PartGroups)
+                foreach (KeyValuePair<string, Part> e in ShownParts(group))
+                    if (e.Key == id) return e.Value;
+            return null;
+        }
+
+        public List<PartDescription> DescribeParts(PartGroup group) {
+            List<PartDescription> list = new List<PartDescription>();
+            foreach (KeyValuePair<string, Part> e in ShownParts(group))
+                list.Add(new PartDescription {
+                    id = e.Key,
+                    title = e.Value.title,
+                    kind = KindName(e.Value.kind),
+                    clearable = e.Value.clearable,
+                    work = WorkOf(e.Value)
+                });
+            return list;
+        }
+
+        // The ids of the objects of the background, in their order. Null: the mechanic doesn't use them
+        public List<string> ParallaxObjects() {
+            return config != null && Game != null && Game.UsesParallax ? new List<string>(config.parallaxObjectIds) : null;
+        }
+
+        // workId empty: the part is left empty. False: there is
+        // no such part, or it can't be empty
+        public bool SetPart(string id, string workId, bool isObject) {
+            Part part = FindPart(id);
+            bool empty = string.IsNullOrEmpty(workId);
+            if (part == null || empty && !part.clearable) return false;
+            part.set(empty ? null : workId, !empty && isObject);
+            Changed(InPreview(part));
+            return true;
+        }
+
+        // The stories are only played in the real game
+        static bool InPreview(Part part) => part.kind != MiniGameOptionKind.Story;
+
+        // The editor of works that opens: for a new work, the one the part has, or a copy of it
+        public enum WorkAction { create, edit, duplicate }
+
+        // Opens the work of a part in its editor: once saved, the part has it.
+        // isObject: only to create one for a figure. False: there is no such part, or it has no work to open
+        public bool OpenPartWork(string id, WorkAction action, bool isObject) {
+            Part part = FindPart(id);
+            if (part == null) return false;
+            MiniGameOptionKind kind = action != WorkAction.create || part.kind != MiniGameOptionKind.Figure ? KindNow(part)
+                : isObject ? MiniGameOptionKind.Object : MiniGameOptionKind.Character;
+            return OpenEditorFor(action, kind, part.get(), savedId => {
+                part.set(savedId, kind == MiniGameOptionKind.Object);
+                return InPreview(part);
+            }, part.title);
+        }
+
+        // The same with an object of the background: create adds a new one to the list (index and workId are not used)
+        public bool OpenParallaxWork(int index, string workId, WorkAction action) {
+            List<string> objects = ParallaxObjects();
+            if (objects == null) return false;
+            bool isNew = action == WorkAction.create;
+            if (!isNew && (index < 0 || index >= objects.Count || objects[index] != workId)) return false;
+            return OpenEditorFor(action, MiniGameOptionKind.Object, workId, savedId => {
+                if (isNew) config.parallaxObjectIds.Add(savedId);
+                else if (index < config.parallaxObjectIds.Count) config.parallaxObjectIds[index] = savedId;
+                return true;
+            }, "Objeto del fondo");
+        }
+
+        bool OpenEditorFor(WorkAction action, MiniGameOptionKind kind, string id, Func<string, bool> assign, string title) {
+            if (creating != null || action != WorkAction.create && string.IsNullOrEmpty(id)) return false;
+            if (action == WorkAction.create) Create(kind, assign, title);
+            else if (action == WorkAction.edit) Edit(kind, id, assign, title);
+            else Duplicate(kind, id, assign, title);
+            return true;
+        }
+
+        public bool AddParallaxObject(string workId) {
+            if (ParallaxObjects() == null || string.IsNullOrEmpty(workId)) return false;
+            config.parallaxObjectIds.Add(workId);
+            Changed(true);
+            return true;
+        }
+
+        // workId: the one the page shows there. Another one: the list changed meanwhile, nothing is removed
+        public bool RemoveParallaxObject(int index, string workId) {
+            List<string> objects = ParallaxObjects();
+            if (objects == null || index < 0 || index >= objects.Count || objects[index] != workId) return false;
+            config.parallaxObjectIds.RemoveAt(index);
+            Changed(true);
+            return true;
+        }
+
         // --- Preview ---
+
+        // Over the empty panel of the prefab: shown and hidden with it
+        void CreatePreview() {
+            GameObject view = new GameObject("Preview", typeof(RectTransform), typeof(RawImage), typeof(AspectRatioFitter));
+            view.layer = panel.layer;
+            view.transform.SetParent(panel.transform, false);
+            AspectRatioFitter fitter = view.GetComponent<AspectRatioFitter>();
+            fitter.aspectRatio = 1;
+            fitter.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            preview = view.GetComponent<RawImage>();
+            if (GameScreen != null) previewUI = GameScreen.CopyUI((RectTransform)panel.transform);
+        }
 
         // Several changes in a row restart the preview once
         void SchedulePreview() {
@@ -1017,6 +934,7 @@ namespace MiniGames.Editing
             Stage.ResetBackgroundColor();
             Stage.SetRendering(true);
             Game.Apply(config);
+            previewUI?.ShowPlaying(); // before the game starts: it says its first score
             Game.Init(Stage, GameScreen.GetCharacterId());
             Game.Play();
         }
@@ -1027,9 +945,14 @@ namespace MiniGames.Editing
                     config?.uiBackgroundColor, config?.uiFontColor, config?.uiFont);
         }
 
+        void OnPreviewScoreChanged(int score) {
+            previewUI?.ShowScore(score);
+        }
+
         void OnPreviewFinished(int score) {
-            if (isOpen)
-                restarting = StartCoroutine(RestartAfterDelay());
+            if (!isOpen) return;
+            previewUI?.ShowFinished(Game.Won);
+            restarting = StartCoroutine(RestartAfterDelay());
         }
 
         IEnumerator RestartAfterDelay() {
@@ -1042,11 +965,15 @@ namespace MiniGames.Editing
 
         // Takes the thumbnail from what the preview shows now
         public void TakeThumbnail() {
-            Texture2D tex = Capture();
-            if (tex == null) return;
-            newThumb = tex;
-            MarkChanged();
-            ShowThumbnail();
+            UseThumbnail(Capture());
+        }
+
+        void UseThumbnail(Texture2D tex) {
+            if (tex != null) {
+                newThumb = tex;
+                MarkChanged();
+            }
+            OnThumbnailTaken?.Invoke(tex);
         }
 
         // Takes the thumbnail of the splash story (the one saved with the story) as the thumbnail of the game. Nothing
@@ -1055,32 +982,23 @@ namespace MiniGames.Editing
             string splashId = config?.splashStoryId;
             if (string.IsNullOrEmpty(splashId)) {
                 Debug.LogWarning("[MiniGameEditor] No splash story to take the thumbnail from");
+                UseThumbnail(null);
                 return;
             }
-            MiniGameOption splash = MiniGameEditorOptions.Find(MiniGameOptionKind.Story, splashId);
-            if (splash == null) {
-                Debug.LogWarning("[MiniGameEditor] Splash story not found: " + splashId);
-                return;
-            }
-            if (splashThumbnailButton != null) splashThumbnailButton.interactable = false;
-            MiniGameEditorOptions.LoadThumb(splash, tex => {
-                if (splashThumbnailButton != null) splashThumbnailButton.interactable = true;
+            MiniGameStoryThumb.Load(splashId, tex => {
                 // The splash changed while it loaded: that one is not the splash any more
-                if (config == null || config.splashStoryId != splashId) return;
-                if (tex == null) {
-                    Debug.LogWarning("[MiniGameEditor] The splash story has no thumbnail: " + splashId);
+                if (config == null || config.splashStoryId != splashId) {
+                    UseThumbnail(null);
                     return;
                 }
-                Texture2D thumb = ToThumbnail(tex);
-                if (thumb == null) return;
-                newThumb = thumb;
-                MarkChanged();
-                ShowThumbnail();
+                if (tex == null)
+                    Debug.LogWarning("[MiniGameEditor] The splash story has no thumbnail: " + splashId);
+                UseThumbnail(tex != null ? ToThumbnail(tex) : null);
             });
         }
 
         // A copy of a picture with the size of the thumbnails: cut in its center to their shape (not stretched).
-        // The picture itself is not changed (it may be the one shown in the slot)
+        // The picture itself is not changed (it is the one of the story)
         static Texture2D ToThumbnail(Texture2D source) {
             Vector2Int size = Data.Instance.charactersData.ThumbSize;
             int width = source.width, height = source.height;
@@ -1127,46 +1045,16 @@ namespace MiniGames.Editing
             return thumb;
         }
 
-        void ShowThumbnail() {
-            if (thumbnailView == null) return;
-            Texture2D tex = newThumb != null ? newThumb : meta?.thumb;
-            thumbnailView.texture = tex;
-            thumbnailView.enabled = tex != null;
-        }
-
-        // --- Closing ---
-
-        // Like the back button: with changes not saved it asks first; then back to the home (the web editor closes)
-        void CloseEditor() {
-            if (saving) return;
-            UIManager.Instance.Back();
-        }
-
-        // Without one in the inspector: a copy of the restart button, with its look, right after the save button
-        Button MakeCloseButton() {
-            Button model = restartButton != null ? restartButton : saveButton;
-            if (model == null) return null;
-            Button button = Instantiate(model, model.transform.parent);
-            button.name = "CloseButton";
-            button.onClick.RemoveAllListeners();
-            TMP_Text label = button.GetComponentInChildren<TMP_Text>(true);
-            if (label != null) label.text = closeLabel;
-            Transform after = saveButton != null && saveButton.transform.parent == model.transform.parent
-                ? saveButton.transform : model.transform;
-            button.transform.SetSiblingIndex(after.GetSiblingIndex() + 1);
-            return button;
-        }
-
         // --- Saving ---
 
-        public void Save() {
-            if (saving || config == null) return;
+        // name empty: the default one. False: it is already being saved
+        public bool Save(string name, bool isPublic) {
+            if (saving || config == null) return false;
+            name = string.IsNullOrWhiteSpace(name) ? defaultName : name.Trim();
             // A new minigame or a copy needs its own thumbnail: without one, it is taken from the preview now
             if (newThumb == null && (meta == null || IsCopy))
                 newThumb = Capture();
 
-            string name = nameField != null && !string.IsNullOrWhiteSpace(nameField.text) ? nameField.text.Trim() : defaultName;
-            bool isPublic = publicToggle == null || publicToggle.isOn;
             saving = true;
             Events.OnLoading(true);
             // First the stories: the ones of other users become new stories of the user, and the minigame saves their ids
@@ -1175,6 +1063,7 @@ namespace MiniGames.Editing
                     Events.OnPopupTopSignalText("No se pudieron actualizar todas las historias");
                 SaveConfig(name, isPublic);
             });
+            return true;
         }
 
         void SaveConfig(string name, bool isPublic) {
@@ -1192,8 +1081,6 @@ namespace MiniGames.Editing
                 UIManager.Instance.hasUnsavedChanges = false;
                 Events.OnPopupTopSignalText("Juego guardado");
                 OnSaved?.Invoke(saved);
-                // It only saves: the editor stays open (CERRAR leaves it). A copy is now the user's own minigame
-                if (copyNotice != null) copyNotice.SetActive(IsCopy);
             });
         }
     }

@@ -33,7 +33,14 @@
       var pendingCommands = [];
       var actions = { load: 'Load', play: 'Play', pause: 'Pause', restart: 'Restart' };
 
+      // The editor of the minigames (scene Editor, ?type=minigame) sends its commands the same way:
+      //   postMessage({ source: 'fabulab-web', action: 'editor', command: { type, ... } }, origin)
+      // MiniGameWebEditor receives them as JSON
       function runCommand(command) {
+        if (command.action === 'editor') {
+          unityInstance.SendMessage('WebEditorCommands', 'Run', JSON.stringify(command.command || {}));
+          return;
+        }
         var method = actions[command.action];
         if (!method) return;
         if (method === 'Load') unityInstance.SendMessage('StoryPlayer', method, String(command.id || ''));

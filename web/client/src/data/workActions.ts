@@ -24,15 +24,15 @@ interface ServerTag {
   itemTypes?: string[] | Record<string, string>
 }
 
-// The tags a work of this kind can have (TagsEditor in the app)
-export async function loadTags(kind: ManagedKind): Promise<Tag[]> {
+// The tags a work of this kind can have (TagsEditor in the app). Without a kind, all of them
+export async function loadTags(kind?: ManagedKind): Promise<Tag[]> {
   const snapshot = await get(ref(db, 'tags'))
   if (!snapshot.exists()) return []
   const values = snapshot.val() as Record<string, ServerTag | null>
   return Object.entries(values)
     .filter((entry): entry is [string, ServerTag] => entry[1] !== null && typeof entry[1] === 'object')
     .filter(([, tag]) => {
-      if (!tag.itemTypes) return true
+      if (!kind || !tag.itemTypes) return true
       const types = Array.isArray(tag.itemTypes) ? tag.itemTypes : Object.values(tag.itemTypes)
       return types.includes(kind)
     })

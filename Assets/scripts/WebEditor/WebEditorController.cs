@@ -18,6 +18,8 @@ namespace WebEditor
     // app it opens one editor, given by the page URL:
     //   ?type=story|character|object|background        what to edit
     //   &id=<id>                                         edit that work of the user; without id, create a new one
+    //   ?type=minigame&id=<id>                           edit that minigame: the editor is in the page, this build shows
+    //                                                    the preview (MiniGameWebEditor)
     //   ?type=storygame&id=<game id>                     play a story game (games/{id}, ex: como_termina)
     //   ?type=profilephoto&id=<character id>             make the profile photo from that character of the user (as
     //                                                    its picture button) and close: the page keeps it hidden
@@ -52,9 +54,13 @@ namespace WebEditor
             MiniGamesData.OnError += OnDataError;
         }
 
+        // The editor is shown: an error of its data (ex: a save that fails) no longer closes it, its changes would be
+        // lost. The editor tells it
+        bool editorShown;
+
         // Only while opening a minigame to edit (the minigame player has its own)
         void OnDataError(Exception e) {
-            if (enabled && type == WorkType.minigame && !closed)
+            if (enabled && type == WorkType.minigame && !editorShown && !closed)
                 Fail(e.GetType().Name + ": " + e.Message);
         }
 
@@ -102,6 +108,7 @@ namespace WebEditor
         static string Elapsed => Time.realtimeSinceStartup.ToString("0.00") + "s";
 
         void NotifyOpened() {
+            editorShown = true;
             Debug.Log("[WebEditor] Opened " + type + " at " + Elapsed);
             WebEditorBridge.Notify("opened", Payload());
             if (type == WorkType.character || type == WorkType.@object || type == WorkType.background)
@@ -293,6 +300,7 @@ namespace WebEditor
                 Fail("A minigame is made from an existing one: the id is missing");
                 return;
             }
+            MiniGameWebEditor.Create(editor);
             editor.Open(id, found => {
                 if (found) {
                     NotifyOpened();

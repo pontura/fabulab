@@ -27,6 +27,8 @@ namespace MiniGames
         // give it to Fit as extra
         public float configScale = 1;
 
+        // A copy of this picture (CreateCopy). Null: a whole figure
+        MiniGameFigurePicture picture;
         SpriteRenderer[] renderers;
         bool centered;
         int fittedRenderers = -1;
@@ -67,8 +69,29 @@ namespace MiniGames
             return f;
         }
 
+        // A copy of an object drawn once (MiniGameFigurePicture.IsReady): a single sprite, already fitted in the box of
+        // the picture
+        public static MiniGameFigure CreateCopy(MiniGameStage stage, MiniGameFigurePicture picture, string name)
+        {
+            SpriteRenderer sr = new GameObject(name).AddComponent<SpriteRenderer>();
+            sr.transform.SetParent(stage.Content, false);
+            sr.sprite = picture.Sprite;
+            return new MiniGameFigure {
+                key = picture.Key,
+                isObject = true,
+                picture = picture,
+                pivot = sr.transform,
+                content = sr.transform,
+                renderers = new[] { sr }
+            };
+        }
+
         public void SetSortingOrder(int order)
         {
+            if (picture != null) {
+                renderers[0].sortingOrder = order;
+                return;
+            }
             SortingGroup sorting = pivot.GetComponent<SortingGroup>();
             if (sorting != null) sorting.sortingOrder = order;
         }
@@ -85,6 +108,10 @@ namespace MiniGames
         // jump; Fit centers it straight)
         public void Measure(float hitFactor = 0.9f, bool align = true)
         {
+            if (picture != null) {
+                shape.CopyFrom(picture.Shape, pivot.position);
+                return;
+            }
             if (isObject || renderers == null || renderers.Length == 0)
                 renderers = BottomPivot.GetRenderers(content, itemsOnly: isObject && character == null && key != "square");
             if (align && (!centered || isObject))
@@ -105,6 +132,7 @@ namespace MiniGames
         // that animate it set it again from this.scale
         public void Fit(Vector2 box, float extra = 1)
         {
+            if (picture != null) return;
             if (fittedRenderers >= 0 && frame++ % 10 != 0)
                 return;
             SpriteRenderer[] all = BottomPivot.GetRenderers(content, itemsOnly: isObject && character == null && key != "square");

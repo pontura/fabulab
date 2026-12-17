@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { asset } from '../common/asset'
 import { UnityAppOverlay } from '../common/UnityAppOverlay'
+import { MiniGameEditorOverlay } from './MiniGameEditorOverlay'
 
 // The Unity WebGL build of the scene Editor. By default it is served by this site from public/editor
 const EDITOR_URL = import.meta.env.VITE_EDITOR_URL || asset('editor/index.html')
@@ -61,6 +62,9 @@ export function EditorOverlay({ request, onClose, info }: Props) {
   }, [request])
   const isPhoto = request?.type === 'profilephoto'
   const isView = request?.type === 'characterview'
+
+  // The parts, the settings and saving are in the page, Unity shows the preview
+  if (request?.type === 'minigame' && url) return <MiniGameEditorOverlay url={url} texts={texts} onClose={onClose} />
 
   return (
     <UnityAppOverlay

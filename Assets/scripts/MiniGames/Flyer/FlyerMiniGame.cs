@@ -298,6 +298,10 @@ namespace MiniGames.Flyer
         // Apart: a pooled figure keeps the size it was fitted to
         readonly List<MiniGameFigure> wallPool = new List<MiniGameFigure>();
         readonly List<MiniGameFigure> grabbablePool = new List<MiniGameFigure>();
+        // The grabbable drawn once, and its copies: a bonus zone shows dozens of them. Until it is drawn (while the
+        // player waits on the start tower) the grabbables are whole objects (grabbablePool)
+        MiniGameFigurePicture grabbablePicture;
+        readonly List<MiniGameFigure> grabbableCopies = new List<MiniGameFigure>();
         int wallsUntilBonus;
         float bonusLeft;               // > 0: in a bonus zone, its seconds left
         float columnTimer;
@@ -325,9 +329,11 @@ namespace MiniGames.Flyer
             background.Clear();
             hearts.Clear();
             walls.Clear();
-            wallPool.Clear();
-            grabbablePool.Clear();
+            ClearPools();
             halfSize = stage.CameraSize;
+            if (!string.IsNullOrEmpty(grabbableObjectId))
+                grabbablePicture = new MiniGameFigurePicture(stage, new MiniGameObstacle { objectId = grabbableObjectId },
+                    Vector2.one * GrabbableSize, objectsScale);
 
             background.Vertical = false;
             background.Init(stage);
@@ -367,11 +373,21 @@ namespace MiniGames.Flyer
         {
             base.Stop();
             walls.Clear();
-            wallPool.Clear();
-            grabbablePool.Clear();
+            ClearPools();
             player = null;
             startTower = null;
             hearts.Clear();
+        }
+
+        void ClearPools()
+        {
+            wallPool.Clear();
+            grabbablePool.Clear();
+            foreach (MiniGameFigure g in grabbableCopies)
+                if (g.pivot != null) Destroy(g.pivot.gameObject);
+            grabbableCopies.Clear();
+            grabbablePicture?.Release();
+            grabbablePicture = null;
         }
 
         float PlayerXLocal => -halfSize + playerX;
@@ -381,6 +397,7 @@ namespace MiniGames.Flyer
             if (!IsPlaying || player == null) return;
             float dt = Time.deltaTime;
             hearts.Tick(dt);
+            grabbablePicture?.Tick(dt);
             player.Fit(Vector2.one * playerSize, playerScale);
             if (losing) {
                 UpdateLosing(dt);
@@ -641,12 +658,29 @@ namespace MiniGames.Flyer
 
         void AddGrabbable(Wall w, float y)
         {
-            MiniGameFigure g = Get(grabbablePool, new MiniGameObstacle { objectId = grabbableObjectId }, Color.yellow);
+            MiniGameFigure g = grabbablePicture != null && grabbablePicture.IsReady ? GetGrabbableCopy()
+                : Get(grabbablePool, new MiniGameObstacle { objectId = grabbableObjectId }, Color.yellow);
             g.pivot.localPosition = new Vector3(w.x, y, 0);
             g.pivot.localRotation = Quaternion.identity;
             g.SetSortingOrder(wallsSortingOrder + Mathf.Max(3, slots) + 1);
             w.grabbables.Add(g);
             w.grabbableY.Add(y);
+        }
+
+        MiniGameFigure GetGrabbableCopy()
+        {
+            MiniGameFigure g = null;
+            foreach (MiniGameFigure copy in grabbableCopies)
+                if (!copy.active) {
+                    g = copy;
+                    break;
+                }
+            if (g == null) {
+                g = MiniGameFigure.CreateCopy(stage, grabbablePicture, "Grabbable");
+                grabbableCopies.Add(g);
+            }
+            g.SetActive(true);
+            return g;
         }
 
         float SlotY(int slot) => -halfSize + (slot + 0.5f) * SlotSize;
