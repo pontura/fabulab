@@ -139,8 +139,12 @@ public class EditFieldUI : MonoBehaviour
         Scenario.Instance.sceneObjectsManager.ChangeBalloonColors(bg, font);
     }
 
+    // In the web the text of the balloon is written in the page (StoryEditorScreen.WebSelected)
+    bool InWeb => GetComponent<UI.MainApp.StoryEditorScreen>().InWeb;
+
     void ShowSoButtons(Vector3 pos, SOData data)
     {
+        if (InWeb) return;
         print("ShowSoButtons " + data);
         if (data is SOWordBalloonData)
             OnInputField((WordBalloon)Scenario.Instance.sceneObjectsManager.selected);
@@ -150,6 +154,7 @@ public class EditFieldUI : MonoBehaviour
     }
 
     void OnInputField(WordBalloon objectSignal) {
+        if (InWeb) return;
         this.objectSignal = objectSignal;
         if (objectSignal.field.text != "")
             field.text = objectSignal.field.text;

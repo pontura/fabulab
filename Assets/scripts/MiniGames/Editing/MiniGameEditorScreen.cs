@@ -397,8 +397,9 @@ namespace MiniGames.Editing
             return options;
         }
 
-        // The colors of UIPaletteColors, by their name. The first option is empty: its label is defaultLabel
-        static List<SettingOption> ColorOptionsOf(string defaultLabel) {
+        // The colors of UIPaletteColors, by their name. The first option is empty: its label is defaultLabel.
+        // Also for the balloons of the story editor of the web (StoryWebEditor)
+        public static List<SettingOption> ColorOptionsOf(string defaultLabel) {
             List<SettingOption> options = new List<SettingOption>();
             List<string> values = UIPaletteColors.Names();
             values.Insert(0, "");

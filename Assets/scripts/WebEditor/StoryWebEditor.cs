@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UI;
@@ -14,10 +15,15 @@ namespace WebEditor
     // deleting, and this build the story with its timeline and the tools of what is selected. The rules stay here
     // (StoryEditorScreen and the StoryMaker): the page draws what it is told.
     // To the page (WebEditorBridge):
+    //   storyOptions      { anims, expressions, fonts, colors }   once, before the first state: what the tools of the
+    //                     selected one offer. anims / expressions: { id, label }; fonts: { id, label, file } (file: of
+    //                     public/fonts/story in the page); colors: { value, label, color }
     //   storyState        { protocol, id, name, isCopy, isPublic, canDelete, changed, hasBackground, usedCharacters,
-    //                       balloons, replacing }
+    //                       balloons, replacing, selected }
     //                     when it opens and after each change. replacing: "character" or "object" while the selected
-    //                     one is replaced by the next one picked (null: none)
+    //                     one is replaced by the next one picked (null: none). selected: the one whose tools are shown
+    //                     (null: none) { kind: "character" | "object" | "balloon", itemName, workId, flipped, anim,
+    //                     expression, text, fontId, bgColor, fontColor, focusText }
     //   storyView         { full }   full: the editor of a work is open, it needs the whole page. Else, the story
     //   storyWorksChanged {}         back from the editor of a work, saved or not: the page reads the works again
     //   storySaved        { ok }     the answer of save. The state goes before it
@@ -29,6 +35,11 @@ namespace WebEditor
     //   { type: "cancelReplace" }
     //   { type: "save", name, isPublic }                    one of another artist is saved as a new story of the artist
     //   { type: "delete" }                                  asked in the page first. Then the editor closes
+    //   Tools of the selected one:
+    //   { type: "anim" | "expression", id }                 a character
+    //   { type: "flip" | "edit" | "replace" | "remove" | "deselect" }
+    //   { type: "scale", up }  { type: "rotate", left }
+    //   { type: "text", text }  { type: "font", id }  { type: "colors", bg, font }   a balloon
     public class StoryWebEditor : MonoBehaviour
     {
         // The web page and this build are published apart: it changes when the messages stop being compatible
@@ -156,6 +167,30 @@ namespace WebEditor
                     case "delete":
                         editor.WebDelete();
                         return;
+                    case "anim":
+                    case "expression":
+                    case "font":
+                        done = editor.WebSelectionCommand(type, (string)command["id"], false);
+                        break;
+                    case "flip":
+                    case "edit":
+                    case "replace":
+                    case "remove":
+                    case "deselect":
+                        done = editor.WebSelectionCommand(type, null, false);
+                        break;
+                    case "scale":
+                        done = editor.WebSelectionCommand(type, null, (bool?)command["up"] ?? true);
+                        break;
+                    case "rotate":
+                        done = editor.WebSelectionCommand(type, null, (bool?)command["left"] ?? true);
+                        break;
+                    case "text":
+                        done = editor.WebSelectionCommand(type, (string)command["text"] ?? "", false);
+                        break;
+                    case "colors":
+                        done = editor.WebBalloonColors((string)command["bg"], (string)command["font"]);
+                        break;
                     default:
                         Debug.LogWarning("[StoryWebEditor] Unknown command: " + type);
                         return;
@@ -180,8 +215,14 @@ namespace WebEditor
             }
         }
 
+        bool optionsSent;
+
         // Also when it opens (WebEditorController)
         public void SendState() {
+            if (!optionsSent) {
+                optionsSent = true;
+                SendOptions();
+            }
             WebEditorBridge.Notify("storyState", JsonConvert.SerializeObject(new {
                 protocol = Protocol,
                 id = editor.StoryId ?? "",
@@ -193,7 +234,60 @@ namespace WebEditor
                 hasBackground = editor.HasBackground,
                 usedCharacters = editor.UsedCharacters(),
                 balloons = StoryEditorScreen.BalloonTypes(),
-                replacing = editor.WebReplacing
+                replacing = editor.WebReplacing,
+                selected = DescribeSelected()
+            }));
+        }
+
+        object DescribeSelected() {
+            SOData data = editor.WebSelected;
+            if (data == null)
+                return null;
+            SOAvatarData avatar = data as SOAvatarData;
+            SOWordBalloonData balloon = data as SOWordBalloonData;
+            return new {
+                kind = avatar != null ? "character" : balloon != null ? "balloon" : "object",
+                itemName = data.itemName ?? "",
+                // The character or object (a balloon: its kind)
+                workId = data.id ?? "",
+                flipped = data.goLeft,
+                anim = avatar != null ? avatar.anim : null,
+                expression = avatar != null ? avatar.emoji : null,
+                text = balloon != null ? balloon.inputValue ?? "" : null,
+                fontId = balloon != null ? balloon.fontId : 0,
+                bgColor = balloon != null ? balloon.bgColor ?? "" : null,
+                fontColor = balloon != null ? balloon.fontColor ?? "" : null,
+                focusText = editor.WebFocusText
+            };
+        }
+
+        // What the tools of the selected one offer: they do not change while the editor is open
+        static void SendOptions() {
+            List<object> anims = new List<object>();
+            foreach (CharacterAnimsManager.AnimData anim in Data.Instance.characterAnimsManager.all)
+                if (anim.clip != null)
+                    anims.Add(new { id = anim.clip.name, label = anim.name });
+            List<object> expressions = new List<object>();
+            foreach (CharacterAnimsManager.EmojiData emoji in Data.Instance.characterAnimsManager.emojis)
+                if (emoji.clip != null)
+                    expressions.Add(new { id = emoji.clip.name, label = emoji.name });
+            List<object> fonts = new List<object>();
+            Yaguar.StoryMaker.Editor.FontAssets fontAssets = Yaguar.StoryMaker.Editor.Scenario.Instance != null
+                ? Yaguar.StoryMaker.Editor.Scenario.Instance.sceneObjectsManager.FontAssets : null;
+            if (fontAssets != null)
+                foreach (Yaguar.StoryMaker.Editor.Fonts font in fontAssets.fonts)
+                    if (font.fontAsset != null)
+                        fonts.Add(new {
+                            id = font.Id,
+                            label = font.fontAsset.faceInfo.familyName,
+                            // The asset is named as its file: "Boogaloo-Regular SDF" is Boogaloo-Regular.ttf
+                            file = font.fontAsset.name.Replace(" SDF", "") + ".ttf"
+                        });
+            WebEditorBridge.Notify("storyOptions", JsonConvert.SerializeObject(new {
+                anims,
+                expressions,
+                fonts,
+                colors = MiniGames.Editing.MiniGameEditorScreen.ColorOptionsOf(UIPaletteColors.DefaultLabel)
             }));
         }
     }

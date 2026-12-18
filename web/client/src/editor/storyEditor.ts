@@ -28,6 +28,56 @@ export interface StoryState {
   balloons: string[]
   // The selected one is replaced by the next one picked of this kind. null: none
   replacing: ReplacedKind | null
+  // The one whose tools are shown (clicked in the story). null: none
+  selected: StorySelected | null
+}
+
+// The selected one: a character, an object or a balloon of the keyframe shown
+export interface StorySelected {
+  kind: 'character' | 'object' | 'balloon'
+  // Its own name in the story: another one is another selection
+  itemName: string
+  // The character or object (a balloon: its kind)
+  workId: string
+  flipped: boolean
+  // A character: the clip of its action and of its expression (null or empty: the default one)
+  anim: string | null
+  expression: string | null
+  // A balloon
+  text: string | null
+  fontId: number
+  // Names of the colors (empty: the ones of the balloon)
+  bgColor: string | null
+  fontColor: string | null
+  // Just added: the cursor goes to its text
+  focusText: boolean
+}
+
+export interface StoryOption {
+  id: string
+  label: string
+}
+
+export interface StoryFont {
+  id: number
+  label: string
+  // In public/fonts/story
+  file: string
+}
+
+export interface StoryColor {
+  value: string
+  label: string
+  // "#rrggbb" (null: the one of the balloon, or transparent)
+  color: string | null
+}
+
+// Event storyOptions: what the tools of the selected one offer. Sent once, before the first state
+export interface StoryOptions {
+  anims: StoryOption[]
+  expressions: StoryOption[]
+  fonts: StoryFont[]
+  colors: StoryColor[]
 }
 
 // Event storyView: the editor of a work needs the whole page (full), or it is the story
@@ -55,3 +105,11 @@ export type StoryCommand =
   | { type: 'save'; name: string; isPublic: boolean }
   // Asked first. Then the editor closes
   | { type: 'delete' }
+  // Tools of the selected one
+  | { type: 'anim' | 'expression'; id: string }
+  | { type: 'flip' | 'edit' | 'replace' | 'remove' | 'deselect' }
+  | { type: 'scale'; up: boolean }
+  | { type: 'rotate'; left: boolean }
+  | { type: 'text'; text: string }
+  | { type: 'font'; id: string }
+  | { type: 'colors'; bg: string; font: string }

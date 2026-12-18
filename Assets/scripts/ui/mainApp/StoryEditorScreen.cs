@@ -60,6 +60,8 @@ namespace UI.MainApp
             StoryMakerEvents.EnableStoryEdition += EnableStoryEdition;
             StoryMakerEvents.NoneItemSelected += NoneItemSelected;
             StoryMakerEvents.OnStartNewStory += OnStartNewStory;
+            StoryMakerEvents.HideSoButtons += OnHideSoButtons;
+            StoryMakerEvents.OnInputField += OnBalloonText;
         }
          void OnDisable()
          {
@@ -82,6 +84,8 @@ namespace UI.MainApp
             StoryMakerEvents.EnableStoryEdition -= EnableStoryEdition;
             StoryMakerEvents.NoneItemSelected -= NoneItemSelected;
             StoryMakerEvents.OnStartNewStory -= OnStartNewStory;
+            StoryMakerEvents.HideSoButtons -= OnHideSoButtons;
+            StoryMakerEvents.OnInputField -= OnBalloonText;
         }
 
         private void ShowSaveBtn(bool isOn)
@@ -164,6 +168,11 @@ namespace UI.MainApp
         }
         void ShowSoButtons(Vector3 pos, SOData data)
         {
+            // Its tools are in the page
+            if (InWeb) {
+                SetWebSelected(data, false);
+                return;
+            }
             if (data is SOAvatarData)
                 EditAvatar(pos, data.id);
             print ("ShowSoButtons " + data);
@@ -201,11 +210,13 @@ namespace UI.MainApp
         {
             Scenario.Instance.sceneObjectsManager.RemoveSelected();
             CloseTools();
+            SetWebSelected(null, false);
         }
 
         void NoneItemSelected() {
             characterScreen.ReplaceEnabled = false;
             objectsScreen.ReplaceEnabled = false;
+            SetWebSelected(null, false);
         }
 
         public void CancelSelection() {
@@ -683,6 +694,7 @@ namespace UI.MainApp
             if (selected == null)
                 return;
             list.ReplaceEnabled = true;
+            SetWebSelected(null, false);
             CloseTools();
             actionUI.SetOn(false);
             emojisUI.SetOn(false);
@@ -704,6 +716,111 @@ namespace UI.MainApp
             if (kind == null)
                 NoneItemSelected();
             OnWebChanged?.Invoke();
+        }
+
+        // ---------- The selected one, in the web ----------
+        // The page shows the tools of the selected one (its actions, its text...) instead of the panels of this
+        // screen. The frame with its handles stays in the story
+
+        // The one whose tools the page shows. null: none
+        public SOData WebSelected { get; private set; }
+        // A new balloon: the page puts the cursor in its text
+        public bool WebFocusText { get; private set; }
+
+        void SetWebSelected(SOData data, bool focusText) {
+            if (!InWeb)
+                return;
+            if (data == WebSelected && focusText == WebFocusText)
+                return;
+            WebSelected = data;
+            WebFocusText = focusText;
+            OnWebChanged?.Invoke();
+        }
+
+        // Dragged, or removed: no tools (as in the app, they show again with a click on it)
+        void OnHideSoButtons() {
+            SetWebSelected(null, false);
+        }
+
+        // A balloon just added asks for its text: in the web it is written in the page
+        void OnBalloonText(WordBalloon balloon) {
+            if (balloon != null)
+                SetWebSelected(balloon.GetData(), true);
+        }
+
+        // Each press of the size buttons of the page
+        const float WebScaleStep = 1.15f;
+
+        // A tool of the selected one, from the page. False: nothing selected, or not for it
+        public bool WebSelectionCommand(string command, string value, bool flag) {
+            SceneObjectsManager objects = Scenario.Instance.sceneObjectsManager;
+            SceneObject selected = objects.selected;
+            if (selected == null || WebSelected == null)
+                return false;
+            SOData data = selected.GetData();
+            switch (command) {
+                case "anim":
+                    if (!(selected is Avatar) || string.IsNullOrEmpty(value)) return false;
+                    Events.EditMode(false);
+                    Events.OnCharacterAnim(data.id, value);
+                    break;
+                case "expression":
+                    if (!(selected is Avatar) || string.IsNullOrEmpty(value)) return false;
+                    Events.OnCharacterExpression(data.id, value);
+                    break;
+                case "flip":
+                    SelectedFlipX();
+                    break;
+                case "scale":
+                    // As the corners of its frame (SetSize): it keeps its side. Resize, of the buttons of the
+                    // app, turns it to the right
+                    selected.SetSize(data.size * (flag ? WebScaleStep : 1 / WebScaleStep));
+                    objects.Commit(selected);
+                    break;
+                case "rotate":
+                    Rotate(flag);
+                    break;
+                case "edit":
+                    if (selected is Avatar) EditCharacter();
+                    else if (selected is Prop) EditProp();
+                    else return false;
+                    break;
+                case "replace":
+                    if (selected is Avatar) ReplaceCharacter();
+                    else if (selected is Prop) ReplaceProp();
+                    else return false;
+                    break;
+                case "remove":
+                    RemoveSO();
+                    break;
+                case "deselect":
+                    CancelSelection();
+                    break;
+                case "text":
+                    if (!(selected is WordBalloon balloon)) return false;
+                    balloon.SetField(value ?? "");
+                    objects.Commit(balloon);
+                    break;
+                case "font":
+                    if (!(selected is WordBalloon) || !int.TryParse(value, out int fontId)) return false;
+                    objects.ChangeFont(fontId);
+                    break;
+                default:
+                    return false;
+            }
+            // Ex: its action or its text changed
+            WebFocusText = false;
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // The colors of the selected balloon: names of UIPaletteColors (empty: the ones of the prefab)
+        public bool WebBalloonColors(string bgColor, string fontColor) {
+            if (!(Scenario.Instance.sceneObjectsManager.selected is WordBalloon) || WebSelected == null)
+                return false;
+            Scenario.Instance.sceneObjectsManager.ChangeBalloonColors(bgColor ?? "", fontColor ?? "");
+            OnWebChanged?.Invoke();
+            return true;
         }
 
         bool savingFromWeb;

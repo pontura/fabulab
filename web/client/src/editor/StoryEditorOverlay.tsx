@@ -9,6 +9,7 @@ import { StoryEditorPanel, type StoryInfo } from './StoryEditorPanel'
 import {
   STORY_EDITOR_PROTOCOL,
   type StoryCommand,
+  type StoryOptions,
   type StorySaved,
   type StoryState,
   type StoryTab,
@@ -28,6 +29,7 @@ interface Props {
 export function StoryEditorOverlay({ url, texts, onClose }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<StoryState | null>(null)
+  const [options, setOptions] = useState<StoryOptions | null>(null)
   const [isFull, setIsFull] = useState(false)
   // Kept here: the panel is not there while the editor of a work is open
   const [tab, setTab] = useState<StoryTab | null>(null)
@@ -40,6 +42,7 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
 
   useEffect(() => {
     setState(null)
+    setOptions(null)
     setIsFull(false)
     setTab(null)
     setEditedInfo(null)
@@ -76,6 +79,8 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
   const onMessage = useCallback((event: string, payload: unknown) => {
     if (event === 'storyState') {
       setState(payload as StoryState)
+    } else if (event === 'storyOptions') {
+      setOptions(payload as StoryOptions)
     } else if (event === 'storyView') {
       setIsFull((payload as StoryView).full)
     } else if (event === 'storyWorksChanged') {
@@ -142,6 +147,7 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
           (compatible ? (
             <StoryEditorPanel
               state={state}
+              options={options}
               send={send}
               tab={shownTab}
               onTabChange={chooseTab}
