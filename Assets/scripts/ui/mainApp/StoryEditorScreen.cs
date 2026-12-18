@@ -87,7 +87,8 @@ namespace UI.MainApp
         private void ShowSaveBtn(bool isOn)
         {
             print("ShowSaveBtn " + isOn);
-            saveBtn.gameObject.SetActive(isOn);
+            // In the web the page saves it
+            saveBtn.gameObject.SetActive(isOn && !InWeb);
         }
 
         public void ShowToolsInStories(bool isOn)
@@ -101,10 +102,12 @@ namespace UI.MainApp
         }
         void OnStartNewStory() {
             storyName.text = Data.Instance.scenesData.currentFilmData.name;
+            OnWebChanged?.Invoke();
         }
 
         void OnLoadFilm() {
             storyName.text = Data.Instance.scenesData.currentFilmData.name;
+            OnWebChanged?.Invoke();
         }
         private void OnEnable()
         {
@@ -121,7 +124,9 @@ namespace UI.MainApp
             else
                 StoryMakerEvents.SetEditing(GetComponent<FilmMakerManager>().isEditing);  
                 
-            if (GetComponent<FilmMakerManager>().isEditing)
+            if (InWeb)
+                ShowWebView();
+            else if (GetComponent<FilmMakerManager>().isEditing)
                 tabs.Init(OnTabClicked, GetInitialTab());
             else
                 ShowPlayerView();
@@ -138,9 +143,15 @@ namespace UI.MainApp
 
         // A new story starts in the backgrounds tab until it has a background; otherwise, in the film tab
         int GetInitialTab() {
-            SceneData scene = ScenesManager.Instance.GetActiveScene();
-            bool withoutBackground = scene == null || string.IsNullOrEmpty(scene.bgID);
-            return Data.Instance.scenesData.IsNewStory && withoutBackground ? 0 : 4;
+            return Data.Instance.scenesData.IsNewStory && !HasBackground ? 0 : 4;
+        }
+
+        // The active keyframe has a background
+        public bool HasBackground {
+            get {
+                SceneData scene = ScenesManager.Instance != null ? ScenesManager.Instance.GetActiveScene() : null;
+                return scene != null && !string.IsNullOrEmpty(scene.bgID);
+            }
         }
 
         public void SelectTab(int id) {
@@ -276,6 +287,10 @@ namespace UI.MainApp
 
         public void ReplaceCharacter() {            
              ShowToolsInStories(false);
+            if (InWeb) {
+                StartWebReplace(characterScreen, "character");
+                return;
+            }
             if (Scenario.Instance.sceneObjectsManager.selected != null) {
                 characterScreen.ReplaceEnabled = true;
                 objectSelectionScreen.Cancel();
@@ -296,6 +311,10 @@ namespace UI.MainApp
             }
         }
         public void ReplaceProp() {
+            if (InWeb) {
+                StartWebReplace(objectsScreen, "object");
+                return;
+            }
             if (Scenario.Instance.sceneObjectsManager.selected != null) {
                 objectsScreen.ReplaceEnabled = true;
                 objectSelectionScreen.Cancel();
@@ -374,11 +393,14 @@ namespace UI.MainApp
         void OnStoryChanged() {
             if (!changesMade && GetComponent<FilmMakerManager>().isEditing)
                 SetChangesMade(true);
+            // Ex: the characters in it, or whether it has a background
+            OnWebChanged?.Invoke();
         }
 
         void SetChangesMade(bool _changesMade) {
             this.changesMade = _changesMade;
             UIManager.Instance.hasUnsavedChanges = this.changesMade;
+            OnWebChanged?.Invoke();
         }
 
         public void SaveDialog() {
@@ -460,6 +482,10 @@ namespace UI.MainApp
             });
         }
         void OnSavedDone(bool succes, string id) {
+            if (savingFromWeb) {
+                OnWebSavedDone(succes, id);
+                return;
+            }
              
             if (succes)
             { 
@@ -520,18 +546,207 @@ namespace UI.MainApp
         void EnableStoryEdition(bool enable) {
             print("EnableStoryEdition " + enable);
             GetComponent<FilmMakerManager>().isEditing = enable;
-            tabs.gameObject.SetActive(enable);
-            storyName.gameObject.SetActive(enable);
+            tabs.gameObject.SetActive(enable && !InWeb);
+            storyName.gameObject.SetActive(enable && !InWeb);
             actionUI.SetOn(enable);
             emojisUI.SetOn(enable);
             if (!enable)
                 ShowPlayerView();
+            else if (InWeb)
+                ShowWebView();
         }
         
         [SerializeField] OnBoarding_Movie onboarding_Movie;
         public void HelpClicked()
         {
             onboarding_Movie.Help();
+        }
+
+        // ---------- In the web (StoryWebEditor) ----------
+        // The page shows the lists of works, the name, saving and deleting; this screen only the story with its
+        // timeline and the tools of what is selected. The minigame editor opens stories here without the web
+        // (InWeb off): they keep the lists of this screen
+
+        // The page shows the edition: set before the story opens
+        public bool InWeb { get; private set; }
+
+        // Something the page shows changed: the story, its name, whether it has changes, what is replaced
+        public event Action OnWebChanged;
+        // The answer of WebSave. The state goes before it
+        public event Action<bool> OnWebSaved;
+
+        // "character" or "object" while the selected one is replaced by the next one picked in the page. null: none
+        public string WebReplacing { get; private set; }
+
+        // The tab chosen in the page (as OnTabClicked): only the background tools are here
+        int webTab = 4;
+
+        public void UseWebEditor() {
+            InWeb = true;
+            tabs.gameObject.SetActive(false);
+            saveBtn.SetActive(false);
+            storyName.gameObject.SetActive(false);
+            ShowWebView();
+        }
+
+        // The story and its timeline, without the lists (they are in the page)
+        void ShowWebView() {
+            tabs.gameObject.SetActive(false);
+            timeline.SetActive(true);
+            itemList.SetActive(false);
+            characterScreen.Show(false);
+            backgroundScreen.Show(false);
+            objectsScreen.Show(false);
+            tabTools.SetOn(webTab == 0 ? 0 : -1);
+        }
+
+        // The name of the story as it is now
+        public string StoryName => Data.Instance.scenesData.currentFilmData != null ? Data.Instance.scenesData.currentFilmData.name : "";
+        // Empty: never saved
+        public string StoryId => ScenesManager.Instance != null ? ScenesManager.Instance.currentFDataID : "";
+        public bool HasChanges => changesMade;
+        // Of another artist: saving it makes a new story of the artist
+        public bool IsCopy => IsOthersStory();
+        public bool IsPublic {
+            get {
+                FilmData meta = string.IsNullOrEmpty(StoryId) ? null : Data.Instance.scenesData.GetMeta(StoryId);
+                return meta != null && meta.isPublic;
+            }
+        }
+        // Only an own story already saved
+        public bool CanDelete => !string.IsNullOrEmpty(StoryId) && !IsCopy
+            && Data.Instance.scenesData.userFilmsData.Exists(x => x.id == StoryId);
+
+        // The characters in some keyframe: a film has each one only once
+        public List<string> UsedCharacters() {
+            List<string> ids = new List<string>();
+            if (ScenesManager.Instance == null || ScenesManager.Instance.Scenes == null)
+                return ids;
+            foreach (SceneData scene in ScenesManager.Instance.Scenes)
+                foreach (SceneElement element in scene.GetScenesElements())
+                    if (element.type == SceneElementType.AVATAR && element.data != null && !ids.Contains(element.data.id))
+                        ids.Add(element.data.id);
+            return ids;
+        }
+
+        // The kinds of balloons that can be added
+        public static List<string> BalloonTypes() {
+            List<string> types = new List<string>();
+            foreach (WordBalloon.balloonTypes type in Enum.GetValues(typeof(WordBalloon.balloonTypes)))
+                types.Add(type.ToString());
+            return types;
+        }
+
+        // The page shows another tab: what was being done here is left
+        public void WebTab(int id) {
+            webTab = id;
+            NoneItemSelected();
+            CloseTools();
+            actionUI.SetOn(false);
+            emojisUI.SetOn(false);
+            SetWebReplacing(null);
+            tabTools.SetOn(id == 0 ? 0 : -1);
+        }
+
+        // A work picked in the page (kind: character, object, background or balloon): added to the active keyframe,
+        // or in place of the selected one while it is replaced. False: unknown kind
+        public bool WebChoose(string kind, string id) {
+            if (string.IsNullOrEmpty(id))
+                return false;
+            switch (kind) {
+                case "character": characterScreen.Choose(id); break;
+                case "object": objectsScreen.Choose(id); break;
+                case "background": backgroundScreen.Choose(id); break;
+                case "balloon": textsScreen.AddBalloon(id); break;
+                default: return false;
+            }
+            SetWebReplacing(null);
+            return true;
+        }
+
+        // As "Crear" in the lists: the editor of a new work takes the whole page. Once saved, it is added to the
+        // story (UIManager.BackToStory / BackToStoryFromAvatar)
+        public bool WebCreate(string kind) {
+            int screen = kind == "character" ? 2 : kind == "object" ? 3 : kind == "background" ? 4 : 0;
+            if (screen == 0)
+                return false;
+            WebTab(webTab);
+            Data.Instance.charactersData.ResetCurrentID();
+            StoryMakerEvents.SetEditing(true);
+            UIManager.Instance.CreateSelected(screen, true);
+            return true;
+        }
+
+        // The replace buttons of the selected one: the page shows the list where the new one is picked
+        void StartWebReplace(ItemSelectionScreen list, string kind) {
+            SceneObject selected = Scenario.Instance.sceneObjectsManager.selected;
+            if (selected == null)
+                return;
+            list.ReplaceEnabled = true;
+            CloseTools();
+            actionUI.SetOn(false);
+            emojisUI.SetOn(false);
+            selected.Borders?.Show(true);
+            SetWebReplacing(kind);
+        }
+
+        public void WebCancelReplace() {
+            if (WebReplacing == null)
+                return;
+            CancelSelection();
+            SetWebReplacing(null);
+        }
+
+        void SetWebReplacing(string kind) {
+            if (WebReplacing == kind)
+                return;
+            WebReplacing = kind;
+            if (kind == null)
+                NoneItemSelected();
+            OnWebChanged?.Invoke();
+        }
+
+        bool savingFromWeb;
+        bool webPublic;
+
+        // Saves it with that name, and public or not. Without going back nor asking: the page says it is saved
+        public void WebSave(string name, bool isPublic) {
+            if (savingFromWeb)
+                return; // that one answers
+            WebCancelReplace();
+            storyName.text = name ?? "";
+            savingFromWeb = true;
+            webPublic = isPublic;
+            saveAndPublish = isPublic;
+            InitSaving();
+        }
+
+        void OnWebSavedDone(bool ok, string id) {
+            if (!ok) {
+                savingFromWeb = false;
+                Events.OnLoading(false);
+                OnWebSaved?.Invoke(false);
+                return;
+            }
+            // Its privacy, also to make a public one private again
+            if (Data.Instance.scenesData.GetMeta(id) == null) {
+                FinishWebSave(true);
+                return;
+            }
+            Data.Instance.scenesData.SaveInfo(id, webPublic, new List<string>(), (done, _) => FinishWebSave(done));
+        }
+
+        void FinishWebSave(bool ok) {
+            savingFromWeb = false;
+            Events.OnLoading(false);
+            OnWebChanged?.Invoke();
+            OnWebSaved?.Invoke(ok);
+        }
+
+        // Asked in the page: the app goes back to its home, and the page is told the editor closed
+        public void WebDelete() {
+            if (CanDelete)
+                OnConfirm(true);
         }
 
         [SerializeField] float scaleFactor = 30;

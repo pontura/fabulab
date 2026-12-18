@@ -27,8 +27,9 @@ interface Props {
   // player: like the story player, a square frame with a close button always shown (the minigames)
   // card: the build in the top 2/3 of a column and info under it, with a close button always shown (the character view)
   // split: the build in a square and info (the editor of the page) taking the rest, with a close button always shown.
-  // It can change between full and split while open: the build is not loaded again
-  layout?: 'full' | 'player' | 'card' | 'split'
+  // It can change between full and split while open: the build is not loaded again.
+  // split-wide: as split, with the build as wide as it can be (the story editor, landscape)
+  layout?: 'full' | 'player' | 'card' | 'split' | 'split-wide'
   // player, card and split only: shown next to / under the frame (ex: the name and creators of the minigame)
   info?: ReactNode
   // Every message of the build (also the ones handled here), with its payload
@@ -59,7 +60,7 @@ export function UnityAppOverlay({
   frameRef,
 }: Props) {
   const isPlayer = layout === 'player'
-  const isSplit = layout === 'split'
+  const isSplit = layout === 'split' || layout === 'split-wide'
   // The page offers the way out (else the app does, with its back button)
   const pageCloses = isPlayer || isSplit || closable || layout === 'card'
   const ownFrame = useRef<HTMLIFrameElement>(null)
@@ -248,7 +249,7 @@ export function UnityAppOverlay({
 
   return (
     <div
-      className={isPlayer ? 'player-overlay is-open' : isSplit ? 'editor-overlay is-split' : 'editor-overlay'}
+      className={isPlayer ? 'player-overlay is-open' : isSplit ? `editor-overlay is-split ${layout === 'split-wide' ? 'is-wide' : ''}` : 'editor-overlay'}
       role="dialog"
       aria-modal="true"
       aria-label={label}

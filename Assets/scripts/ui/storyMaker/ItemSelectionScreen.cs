@@ -121,6 +121,11 @@ namespace UI.MainApp.Home.User
             PlaceWork(id);
         }
 
+        // Picked in the page (StoryEditorScreen.WebChoose): as pressing its button in this list
+        public void Choose(string id) {
+            SelectWork(id);
+        }
+
         protected virtual void SelectWork(string id){
             if (!IsOwn(id)) {
                 UseOthersWork(id);

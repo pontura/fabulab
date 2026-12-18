@@ -3,10 +3,12 @@ import { useEffect, useRef } from 'react'
 interface Props {
   onStay: () => void
   onLeave: () => void
+  // What is lost (ex: "del juego")
+  text?: string
 }
 
-// Asked when the minigame editor is closed with changes not saved
-export function LeaveDialog({ onStay, onLeave }: Props) {
+// Asked when an editor of the page (minigame, story) is closed with changes not saved
+export function LeaveDialog({ onStay, onLeave, text = 'Vas a perder los cambios del juego.' }: Props) {
   const stay = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -24,7 +26,7 @@ export function LeaveDialog({ onStay, onLeave }: Props) {
         <h2 id="leave-dialog-title" className="work-dialog-heading">
           ¿Salir sin guardar?
         </h2>
-        <p className="leave-dialog-text">Vas a perder los cambios del juego.</p>
+        <p className="leave-dialog-text">{text}</p>
         <div className="work-dialog-actions">
           <button ref={stay} type="button" className="button button-nav" onClick={onStay}>
             Seguir editando

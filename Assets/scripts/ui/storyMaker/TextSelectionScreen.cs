@@ -41,6 +41,12 @@ namespace UI.MainApp.Home.User
             Events.OnLoading(false);
         }        
 
+        // Picked in the page (StoryEditorScreen.WebChoose): one of WordBalloon.balloonTypes
+        public void AddBalloon(string type) {
+            if (Enum.IsDefined(typeof(WordBalloon.balloonTypes), type))
+                OpenWordBalloon(type);
+        }
+
         void OpenWordBalloon(string id)
         {
             SOWordBalloonData data = new SOWordBalloonData();

@@ -16,7 +16,8 @@ namespace WebEditor
 {
     // Entry point of the scene Editor (Unity WebGL opened by web/client in /editor). Instead of the home of the
     // app it opens one editor, given by the page URL:
-    //   ?type=story|character|object|background        what to edit
+    //   ?type=story|character|object|background        what to edit. The story editor is in the page, this build shows
+    //                                                    the story and its timeline (StoryWebEditor)
     //   &id=<id>                                         edit that work of the user; without id, create a new one
     //   ?type=minigame&id=<id>                           edit that minigame: the editor is in the page, this build shows
     //                                                    the preview (MiniGameWebEditor)
@@ -227,11 +228,23 @@ namespace WebEditor
                 if (Data.Instance.charactersData.IsMyCharacter(id))
                     yield return WaitForUserCharacter(id);
             }
+            // The lists, the name and saving of the story are in the page
+            StoryWebEditor storyWeb = null;
+            if (type == WorkType.story) {
+                StoryEditorScreen storyEditor = FindFirstObjectByType<StoryEditorScreen>(FindObjectsInactive.Include);
+                if (storyEditor == null) {
+                    Fail("The scene has no StoryEditorScreen");
+                    yield break;
+                }
+                storyWeb = StoryWebEditor.Create(storyEditor);
+            }
             if (string.IsNullOrEmpty(id))
                 Create();
             else if (!Edit())
                 yield break;
             NotifyOpened();
+            if (storyWeb != null)
+                storyWeb.SendState();
         }
 
         // Until the content of that character of the user is loaded (at most MaxDataWait seconds)
