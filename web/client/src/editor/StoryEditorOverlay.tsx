@@ -6,6 +6,7 @@ import { invalidateWorks } from '../data/works'
 import { LeaveDialog } from './LeaveDialog'
 import type { SaveState } from './MiniGameEditorPanel'
 import { StoryEditorPanel, type StoryInfo } from './StoryEditorPanel'
+import { StoryFilmBar } from './StoryFilmBar'
 import {
   STORY_EDITOR_PROTOCOL,
   type StoryCommand,
@@ -17,6 +18,10 @@ import {
   type StoryView,
 } from './storyEditor'
 
+// The story in Unity: its canvas is always 537.48 units tall (it scales with the height), with the story under a
+// header of 60 and over the 177.48 of the old tools. Only the story is shown
+const STORY_CROP = { top: 60 / 537.48, bottom: 177.48 / 537.48 }
+
 interface Props {
   // The editor build, opening the story
   url: string
@@ -24,7 +29,7 @@ interface Props {
   onClose: () => void
 }
 
-// The story editor: the story with its timeline (Unity) next to the panel with the works to add, the name and saving.
+// The story editor: the story (Unity) with its timeline under it, next to the panel with the works to add, the name and saving.
 // The editors of its works (a new character, the background...) are the ones of Unity: while one is open, Unity
 // takes the whole window
 export function StoryEditorOverlay({ url, texts, onClose }: Props) {
@@ -149,6 +154,9 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
         onMessage={onMessage}
         frameRef={frame}
         layout={state && !isFull ? 'split-wide' : 'full'}
+        // The timeline: under the story, whatever the panel shows
+        below={state && compatible && <StoryFilmBar film={state.film} options={options} time={time} send={send} />}
+        frameCrop={STORY_CROP}
         info={
           state &&
           (compatible ? (
@@ -163,7 +171,6 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
               onInfoChange={setEditedInfo}
               changed={changed}
               saveState={saveState}
-              time={time}
             />
           ) : (
             <p className="minigame-editor-notice">Hay una versión nueva del editor. Recargá la página para usarla.</p>

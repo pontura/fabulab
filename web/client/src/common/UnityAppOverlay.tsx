@@ -32,6 +32,11 @@ interface Props {
   layout?: 'full' | 'player' | 'card' | 'split' | 'split-wide'
   // player, card and split only: shown next to / under the frame (ex: the name and creators of the minigame)
   info?: ReactNode
+  // split and split-wide only: shown under the build, always in sight (ex: the timeline of the story)
+  below?: ReactNode
+  // With below only: the parts of the build that are not shown, at its top and bottom, as fractions of its height
+  // (ex: the bands of Unity around the story, where the tools now in the page were)
+  frameCrop?: { top: number; bottom: number }
   // Every message of the build (also the ones handled here), with its payload
   onMessage?: (event: string, payload: unknown) => void
   // Guests (anonymous users) open it too, as themselves (the minigames). Else they are asked to sign in (the editor)
@@ -53,6 +58,8 @@ export function UnityAppOverlay({
   onClose,
   layout = 'full',
   info,
+  below,
+  frameCrop,
   onMessage: onAppMessage,
   allowGuests = false,
   hidden = false,
@@ -184,12 +191,21 @@ export function UnityAppOverlay({
 
   if (!open) return null
 
+  // The build in a view with something under it. The view and the stage are always there (else, without a box of
+  // their own): moving the iframe to another parent would load the build again
+  const isStaged = isSplit && !!below
+  const crop = isStaged ? frameCrop : undefined
+  const visible = crop ? 1 - crop.top - crop.bottom : 1
+  // As tall as the build needs for its shown part to fill the view
+  const cropStyle = crop ? { top: `${(-100 * crop.top) / visible}%`, height: `${100 / visible}%` } : undefined
+
   const frame = (
     <>
       {src && (
         <iframe
           ref={iframe}
           className={isPlayer ? 'player-frame' : layout === 'card' ? 'card-overlay-iframe' : 'editor-frame'}
+          style={cropStyle}
           src={src}
           title={label}
           allow="autoplay; fullscreen"
@@ -249,12 +265,21 @@ export function UnityAppOverlay({
 
   return (
     <div
-      className={isPlayer ? 'player-overlay is-open' : isSplit ? `editor-overlay is-split ${layout === 'split-wide' ? 'is-wide' : ''}` : 'editor-overlay'}
+      className={
+        isPlayer
+          ? 'player-overlay is-open'
+          : isSplit
+            ? `editor-overlay is-split ${layout === 'split-wide' ? 'is-wide' : ''}`
+            : 'editor-overlay'
+      }
       role="dialog"
       aria-modal="true"
       aria-label={label}
     >
-      {frame}
+      <div className={isStaged ? 'editor-stage' : 'editor-contents'}>
+        <div className={isStaged ? 'editor-view' : 'editor-contents'}>{frame}</div>
+        {isStaged && status === 'ready' && <div className="editor-below">{below}</div>}
+      </div>
 
       {isPlayer && info}
       {isSplit && status === 'ready' && <div className="editor-panel">{info}</div>}

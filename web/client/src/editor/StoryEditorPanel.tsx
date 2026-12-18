@@ -1,7 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { SaveState } from './MiniGameEditorPanel'
-import { StoryFilmBar } from './StoryFilmBar'
 import { StorySceneSettings } from './StorySceneSettings'
 import type { StoryCommand, StoryOptions, StoryState, StoryTab, StoryWorkKind } from './storyEditor'
 import { StorySelectionTools } from './StorySelectionTools'
@@ -28,8 +27,6 @@ interface Props {
   // There is something not saved
   changed: boolean
   saveState: SaveState
-  // While playing: the seconds played
-  time: number | null
 }
 
 const tabs: { id: StoryTab; label: string }[] = [
@@ -72,7 +69,6 @@ export function StoryEditorPanel({
   onInfoChange,
   changed,
   saveState,
-  time,
 }: Props) {
   const used = useMemo(() => new Set(state.usedCharacters), [state.usedCharacters])
   const [isDeleting, setIsDeleting] = useState(false)
@@ -120,8 +116,6 @@ export function StoryEditorPanel({
       </div>
       {/* What is changed while it is being saved may not be in it */}
       {saving && <div className="minigame-editor-blocker" />}
-
-      <StoryFilmBar film={state.film} options={options} time={time} send={send} />
 
       {/* Clicked in the story: its tools instead of the lists */}
       {state.selected && !replacing ? (
@@ -274,7 +268,6 @@ function StoryInfoForm({ info, onChange, canDelete, onDelete }: InfoProps) {
     </div>
   )
 }
-
 
 // A drawing of each kind of balloon
 function BalloonIcon({ type }: { type: string }) {

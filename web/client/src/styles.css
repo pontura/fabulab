@@ -1179,6 +1179,95 @@ button.story-thumb:focus-visible {
   }
 }
 
+/* The build with something always in sight under it (the story and its timeline). Without it, the wrappers have no
+   box of their own */
+.editor-contents {
+  display: contents;
+}
+
+.editor-stage {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The story, a bit wider than its square: what is around it is seen too (a character halfway out) */
+.editor-view {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 5 / 4;
+  max-height: 50vh;
+  max-height: 50dvh;
+  overflow: hidden;
+}
+
+/* Taller than the view when the build is cut (frameCrop): its parts above and under the story are out of sight */
+.editor-overlay.is-split .editor-view .editor-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-below {
+  flex: none;
+  padding: 10px max(12px, env(safe-area-inset-left)) 10px max(12px, env(safe-area-inset-right));
+  border-top: 1px solid var(--border);
+  background: #ffffff;
+}
+
+/* Landscape: the story and its timeline on the left, as wide as the story needs to be as tall as the window leaves
+   it (with room for the timeline), and the panel taking the rest */
+@media (min-aspect-ratio: 1/1) {
+  .editor-overlay.is-split.is-wide .editor-stage {
+    width: min(100vw - 380px, (100vh - 170px) * 5 / 4);
+    height: 100%;
+    overflow-y: auto;
+    border-right: 1px solid var(--border);
+  }
+  .editor-overlay.is-split.is-wide .editor-view {
+    max-height: none;
+  }
+  .editor-overlay.is-split.is-wide .editor-stage + .editor-panel {
+    flex: 1 1 0;
+    border-left: none;
+  }
+}
+
+@supports (height: 100dvh) {
+  @media (min-aspect-ratio: 1/1) {
+    .editor-overlay.is-split.is-wide .editor-stage {
+      width: min(100vw - 380px, (100dvh - 170px) * 5 / 4);
+    }
+  }
+}
+
+/* Under the story: the controls and the buttons in one line, the keyframes under them as wide as the story */
+.editor-below .story-film {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 8px;
+  margin-bottom: 0;
+  padding: 8px 12px;
+}
+
+.editor-below .story-film-controls {
+  flex: 1 1 300px;
+}
+
+.editor-below .story-film-actions {
+  flex: 0 0 auto;
+}
+
+.editor-below .story-film-strip {
+  order: 3;
+  flex: 1 0 100%;
+}
+
 /* Always at hand: the rest of the panel scrolls under it */
 .minigame-editor-head {
   position: sticky;
@@ -2810,8 +2899,18 @@ button.story-thumb.create-thumb:hover {
   margin-bottom: 32px;
 }
 
+/* The text and, next to it, the button that opens the tags */
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 680px;
+}
+
 .search-field {
   position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 560px;
 }
 
@@ -2875,6 +2974,63 @@ button.story-thumb.create-thumb:hover {
   font-size: 15px;
 }
 
+.search-tags-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 50px;
+  padding: 0 14px 0 18px;
+  border: 2px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: 500 16px 'Futura PT', system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.search-tags-toggle:hover {
+  border-color: var(--title);
+}
+
+.search-tags-toggle.has-chosen {
+  border-color: var(--primary);
+}
+
+.search-tags-toggle:focus-visible {
+  outline: 3px solid var(--title);
+  outline-offset: 2px;
+}
+
+.search-tags-toggle svg {
+  transition: transform 0.15s;
+}
+
+.search-tags-toggle svg.is-open {
+  transform: rotate(180deg);
+}
+
+/* How many are chosen */
+.search-tags-count {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
+/* A chosen tag, with the cross that takes it away */
+.search-tag-chosen {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 10px;
+}
+
 @media (max-width: 760px) {
   .search {
     margin-bottom: 24px;
@@ -2882,6 +3038,9 @@ button.story-thumb.create-thumb:hover {
   .search-input {
     height: 46px;
     font-size: 17px;
+  }
+  .search-tags-toggle {
+    height: 46px;
   }
 }
 
