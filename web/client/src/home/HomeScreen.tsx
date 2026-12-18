@@ -30,9 +30,7 @@ import { CreateCard, WorkCard } from './WorkCard'
 import { WorkInfoDialog, type ManagedWork } from './WorkInfoDialog'
 import { ProfilePhotoDialog } from './ProfilePhotoDialog'
 import { SearchBar } from './SearchBar'
-import { StoryGameCard } from './StoryGameCard'
 import { UserPage } from './UserPage'
-import { loadStoryGames, storyGameTag, type StoryGameMeta } from '../data/storyGames'
 import { makeSearchFilter, useTags } from './search'
 
 type Tab = 'home' | 'stories' | 'characters' | 'objects' | 'games' | 'artists'
@@ -57,15 +55,15 @@ const tabTags: Record<Tab, ManagedKind | null> = {
   artists: null,
 }
 
-// The tags of the search of the games: the mechanic of each minigame, and the story games
-const gameTags = [...mechanicTags, storyGameTag]
+// The tags of the search of the games: the mechanic of each minigame
+const gameTags = mechanicTags
 
 // Stable loaders: CardSection loads again when its loader changes
 const loadCharacters = () => loadPublicWorks('characters')
 const loadObjects = () => loadPublicWorks('so').then((all) => all.filter((o) => o.type === ObjectType.generic))
 const loadBackgrounds = () =>
   loadPublicWorks('so').then((all) => all.filter((o) => o.type === ObjectType.background))
-const itemKey = (item: StoryMeta | WorkMeta | MiniGameMeta | StoryGameMeta) => item.id
+const itemKey = (item: StoryMeta | WorkMeta | MiniGameMeta) => item.id
 
 // Why a guest must sign in, by what it tried to do
 const signInReasons: Record<EditorRequest['type'], string> = {
@@ -74,7 +72,6 @@ const signInReasons: Record<EditorRequest['type'], string> = {
   object: 'Ingresá o registrate para crear tus objetos',
   background: 'Ingresá o registrate para crear tus fondos',
   minigame: 'Ingresá o registrate para hacer tus juegos',
-  storygame: 'Ingresá o registrate para jugar',
   profilephoto: 'Ingresá o registrate para tener tu foto',
   // Not asked: guests see the characters too
   characterview: '',
@@ -223,11 +220,6 @@ export function HomeScreen({ session }: Props) {
     />
   )
 
-  // A story game (ex: "¿Cómo termina?") is played in the editor: the user finishes its stories
-  const renderStoryGame = (game: StoryGameMeta) => (
-    <StoryGameCard game={game} onPlay={() => openEditor({ type: 'storygame', id: game.id })} />
-  )
-
   const playStory = (story: StoryMeta, showPrivacy?: boolean) => (
     <WorkCard {...story} folder="stories" action="play" showPrivacy={showPrivacy} onOpen={() => openStory(story.id)} />
   )
@@ -302,13 +294,6 @@ export function HomeScreen({ session }: Props) {
               getKey={itemKey}
               renderCard={renderPublicMiniGame}
               emptyMessage="Todavía no hay juegos publicados."
-            />
-            <CardSection
-              title="Juegos de historias"
-              load={loadStoryGames}
-              getKey={itemKey}
-              renderCard={renderStoryGame}
-              emptyMessage="Todavía no hay juegos de historias."
             />
             <CardSection
               title="Historias destacadas"
@@ -473,14 +458,6 @@ export function HomeScreen({ session }: Props) {
               getKey={itemKey}
               renderCard={renderPublicMiniGame}
               emptyMessage="Todavía no hay juegos publicados."
-            />
-            <CardSection
-              filter={filter}
-              title="Juegos de historias"
-              load={loadStoryGames}
-              getKey={itemKey}
-              renderCard={renderStoryGame}
-              emptyMessage="Todavía no hay juegos de historias."
             />
           </>
         )}

@@ -11,7 +11,8 @@ using Yaguar.FirebaseRest;
 
 namespace WebEditor
 {
-    // The story editor in the page (?type=story): the page shows the lists of works to add, the name, saving and
+    // The story editor in the page (?type=story, and a story made or edited from the minigame editor: CreateForMiniGame):
+    // the page shows the lists of works to add, the name, saving and
     // deleting, and this build the story with its timeline and the tools of what is selected. The rules stay here
     // (StoryEditorScreen and the StoryMaker): the page draws what it is told.
     // To the page (WebEditorBridge):
@@ -41,6 +42,8 @@ namespace WebEditor
     //   { type: "cancelReplace" }
     //   { type: "save", name, isPublic }                    one of another artist is saved as a new story of the artist
     //   { type: "delete" }                                  asked in the page first. Then the editor closes
+    //   { type: "leave" }                                   from the minigame editor: back to it (asked in the page first
+    //                                                       if it has changes). Saving goes back to it too
     //   Tools of the selected one:
     //   { type: "anim" | "expression", id }                 a character
     //   { type: "flip" | "edit" | "replace" | "remove" | "deselect" }
@@ -62,11 +65,27 @@ namespace WebEditor
         StoryEditorScreen editor;
         // The editor of a work is open
         bool full;
+        // Opened from the minigame editor, that passes it the commands of its page (MiniGameWebEditor)
+        bool forMiniGame;
 
         // Call it before opening the story
         public static StoryWebEditor Create(StoryEditorScreen editor) {
-            StoryWebEditor web = new GameObject(ObjectName).AddComponent<StoryWebEditor>();
+            return Create(editor, ObjectName, false);
+        }
+
+        // A story made or edited from the minigame editor: destroyed when it goes back there. Not named as the object
+        // the page sends its commands to: that one is the MiniGameWebEditor
+        public static StoryWebEditor CreateForMiniGame(StoryEditorScreen editor) {
+            StoryWebEditor web = Create(editor, "StoryWebEditor", true);
+            // The story may be shown already (an existing one): the page is told at once. Once loaded, again
+            web.OnChanged();
+            return web;
+        }
+
+        static StoryWebEditor Create(StoryEditorScreen editor, string objectName, bool forMiniGame) {
+            StoryWebEditor web = new GameObject(objectName).AddComponent<StoryWebEditor>();
             web.editor = editor;
+            web.forMiniGame = forMiniGame;
             editor.UseWebEditor();
             editor.OnWebChanged += web.OnChanged;
             editor.OnWebSaved += web.OnSaved;
@@ -109,12 +128,19 @@ namespace WebEditor
             if (ok)
                 yield return WaitForWrites();
             WebEditorBridge.Notify("storySaved", JsonConvert.SerializeObject(new { ok }));
+            // As the editors of the other works of a minigame: once saved, back to the minigame, that uses it
+            if (ok && forMiniGame)
+                editor.WebLeave();
         }
 
         // The story is shown again, or the editor of one of its works (a new character, the background...)
         void OnShowScreen(UIManager.screenType screen) {
-            if (screen == UIManager.screenType.Home)
-                return; // the editor closes (WebEditorController)
+            // The editor closes (WebEditorController), or goes back to the minigame (and this one is destroyed)
+            if (screen == UIManager.screenType.Home || screen == UIManager.screenType.MiniGameEditor)
+                return;
+            // From the minigame editor nothing tells the page when the story opens: its first state does
+            if (forMiniGame && screen == UIManager.screenType.StoryMaker)
+                OnChanged();
             bool nowFull = screen != UIManager.screenType.StoryMaker;
             if (!nowFull)
                 StartCoroutine(HideBackButton());
@@ -176,6 +202,10 @@ namespace WebEditor
                         return;
                     case "delete":
                         editor.WebDelete();
+                        return;
+                    case "leave":
+                        if (forMiniGame)
+                            editor.WebLeave();
                         return;
                     case "anim":
                     case "expression":

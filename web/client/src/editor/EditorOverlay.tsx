@@ -9,7 +9,6 @@ const EDITOR_URL = import.meta.env.VITE_EDITOR_URL || asset('editor/index.html')
 
 // What the editor opens (WebEditorController.WorkType). Without id it creates a new one.
 // minigame: always with id; editing one of another user saves a copy (the originals are made in the Unity editor).
-// storygame: plays a story game (games/{id}, ex: como_termina), with its id
 // profilephoto: makes the profile photo from a character of the user (its id) on its own, hidden, and closes
 // characterview: shows a character (its id) alone, full screen, with random animations and expressions (also guests)
 export type EditorWorkType =
@@ -18,7 +17,6 @@ export type EditorWorkType =
   | 'object'
   | 'background'
   | 'minigame'
-  | 'storygame'
   | 'profilephoto'
   | 'characterview'
 

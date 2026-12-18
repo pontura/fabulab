@@ -2,7 +2,7 @@
 // and plays the preview; this page shows the parts and settings it describes and tells it every change
 
 // It changes when the messages stop being compatible: this site and the Unity build are published apart
-export const MINIGAME_EDITOR_PROTOCOL = 1
+export const MINIGAME_EDITOR_PROTOCOL = 2
 
 export interface SettingOption {
   value: string

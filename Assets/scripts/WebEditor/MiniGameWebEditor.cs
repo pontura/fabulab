@@ -38,16 +38,20 @@ namespace WebEditor
     //   { type: "useSplashThumbnail" }                                   the picture of its splash story
     //   { type: "save", name, isPublic }                                 one of another artist is saved as a copy
     //   { type: "restart" }                                              plays the preview from the start
+    //   { story: true, ... }   while a story of the minigame is made or edited: a command of the story editor
+    //                          (StoryWebEditor). Meanwhile its messages (storyState...) come too
     public class MiniGameWebEditor : MonoBehaviour
     {
         // The web page and this build are published apart: it changes when the messages stop being compatible
         // (MINIGAME_EDITOR_PROTOCOL in web/client/src/editor/minigameEditor.ts)
-        const int Protocol = 1;
+        const int Protocol = 2;
 
         // The template of the build sends the commands to the GameObject with this name
         const string ObjectName = "WebEditorCommands";
 
         MiniGameEditorScreen editor;
+        // The story of the minigame being made or edited. null: none
+        StoryWebEditor story;
 
         // Call it before opening the minigame
         public static void Create(MiniGameEditorScreen editor) {
@@ -96,9 +100,23 @@ namespace WebEditor
             WebEditorBridge.Notify("minigameSaved", JsonConvert.SerializeObject(new { ok }));
         }
 
-        void OnWorkEditorOpened() => SendView(full: true);
+        void OnWorkEditorOpened() {
+            SendView(full: true);
+            // The story editor is in the page too
+            if (MiniGameCreation.IsCreating(MiniGameOptionKind.Story) && story == null) {
+                UI.MainApp.StoryEditorScreen storyEditor = FindFirstObjectByType<UI.MainApp.StoryEditorScreen>(FindObjectsInactive.Include);
+                if (storyEditor != null)
+                    story = StoryWebEditor.CreateForMiniGame(storyEditor);
+                else
+                    Debug.LogError("[MiniGameWebEditor] The scene has no StoryEditorScreen");
+            }
+        }
 
         void OnWorkEditorClosed(string savedId) {
+            if (story != null) {
+                Destroy(story.gameObject);
+                story = null;
+            }
             SendView(full: false);
             SendValues();
             if (!string.IsNullOrEmpty(savedId))
@@ -129,6 +147,13 @@ namespace WebEditor
         public void Run(string json) {
             try {
                 JObject command = JObject.Parse(json);
+                if ((bool?)command["story"] ?? false) {
+                    if (story != null)
+                        story.Run(json);
+                    else
+                        Debug.LogWarning("[MiniGameWebEditor] No story open: " + json);
+                    return;
+                }
                 string type = (string)command["type"];
                 string id = (string)command["id"];
                 string work = (string)command["work"];

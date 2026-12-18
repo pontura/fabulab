@@ -51,21 +51,16 @@ export function StorySceneSettings({ film, options, hasBackground, send }: Props
         }}
       />
 
-      <span className="work-dialog-label">Al pasar a la escena siguiente, los personajes y objetos…</span>
-      <div className="work-dialog-privacy" role="radiogroup" aria-label="Al pasar a la escena siguiente">
-        {[false, true].map((on) => (
-          <button
-            key={String(on)}
-            type="button"
-            role="radio"
-            aria-checked={film.transition === on}
-            className={`chip ${film.transition === on ? 'is-on' : ''}`}
-            onClick={() => send({ type: 'transition', on })}
-          >
-            {on ? 'Se mueven' : 'Saltan'}
-          </button>
-        ))}
-      </div>
+      <span className="work-dialog-label">Al pasar a la escena siguiente</span>
+      {/* Off: they jump to where they are in the next one */}
+      <label className="story-check">
+        <input
+          type="checkbox"
+          checked={film.transition}
+          onChange={(e) => send({ type: 'transition', on: e.target.checked })}
+        />
+        Se mueven los personajes y objetos
+      </label>
 
       <span className="work-dialog-label">Cámara</span>
       {film.cameraEditing ? (

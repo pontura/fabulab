@@ -11,7 +11,7 @@ interface Props {
 }
 
 // The keyframes of the story, one after the other as long as they last, with the buttons to play them, go through
-// them, add one and delete the one shown
+// them, add one and delete the one shown. All in one line over the keyframes: it is always in sight, under the story
 export function StoryFilmBar({ film, options, time, send }: Props) {
   const [isDeleting, setIsDeleting] = useState(false)
   const { keyframes, active, playing } = film
@@ -59,6 +59,13 @@ export function StoryFilmBar({ film, options, time, send }: Props) {
         <FilmButton label="Última escena" disabled={isLast} onClick={() => send({ type: 'goto', keyframe: count })}>
           <path d="M18 5v14M6 5l9 7-9 7z" />
         </FilmButton>
+        <span className="story-film-gap" />
+        <FilmButton label="Agregar escena" disabled={!canAdd} onClick={() => send({ type: 'addKeyframe' })}>
+          <path d="M12 5v14M5 12h14" />
+        </FilmButton>
+        <FilmButton label="Borrar escena" disabled={playing || count < 2} onClick={() => setIsDeleting(true)}>
+          <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 11v5M13.5 11v5" />
+        </FilmButton>
       </div>
 
       <div className="story-film-strip">
@@ -78,25 +85,6 @@ export function StoryFilmBar({ film, options, time, send }: Props) {
           ))}
         </ol>
         <span className="story-film-marker" style={{ left: `${markerAt * 100}%` }} aria-hidden="true" />
-      </div>
-
-      <div className="story-film-actions">
-        <button
-          type="button"
-          className="button button-nav"
-          disabled={!canAdd}
-          onClick={() => send({ type: 'addKeyframe' })}
-        >
-          Agregar escena
-        </button>
-        <button
-          type="button"
-          className="button button-nav"
-          disabled={playing || count < 2}
-          onClick={() => setIsDeleting(true)}
-        >
-          Borrar escena
-        </button>
       </div>
 
       {isDeleting && (

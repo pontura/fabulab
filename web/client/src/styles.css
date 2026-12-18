@@ -1213,21 +1213,24 @@ button.story-thumb:focus-visible {
 
 .editor-below {
   flex: none;
-  padding: 10px max(12px, env(safe-area-inset-left)) 10px max(12px, env(safe-area-inset-right));
-  border-top: 1px solid var(--border);
-  background: #ffffff;
+  padding: 12px max(14px, env(safe-area-inset-left)) 14px max(14px, env(safe-area-inset-right));
+  background: var(--placeholder);
 }
 
 /* Landscape: the story and its timeline on the left, as wide as the story needs to be as tall as the window leaves
    it (with room for the timeline), and the panel taking the rest */
 @media (min-aspect-ratio: 1/1) {
   .editor-overlay.is-split.is-wide .editor-stage {
-    width: min(100vw - 380px, (100vh - 170px) * 5 / 4);
+    width: min(100vw - 380px, (100vh - 130px) * 5 / 4);
     height: 100%;
-    overflow-y: auto;
+    overflow: hidden;
     border-right: 1px solid var(--border);
   }
+  /* The story takes the height the timeline leaves: its square, as tall as that, stays in the middle */
   .editor-overlay.is-split.is-wide .editor-view {
+    flex: 1 1 0;
+    min-height: 0;
+    aspect-ratio: auto;
     max-height: none;
   }
   .editor-overlay.is-split.is-wide .editor-stage + .editor-panel {
@@ -1239,34 +1242,11 @@ button.story-thumb:focus-visible {
 @supports (height: 100dvh) {
   @media (min-aspect-ratio: 1/1) {
     .editor-overlay.is-split.is-wide .editor-stage {
-      width: min(100vw - 380px, (100dvh - 170px) * 5 / 4);
+      width: min(100vw - 380px, (100dvh - 130px) * 5 / 4);
     }
   }
 }
 
-/* Under the story: the controls and the buttons in one line, the keyframes under them as wide as the story */
-.editor-below .story-film {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 16px;
-  row-gap: 8px;
-  margin-bottom: 0;
-  padding: 8px 12px;
-}
-
-.editor-below .story-film-controls {
-  flex: 1 1 300px;
-}
-
-.editor-below .story-film-actions {
-  flex: 0 0 auto;
-}
-
-.editor-below .story-film-strip {
-  order: 3;
-  flex: 1 0 100%;
-}
 
 /* Always at hand: the rest of the panel scrolls under it */
 .minigame-editor-head {
@@ -2049,10 +2029,6 @@ button.story-thumb.create-thumb:hover {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin-bottom: 18px;
-  padding: 12px;
-  border-radius: 14px;
-  background: var(--placeholder);
 }
 
 .story-film-controls {
@@ -2138,10 +2114,31 @@ button.story-thumb.create-thumb:hover {
   pointer-events: none;
 }
 
-.story-film-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+/* Between going through the keyframes and adding or deleting one */
+.story-film-gap {
+  flex: none;
+  width: 10px;
+}
+
+/* Narrow phones: the seven buttons and the count still in one line */
+@media (max-width: 480px) {
+  .story-film-controls {
+    gap: 4px;
+  }
+  .story-film-controls .story-tool {
+    width: 38px;
+    height: 38px;
+  }
+  .story-film-controls .story-film-play {
+    width: 46px;
+    height: 46px;
+  }
+  .story-film-gap {
+    width: 2px;
+  }
+  .story-film-count {
+    font-size: 14px;
+  }
 }
 
 /* The tab "Escena" */

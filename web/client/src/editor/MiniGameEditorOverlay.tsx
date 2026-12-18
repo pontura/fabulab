@@ -6,6 +6,8 @@ import { invalidateWorks } from '../data/works'
 import { LeaveDialog } from './LeaveDialog'
 import { MiniGameEditorPanel, type SaveState, type TabId } from './MiniGameEditorPanel'
 import type { MiniGameInfoValues, ThumbState } from './MiniGameInfo'
+import type { StoryCommand } from './storyEditor'
+import { STORY_CROP, useStoryEditor } from './useStoryEditor'
 import {
   MINIGAME_EDITOR_PROTOCOL,
   type MiniGameCommand,
@@ -26,7 +28,8 @@ interface Props {
 const noValues: MiniGameValues = { values: {}, works: {}, parallax: null, changed: false }
 
 // The minigame editor: the preview (Unity) next to the panel with everything that can be changed. The editors of its
-// works (a character, a story...) are the ones of Unity: while one is open, Unity takes the whole window
+// works (a character, a background...) are the ones of Unity: while one is open, Unity takes the whole window. A
+// story is made or edited in the story editor of the page, as in the story editor itself
 export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [description, setDescription] = useState<MiniGameDescription | null>(null)
@@ -44,6 +47,22 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
   const [saveState, setSaveState] = useState<SaveState>('idle')
   // Asking whether to close it without saving
   const [isLeaving, setIsLeaving] = useState(false)
+  // Asking whether to go back to the minigame without saving the story
+  const [isLeavingStory, setIsLeavingStory] = useState(false)
+
+  const post = useCallback(
+    (command: unknown) => {
+      const origin = new URL(url, window.location.href).origin
+      frame.current?.contentWindow?.postMessage({ source: 'fabulab-web', action: 'editor', command }, origin)
+    },
+    [url],
+  )
+  // Unity passes them to the story editor
+  const postStory = useCallback((command: StoryCommand) => post({ ...command, story: true }), [post])
+  const story = useStoryEditor(postStory)
+  const { handleMessage: handleStoryMessage, reset: resetStory } = story
+  // A story of the minigame is open (else the editor of another work, or none)
+  const isStory = isFull && !!story.state
 
   useEffect(() => {
     setDescription(null)
@@ -55,13 +74,15 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
     setThumbState('idle')
     setSaveState('idle')
     setIsLeaving(false)
-  }, [url])
+    setIsLeavingStory(false)
+    resetStory()
+  }, [url, resetStory])
 
   const savedInfo: MiniGameInfoValues = { name: description?.name ?? '', isPublic: description?.isPublic ?? false }
   const info = editedInfo ?? savedInfo
   const changed = current.changed || info.name !== savedInfo.name || info.isPublic !== savedInfo.isPublic
   const saving = saveState === 'saving'
-  const mustAsk = changed || saving
+  const mustAsk = changed || saving || story.changed || story.saving
 
   // Closing or reloading the tab of the browser: it asks in its own words
   useEffect(() => {
@@ -78,38 +99,58 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
   }, [saving, changed, onClose])
   const stay = useCallback(() => setIsLeaving(false), [])
 
+  // The story: back to the minigame
+  const { send: sendStory } = story
+  const closeStory = useCallback(() => {
+    if (story.saving) return // it goes back once saved
+    if (story.changed) setIsLeavingStory(true)
+    else sendStory({ type: 'leave' })
+  }, [story.saving, story.changed, sendStory])
+  const stayInStory = useCallback(() => setIsLeavingStory(false), [])
+  const leaveStory = useCallback(() => {
+    setIsLeavingStory(false)
+    sendStory({ type: 'leave' })
+  }, [sendStory])
+
   // To use the keyboard in it without a click first
   useEffect(() => {
     if (isFull) frame.current?.focus()
   }, [isFull])
 
-  const onMessage = useCallback((event: string, payload: unknown) => {
-    if (event === 'minigameDescription') {
-      const described = payload as MiniGameDescription
-      setDescription(described)
-      if (described.protocol === MINIGAME_EDITOR_PROTOCOL) setCurrent(valuesOf(described))
-    } else if (event === 'minigameValues') {
-      setCurrent(payload as MiniGameValues)
-    } else if (event === 'minigameView') {
-      setIsFull((payload as MiniGameView).full)
-    } else if (event === 'minigameWorkSaved') {
-      invalidateWorks()
-      invalidateStories()
-      invalidateImages()
-      setWorksVersion((v) => v + 1)
-    } else if (event === 'minigameThumb') {
-      const { image } = payload as MiniGameThumb
-      setThumbState(image ? 'idle' : 'failed')
-      if (!image) return
-      setNewThumb(image)
-      setCurrent((before) => ({ ...before, changed: true }))
-    } else if (event === 'minigameSaved') {
-      const { ok } = payload as MiniGameSaved
-      setSaveState(ok ? 'saved' : 'failed')
-      // The description that came before has the name as it was saved
-      if (ok) setEditedInfo(null)
-    }
-  }, [])
+  const onMessage = useCallback(
+    (event: string, payload: unknown) => {
+      if (handleStoryMessage(event, payload)) return
+      if (event === 'minigameDescription') {
+        const described = payload as MiniGameDescription
+        setDescription(described)
+        if (described.protocol === MINIGAME_EDITOR_PROTOCOL) setCurrent(valuesOf(described))
+      } else if (event === 'minigameValues') {
+        setCurrent(payload as MiniGameValues)
+      } else if (event === 'minigameView') {
+        setIsFull((payload as MiniGameView).full)
+        // A story opens with its first state, and is not open any more once back
+        resetStory()
+        setIsLeavingStory(false)
+      } else if (event === 'minigameWorkSaved') {
+        invalidateWorks()
+        invalidateStories()
+        invalidateImages()
+        setWorksVersion((v) => v + 1)
+      } else if (event === 'minigameThumb') {
+        const { image } = payload as MiniGameThumb
+        setThumbState(image ? 'idle' : 'failed')
+        if (!image) return
+        setNewThumb(image)
+        setCurrent((before) => ({ ...before, changed: true }))
+      } else if (event === 'minigameSaved') {
+        const { ok } = payload as MiniGameSaved
+        setSaveState(ok ? 'saved' : 'failed')
+        // The description that came before has the name as it was saved
+        if (ok) setEditedInfo(null)
+      }
+    },
+    [handleStoryMessage, resetStory],
+  )
 
   const send = useCallback(
     (command: MiniGameCommand) => {
@@ -119,10 +160,9 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
       // "Guardado" goes away with the next change
       else setSaveState((before) => (before === 'saved' ? 'idle' : before))
       if (command.type === 'takeThumbnail' || command.type === 'useSplashThumbnail') setThumbState('taking')
-      const origin = new URL(url, window.location.href).origin
-      frame.current?.contentWindow?.postMessage({ source: 'fabulab-web', action: 'editor', command }, origin)
+      post(command)
     },
-    [url],
+    [post],
   )
 
   return (
@@ -132,33 +172,42 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
         source="fabulab-editor"
         label="Editor"
         texts={texts}
-        onClose={close}
+        onClose={isStory ? closeStory : close}
         onMessage={onMessage}
         frameRef={frame}
-        layout={description && !isFull ? 'split' : 'full'}
+        layout={isStory ? (story.isFull ? 'full' : 'split-wide') : description && !isFull ? 'split' : 'full'}
+        below={isStory && story.below}
+        frameCrop={STORY_CROP}
         info={
-          description &&
-          (description.protocol === MINIGAME_EDITOR_PROTOCOL ? (
-            <MiniGameEditorPanel
-              description={description}
-              current={current}
-              send={send}
-              chosenTab={tab}
-              onTabChange={setTab}
-              worksVersion={worksVersion}
-              info={info}
-              onInfoChange={setEditedInfo}
-              newThumb={newThumb}
-              thumbState={thumbState}
-              changed={changed}
-              saveState={saveState}
-            />
-          ) : (
-            <p className="minigame-editor-notice">Hay una versión nueva del editor. Recargá la página para usarla.</p>
-          ))
+          isStory
+            ? story.panel
+            : description &&
+              (description.protocol === MINIGAME_EDITOR_PROTOCOL ? (
+                <MiniGameEditorPanel
+                  description={description}
+                  current={current}
+                  send={send}
+                  chosenTab={tab}
+                  onTabChange={setTab}
+                  worksVersion={worksVersion}
+                  info={info}
+                  onInfoChange={setEditedInfo}
+                  newThumb={newThumb}
+                  thumbState={thumbState}
+                  changed={changed}
+                  saveState={saveState}
+                />
+              ) : (
+                <p className="minigame-editor-notice">
+                  Hay una versión nueva del editor. Recargá la página para usarla.
+                </p>
+              ))
         }
       />
       {isLeaving && <LeaveDialog onStay={stay} onLeave={onClose} />}
+      {isLeavingStory && (
+        <LeaveDialog onStay={stayInStory} onLeave={leaveStory} text="Vas a perder los cambios de la historia." />
+      )}
     </>
   )
 }

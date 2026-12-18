@@ -144,6 +144,8 @@ export type StoryCommand =
   | { type: 'save'; name: string; isPublic: boolean }
   // Asked first. Then the editor closes
   | { type: 'delete' }
+  // A story of the minigame editor: back to the minigame, without saving (asked first)
+  | { type: 'leave' }
   // Tools of the selected one
   | { type: 'anim' | 'expression'; id: string }
   | { type: 'flip' | 'edit' | 'replace' | 'remove' | 'deselect' }

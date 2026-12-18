@@ -575,8 +575,8 @@ namespace UI.MainApp
 
         // ---------- In the web (StoryWebEditor) ----------
         // The page shows the lists of works, the name, saving and deleting; this screen only the story with its
-        // timeline and the tools of what is selected. The minigame editor opens stories here without the web
-        // (InWeb off): they keep the lists of this screen
+        // timeline and the tools of what is selected. Also the stories made or edited from the minigame editor
+        // (MiniGameWebEditor): its page shows them the same way
 
         // The page shows the edition: set before the story opens
         public bool InWeb { get; private set; }
@@ -633,8 +633,9 @@ namespace UI.MainApp
                 return meta != null && meta.isPublic;
             }
         }
-        // Only an own story already saved
-        public bool CanDelete => !string.IsNullOrEmpty(StoryId) && !IsCopy
+        // Only an own story already saved, and not while it is made for a minigame (the minigame would be left
+        // with a story that is not there)
+        public bool CanDelete => !string.IsNullOrEmpty(StoryId) && !IsCopy && !MiniGames.Editing.MiniGameCreation.IsActive
             && Data.Instance.scenesData.userFilmsData.Exists(x => x.id == StoryId);
 
         // The characters in some keyframe: a film has each one only once
@@ -936,9 +937,9 @@ namespace UI.MainApp
             webCamData = ActiveCamData();
             if (webCamData == null)
                 return false;
-            // Closing it keeps where the frame is: it starts where the camera is (not in the center)
-            Film.CamerasEditor.normalizedPos = webCamData.pos;
-            StoryMakerEvents.SetCamDataEdition(webCamData.pos, webCamData.zoom);
+            // Closing it keeps where the frame is: it starts where the camera is
+            Film.CamerasEditor.normalizedPos = FramePos(webCamData);
+            StoryMakerEvents.SetCamDataEdition(Film.CamerasEditor.normalizedPos, webCamData.zoom);
             StoryMakerEvents.ActivateCamDataEditionDrag(true);
             WebCameraEditing = true;
             OnWebChanged?.Invoke();
@@ -950,6 +951,8 @@ namespace UI.MainApp
             if (!WebCameraEditing || index < 0 || index >= all.Length)
                 return false;
             webCamData.zoom = all[index].zoom;
+            // From the whole shot, the frame starts in the center
+            Film.CamerasEditor.normalizedPos = FramePos(new CamData { pos = Film.CamerasEditor.normalizedPos, zoom = webCamData.zoom });
             StoryMakerEvents.SetCamDataEdition(Film.CamerasEditor.normalizedPos, webCamData.zoom);
             ScenesManager.Instance.MarkChanged();
             OnWebChanged?.Invoke();
@@ -967,15 +970,34 @@ namespace UI.MainApp
             return true;
         }
 
+        // The whole shot shows all the story: it has no frame to move
+        static bool IsWholeShot(CamData cam) {
+            return cam.zoom == Data.Instance.settings.camDatas[0].zoom;
+        }
+
+        // Where the frame of a closer shot is, from -1 to 1 on each side (0: the center). The pos of the whole shot is
+        // the position of its camera in the world (0, 3.34), not one of the frame: from it, the frame starts in the
+        // center (else it is out of sight)
+        static Vector2 FramePos(CamData cam) {
+            Vector2 pos = cam.pos;
+            if (IsWholeShot(cam) || Mathf.Abs(pos.x) > 1 || Mathf.Abs(pos.y) > 1)
+                return Vector2.zero;
+            return pos;
+        }
+
         // Keeps where its frame was left (as CamManagerUI.Close)
         public void WebCameraClose() {
             if (!WebCameraEditing)
                 return;
             WebCameraEditing = false;
             StoryMakerEvents.ActivateCamDataEditionDrag(false);
-            if (webCamData != null && webCamData.pos != Film.CamerasEditor.normalizedPos) {
-                webCamData.pos = Film.CamerasEditor.normalizedPos;
-                ScenesManager.Instance.MarkChanged();
+            if (webCamData != null) {
+                // The whole shot keeps the position of its camera in the world, as a new keyframe has it
+                Vector2 pos = IsWholeShot(webCamData) ? Data.Instance.settings.camDatas[0].pos : Film.CamerasEditor.normalizedPos;
+                if (webCamData.pos != pos) {
+                    webCamData.pos = pos;
+                    ScenesManager.Instance.MarkChanged();
+                }
             }
             Film.CamerasEditor.Reset();
             webCamData = null;
@@ -1103,6 +1125,18 @@ namespace UI.MainApp
         }
 
         // Asked in the page: the app goes back to its home, and the page is told the editor closed
+        // Made or edited from the minigame editor: back to it as it was last saved (the page asks before losing
+        // changes). If it was saved, the minigame uses it (MiniGameEditorScreen.ReturnFromCreating, on the home)
+        public void WebLeave() {
+            WebCameraClose();
+            CancelSelection();
+            if (IsPlaying)
+                StoryMakerEvents.OnTimelinePlay(false);
+            SetChangesMade(false);
+            StoryMakerEvents.SetEditing(false);
+            UIManager.Instance.Home();
+        }
+
         public void WebDelete() {
             if (CanDelete)
                 OnConfirm(true);
