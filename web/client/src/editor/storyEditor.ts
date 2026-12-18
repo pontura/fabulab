@@ -2,7 +2,7 @@
 // its rules; this page shows the works to add, the name, saving and deleting
 
 // It changes when the messages stop being compatible: this site and the Unity build are published apart
-export const STORY_EDITOR_PROTOCOL = 1
+export const STORY_EDITOR_PROTOCOL = 2
 
 // What the selected one is being replaced with
 export type ReplacedKind = 'character' | 'object'
@@ -30,6 +30,38 @@ export interface StoryState {
   replacing: ReplacedKind | null
   // The one whose tools are shown (clicked in the story). null: none
   selected: StorySelected | null
+  film: StoryFilm
+}
+
+// The keyframes of the story, and the settings of the one shown
+export interface StoryFilm {
+  // The seconds of each keyframe
+  keyframes: number[]
+  // The one shown, 1 based
+  active: number
+  playing: boolean
+  // Its characters and objects move to where they are in the next one (else they jump there)
+  transition: boolean
+  // The light of its background: a palette of StoryOptions.lightings, and its step (darker to lighter)
+  lightingId: string
+  lightingValue: number
+  // Index in StoryOptions.cameras
+  camera: number
+  // The camera moves to the frame of the next keyframe (else it cuts)
+  cameraTween: boolean
+  // Its frame is shown in the story, to be dragged
+  cameraEditing: boolean
+}
+
+// Event storyTime: the seconds played, while playing
+export interface StoryTime {
+  time: number
+}
+
+export interface StoryLighting {
+  id: string
+  // "#rrggbbaa", from darker to lighter
+  steps: string[]
 }
 
 // The selected one: a character, an object or a balloon of the keyframe shown
@@ -78,6 +110,13 @@ export interface StoryOptions {
   expressions: StoryOption[]
   fonts: StoryFont[]
   colors: StoryColor[]
+  lightings: StoryLighting[]
+  // The names of the zooms of the camera
+  cameras: string[]
+  // Seconds a keyframe can last
+  minDuration: number
+  maxDuration: number
+  maxKeyframes: number
 }
 
 // Event storyView: the editor of a work needs the whole page (full), or it is the story
@@ -90,7 +129,7 @@ export interface StorySaved {
   ok: boolean
 }
 
-export type StoryTab = 'backgrounds' | 'characters' | 'objects' | 'balloons' | 'info'
+export type StoryTab = 'scene' | 'backgrounds' | 'characters' | 'objects' | 'balloons' | 'info'
 
 export type StoryWorkKind = 'character' | 'object' | 'background'
 
@@ -113,3 +152,14 @@ export type StoryCommand =
   | { type: 'text'; text: string }
   | { type: 'font'; id: string }
   | { type: 'colors'; bg: string; font: string }
+  // The film
+  | { type: 'play'; play: boolean; fromStart: boolean }
+  | { type: 'goto'; keyframe: number }
+  | { type: 'addKeyframe' | 'deleteKeyframe' | 'editBackground' }
+  | { type: 'duration'; seconds: number }
+  | { type: 'transition'; on: boolean }
+  | { type: 'lighting'; id: string }
+  | { type: 'lightingValue'; value: number }
+  | { type: 'camera'; open: boolean }
+  | { type: 'cameraZoom'; index: number }
+  | { type: 'cameraTween'; on: boolean }

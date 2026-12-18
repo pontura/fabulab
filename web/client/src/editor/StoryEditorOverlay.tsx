@@ -13,6 +13,7 @@ import {
   type StorySaved,
   type StoryState,
   type StoryTab,
+  type StoryTime,
   type StoryView,
 } from './storyEditor'
 
@@ -30,6 +31,8 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [state, setState] = useState<StoryState | null>(null)
   const [options, setOptions] = useState<StoryOptions | null>(null)
+  // While playing: the seconds played
+  const [time, setTime] = useState<number | null>(null)
   const [isFull, setIsFull] = useState(false)
   // Kept here: the panel is not there while the editor of a work is open
   const [tab, setTab] = useState<StoryTab | null>(null)
@@ -78,7 +81,11 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
 
   const onMessage = useCallback((event: string, payload: unknown) => {
     if (event === 'storyState') {
-      setState(payload as StoryState)
+      const next = payload as StoryState
+      setState(next)
+      if (!next.film?.playing) setTime(null)
+    } else if (event === 'storyTime') {
+      setTime((payload as StoryTime).time)
     } else if (event === 'storyOptions') {
       setOptions(payload as StoryOptions)
     } else if (event === 'storyView') {
@@ -156,6 +163,7 @@ export function StoryEditorOverlay({ url, texts, onClose }: Props) {
               onInfoChange={setEditedInfo}
               changed={changed}
               saveState={saveState}
+              time={time}
             />
           ) : (
             <p className="minigame-editor-notice">Hay una versión nueva del editor. Recargá la página para usarla.</p>

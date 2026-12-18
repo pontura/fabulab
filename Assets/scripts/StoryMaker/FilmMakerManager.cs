@@ -53,6 +53,13 @@ namespace Yaguar.StoryMaker.Editor
         // The keyframe being shown (1 based). Only this class and StoryPlayback change it.
         public int CurrentKeyframe => scenesManager.currentSceneId;
 
+        // For the story editor of the web (StoryWebEditor): the page shows the timeline
+        public bool IsPlaying => playbackComponent != null && playbackComponent.IsPlaying;
+        // Seconds of the story played, while playing
+        public float PlaybackTimer => playbackComponent != null ? playbackComponent.Timer : 0;
+        public Timeline Timeline => timeline;
+        public CamerasEditorUI CamerasEditor => camerasEditorUI;
+
         void Awake() {
             _ = playback;
             StoryMakerEvents.OnTimelinePlay += OnTimelinePlay;
@@ -255,6 +262,12 @@ namespace Yaguar.StoryMaker.Editor
                 toggleTransition.isOn = activeScene.transition;
             }
             SetButtons();
+        }
+
+        // The transition of the keyframe shown, from the page (as its toggle)
+        public void SetTransition(bool isOn) {
+            toggleTransition.SetIsOnWithoutNotify(isOn);
+            OnTransitionChange();
         }
 
         public void OnTransitionChange() {

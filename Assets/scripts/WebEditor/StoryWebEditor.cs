@@ -15,15 +15,21 @@ namespace WebEditor
     // deleting, and this build the story with its timeline and the tools of what is selected. The rules stay here
     // (StoryEditorScreen and the StoryMaker): the page draws what it is told.
     // To the page (WebEditorBridge):
-    //   storyOptions      { anims, expressions, fonts, colors }   once, before the first state: what the tools of the
-    //                     selected one offer. anims / expressions: { id, label }; fonts: { id, label, file } (file: of
-    //                     public/fonts/story in the page); colors: { value, label, color }
+    //   storyOptions      { anims, expressions, fonts, colors, lightings, cameras, minDuration, maxDuration,
+    //                       maxKeyframes }
+    //                     once, before the first state: what the tools offer. anims / expressions: { id, label };
+    //                     fonts: { id, label, file } (file: of public/fonts/story in the page); colors: { value,
+    //                     label, color }; lightings: { id, steps } (steps: "#rrggbbaa" from darker to lighter);
+    //                     cameras: the names of the zooms
     //   storyState        { protocol, id, name, isCopy, isPublic, canDelete, changed, hasBackground, usedCharacters,
     //                       balloons, replacing, selected }
     //                     when it opens and after each change. replacing: "character" or "object" while the selected
     //                     one is replaced by the next one picked (null: none). selected: the one whose tools are shown
     //                     (null: none) { kind: "character" | "object" | "balloon", itemName, workId, flipped, anim,
-    //                     expression, text, fontId, bgColor, fontColor, focusText }
+    //                     expression, text, fontId, bgColor, fontColor, focusText }.
+    //                     film: { keyframes (their seconds), active (1 based), playing, transition, lightingId,
+    //                     lightingValue, camera (index of the zoom), cameraTween, cameraEditing }
+    //   storyTime         { time }   while playing, a few times a second: the seconds played
     //   storyView         { full }   full: the editor of a work is open, it needs the whole page. Else, the story
     //   storyWorksChanged {}         back from the editor of a work, saved or not: the page reads the works again
     //   storySaved        { ok }     the answer of save. The state goes before it
@@ -40,11 +46,15 @@ namespace WebEditor
     //   { type: "flip" | "edit" | "replace" | "remove" | "deselect" }
     //   { type: "scale", up }  { type: "rotate", left }
     //   { type: "text", text }  { type: "font", id }  { type: "colors", bg, font }   a balloon
+    //   The film:
+    //   { type: "play", play, fromStart }  { type: "goto", keyframe }  { type: "addKeyframe" }  { type: "deleteKeyframe" }
+    //   { type: "duration", seconds }  { type: "transition", on }  { type: "lighting", id }  { type: "lightingValue", value }
+    //   { type: "camera", open }  { type: "cameraZoom", index }  { type: "cameraTween", on }  { type: "editBackground" }
     public class StoryWebEditor : MonoBehaviour
     {
         // The web page and this build are published apart: it changes when the messages stop being compatible
         // (STORY_EDITOR_PROTOCOL in web/client/src/editor/storyEditor.ts)
-        const int Protocol = 1;
+        const int Protocol = 2;
 
         // The template of the build sends the commands to the GameObject with this name
         const string ObjectName = "WebEditorCommands";
@@ -191,6 +201,45 @@ namespace WebEditor
                     case "colors":
                         done = editor.WebBalloonColors((string)command["bg"], (string)command["font"]);
                         break;
+                    case "play":
+                        editor.WebPlay((bool?)command["play"] ?? false, (bool?)command["fromStart"] ?? false);
+                        break;
+                    case "goto":
+                        done = editor.WebGoTo((int?)command["keyframe"] ?? 0);
+                        break;
+                    case "addKeyframe":
+                        done = editor.WebAddKeyframe();
+                        break;
+                    case "deleteKeyframe":
+                        done = editor.WebDeleteKeyframe();
+                        break;
+                    case "duration":
+                        done = editor.WebSetDuration((float?)command["seconds"] ?? 0);
+                        break;
+                    case "transition":
+                        done = editor.WebSetTransition((bool?)command["on"] ?? false);
+                        break;
+                    case "lighting":
+                        done = editor.WebSetLighting((string)command["id"]);
+                        break;
+                    case "lightingValue":
+                        done = editor.WebSetLightingValue((int?)command["value"] ?? 0);
+                        break;
+                    case "camera":
+                        if ((bool?)command["open"] ?? false)
+                            done = editor.WebCameraOpen();
+                        else
+                            editor.WebCameraClose();
+                        break;
+                    case "cameraZoom":
+                        done = editor.WebCameraZoom((int?)command["index"] ?? -1);
+                        break;
+                    case "cameraTween":
+                        done = editor.WebCameraTween((bool?)command["on"] ?? false);
+                        break;
+                    case "editBackground":
+                        editor.EditBackground();
+                        break;
                     default:
                         Debug.LogWarning("[StoryWebEditor] Unknown command: " + type);
                         return;
@@ -235,8 +284,45 @@ namespace WebEditor
                 usedCharacters = editor.UsedCharacters(),
                 balloons = StoryEditorScreen.BalloonTypes(),
                 replacing = editor.WebReplacing,
-                selected = DescribeSelected()
+                selected = DescribeSelected(),
+                film = DescribeFilm()
             }));
+        }
+
+        object DescribeFilm() {
+            return new {
+                keyframes = editor.KeyframeDurations(),
+                active = editor.ActiveKeyframe,
+                playing = editor.IsPlaying,
+                transition = editor.Transition,
+                lightingId = editor.LightingId,
+                lightingValue = editor.LightingValue,
+                camera = editor.CameraIndex,
+                cameraTween = editor.CameraTween,
+                cameraEditing = editor.WebCameraEditing
+            };
+        }
+
+        // The page is told when the playback moves to another keyframe, starts or stops, and the time played
+        int lastKeyframe;
+        bool lastPlaying;
+        float nextTime;
+        // Seconds between the times sent while playing
+        const float TimeInterval = 0.1f;
+
+        void Update() {
+            if (editor == null || full || !optionsSent)
+                return;
+            bool playing = editor.IsPlaying;
+            if (editor.ActiveKeyframe != lastKeyframe || playing != lastPlaying) {
+                lastKeyframe = editor.ActiveKeyframe;
+                lastPlaying = playing;
+                OnChanged();
+            }
+            if (playing && Time.unscaledTime >= nextTime) {
+                nextTime = Time.unscaledTime + TimeInterval;
+                WebEditorBridge.Notify("storyTime", JsonConvert.SerializeObject(new { time = editor.PlaybackTimer }));
+            }
         }
 
         object DescribeSelected() {
@@ -262,7 +348,7 @@ namespace WebEditor
         }
 
         // What the tools of the selected one offer: they do not change while the editor is open
-        static void SendOptions() {
+        void SendOptions() {
             List<object> anims = new List<object>();
             foreach (CharacterAnimsManager.AnimData anim in Data.Instance.characterAnimsManager.all)
                 if (anim.clip != null)
@@ -283,11 +369,25 @@ namespace WebEditor
                             // The asset is named as its file: "Boogaloo-Regular SDF" is Boogaloo-Regular.ttf
                             file = font.fontAsset.name.Replace(" SDF", "") + ".ttf"
                         });
+            List<object> lightings = new List<object>();
+            if (Yaguar.StoryMaker.Editor.Scenario.Instance != null)
+                foreach (Yaguar.StoryMaker.Editor.BgLigthtingPalette palette in
+                         Yaguar.StoryMaker.Editor.Scenario.Instance.sceneObjectsManager.BackgroundLighting.LightingPalettes) {
+                    List<string> steps = new List<string>();
+                    foreach (Color color in palette.StepColors)
+                        steps.Add("#" + ColorUtility.ToHtmlStringRGBA(color));
+                    lightings.Add(new { id = palette.Id, steps });
+                }
             WebEditorBridge.Notify("storyOptions", JsonConvert.SerializeObject(new {
                 anims,
                 expressions,
                 fonts,
-                colors = MiniGames.Editing.MiniGameEditorScreen.ColorOptionsOf(UIPaletteColors.DefaultLabel)
+                colors = MiniGames.Editing.MiniGameEditorScreen.ColorOptionsOf(UIPaletteColors.DefaultLabel),
+                lightings,
+                cameras = StoryEditorScreen.CameraNames(),
+                minDuration = editor.MinDuration,
+                maxDuration = editor.MaxDuration,
+                maxKeyframes = editor.MaxKeyframes
             }));
         }
     }

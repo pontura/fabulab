@@ -597,6 +597,14 @@ namespace UI.MainApp
             tabs.gameObject.SetActive(false);
             saveBtn.SetActive(false);
             storyName.gameObject.SetActive(false);
+            // The timeline is in the page. Not turned off: it keeps the durations of the keyframes and their
+            // pictures (the ghost of the previous one), and the playback asks it for them
+            CanvasGroup bottom = timeline.transform.parent.GetComponent<CanvasGroup>();
+            if (bottom == null)
+                bottom = timeline.transform.parent.gameObject.AddComponent<CanvasGroup>();
+            bottom.alpha = 0;
+            bottom.interactable = false;
+            bottom.blocksRaycasts = false;
             ShowWebView();
         }
 
@@ -608,7 +616,8 @@ namespace UI.MainApp
             characterScreen.Show(false);
             backgroundScreen.Show(false);
             objectsScreen.Show(false);
-            tabTools.SetOn(webTab == 0 ? 0 : -1);
+            // The light and the background are in the page too
+            tabTools.SetOn(-1);
         }
 
         // The name of the story as it is now
@@ -656,7 +665,7 @@ namespace UI.MainApp
             actionUI.SetOn(false);
             emojisUI.SetOn(false);
             SetWebReplacing(null);
-            tabTools.SetOn(id == 0 ? 0 : -1);
+            WebCameraClose();
         }
 
         // A work picked in the page (kind: character, object, background or balloon): added to the active keyframe,
@@ -746,6 +755,239 @@ namespace UI.MainApp
         void OnBalloonText(WordBalloon balloon) {
             if (balloon != null)
                 SetWebSelected(balloon.GetData(), true);
+        }
+
+        // ---------- The film, in the web ----------
+        // The page shows the timeline (its keyframes, playing them) and the settings of the keyframe shown: its
+        // length, transition, camera and light. The playback and the keyframes stay here (FilmMakerManager)
+
+        FilmMakerManager Film => GetComponent<FilmMakerManager>();
+
+        public bool IsPlaying => Film.IsPlaying;
+        public float PlaybackTimer => Film.PlaybackTimer;
+        // 1 based
+        public int ActiveKeyframe => Film.CurrentKeyframe;
+        public int MaxKeyframes => ScenesManager.Instance.MaxKeyframes;
+        public float MinDuration => Film.Timeline.Min_speed;
+        public float MaxDuration => Film.Timeline.Max_speed;
+
+        // The length of each keyframe, as the playback uses them
+        public List<float> KeyframeDurations() {
+            List<float> durations = new List<float>();
+            for (int i = 1; i <= ScenesManager.Instance.Scenes.Count; i++)
+                durations.Add(Film.Timeline.GetKeyframeDuration(i));
+            return durations;
+        }
+
+        // Plays from the keyframe shown, or from the first one. Or stops
+        public void WebPlay(bool play, bool fromStart) {
+            WebCameraClose();
+            CancelSelection();
+            if (play && fromStart)
+                Film.PlayFromStart();
+            else
+                StoryMakerEvents.OnTimelinePlay(play);
+            OnWebChanged?.Invoke();
+        }
+
+        public bool WebGoTo(int keyframe) {
+            if (keyframe < 1 || keyframe > ScenesManager.Instance.Scenes.Count)
+                return false;
+            WebCameraClose();
+            CancelSelection();
+            Film.GoTo(keyframe);
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // A new keyframe after the one shown, with its characters and objects
+        public bool WebAddKeyframe() {
+            if (IsPlaying || ScenesManager.Instance.Scenes.Count >= MaxKeyframes)
+                return false;
+            WebCameraClose();
+            CancelSelection();
+            Film.New();
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // The one shown, while there is another one (asked in the page first)
+        public bool WebDeleteKeyframe() {
+            if (IsPlaying || ScenesManager.Instance.Scenes.Count < 2)
+                return false;
+            WebCameraClose();
+            CancelSelection();
+            Film.Delete();
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // In seconds, between MinDuration and MaxDuration
+        public bool WebSetDuration(float seconds) {
+            if (IsPlaying)
+                return false;
+            float value = Mathf.InverseLerp(MinDuration, MaxDuration, seconds);
+            Film.Timeline.OnChangeDuration(value);
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        public bool WebSetTransition(bool isOn) {
+            if (ScenesManager.Instance.GetActiveScene() == null)
+                return false;
+            Film.SetTransition(isOn);
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // A palette of the light of the background (BackgroundLighting), at its default step
+        public bool WebSetLighting(string id) {
+            SceneData scene = ScenesManager.Instance.GetActiveScene();
+            BackgroundLighting lighting = Scenario.Instance.sceneObjectsManager.BackgroundLighting;
+            BgLigthtingPalette palette = lighting.LightingPalettes.Find(x => x.Id == id);
+            if (scene == null || palette == null)
+                return false;
+            scene.lightingId = id;
+            scene.lightingValue = palette.DefaultStep;
+            ApplyLighting();
+            return true;
+        }
+
+        // The step of the palette: darker (0) to lighter
+        public bool WebSetLightingValue(int value) {
+            SceneData scene = ScenesManager.Instance.GetActiveScene();
+            if (scene == null)
+                return false;
+            scene.lightingValue = Mathf.Clamp(value, 0, Scenario.Instance.sceneObjectsManager.BackgroundLighting.GetMaxValue());
+            ApplyLighting();
+            return true;
+        }
+
+        void ApplyLighting() {
+            ScenesManager.Instance.MarkChanged();
+            Scenario.Instance.sceneObjectsManager.SetBackgroundLights();
+            OnWebChanged?.Invoke();
+        }
+
+        // The palette and step of the keyframe shown, as the background shows them
+        public string LightingId {
+            get {
+                SceneData scene = ScenesManager.Instance.GetActiveScene();
+                BackgroundLighting lighting = Scenario.Instance.sceneObjectsManager.BackgroundLighting;
+                if (scene != null && lighting.LightingPalettes.Exists(x => x.Id == scene.lightingId))
+                    return scene.lightingId;
+                return "default";
+            }
+        }
+        public int LightingValue {
+            get {
+                SceneData scene = ScenesManager.Instance.GetActiveScene();
+                return scene != null ? scene.lightingValue : 0;
+            }
+        }
+        public bool Transition {
+            get {
+                SceneData scene = ScenesManager.Instance.GetActiveScene();
+                return scene != null && scene.transition;
+            }
+        }
+
+        // --- The camera of the keyframe shown: its frame is dragged in the story, its zoom and movement are in
+        // the page (as CamManagerUI) ---
+
+        // Its frame is shown and dragged in the story
+        public bool WebCameraEditing { get; private set; }
+        CamData webCamData;
+
+        // The camera of the keyframe shown (the scenes have one each)
+        CamData ActiveCamData() {
+            SceneData scene = ScenesManager.Instance.GetActiveScene();
+            if (scene == null)
+                return null;
+            if (scene.camData == null || !scene.camData.HasData()) {
+                CamData whole = Data.Instance.settings.camDatas[0];
+                scene.camData = new CamData { pos = whole.pos, zoom = whole.zoom, tween = whole.tween };
+            }
+            return scene.camData;
+        }
+
+        // The index in Settings.camDatas of the zoom of the keyframe shown
+        public int CameraIndex {
+            get {
+                CamData cam = webCamData ?? ActiveCamData();
+                CamData[] all = Data.Instance.settings.camDatas;
+                for (int i = 0; cam != null && i < all.Length; i++)
+                    if (all[i].zoom == cam.zoom)
+                        return i;
+                return 0;
+            }
+        }
+        public bool CameraTween {
+            get {
+                CamData cam = webCamData ?? ActiveCamData();
+                return cam != null && cam.tween;
+            }
+        }
+
+        public bool WebCameraOpen() {
+            if (IsPlaying)
+                StoryMakerEvents.OnTimelinePlay(false);
+            CancelSelection();
+            webCamData = ActiveCamData();
+            if (webCamData == null)
+                return false;
+            // Closing it keeps where the frame is: it starts where the camera is (not in the center)
+            Film.CamerasEditor.normalizedPos = webCamData.pos;
+            StoryMakerEvents.SetCamDataEdition(webCamData.pos, webCamData.zoom);
+            StoryMakerEvents.ActivateCamDataEditionDrag(true);
+            WebCameraEditing = true;
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        public bool WebCameraZoom(int index) {
+            CamData[] all = Data.Instance.settings.camDatas;
+            if (!WebCameraEditing || index < 0 || index >= all.Length)
+                return false;
+            webCamData.zoom = all[index].zoom;
+            StoryMakerEvents.SetCamDataEdition(Film.CamerasEditor.normalizedPos, webCamData.zoom);
+            ScenesManager.Instance.MarkChanged();
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // It moves to the frame of the next keyframe (else it cuts)
+        public bool WebCameraTween(bool isOn) {
+            CamData cam = webCamData ?? ActiveCamData();
+            if (cam == null)
+                return false;
+            cam.tween = isOn;
+            ScenesManager.Instance.MarkChanged();
+            OnWebChanged?.Invoke();
+            return true;
+        }
+
+        // Keeps where its frame was left (as CamManagerUI.Close)
+        public void WebCameraClose() {
+            if (!WebCameraEditing)
+                return;
+            WebCameraEditing = false;
+            StoryMakerEvents.ActivateCamDataEditionDrag(false);
+            if (webCamData != null && webCamData.pos != Film.CamerasEditor.normalizedPos) {
+                webCamData.pos = Film.CamerasEditor.normalizedPos;
+                ScenesManager.Instance.MarkChanged();
+            }
+            Film.CamerasEditor.Reset();
+            webCamData = null;
+            OnWebChanged?.Invoke();
+        }
+
+        // The zooms of the camera, by their names (Settings.camDatas)
+        public static List<string> CameraNames() {
+            List<string> names = new List<string>();
+            foreach (CamData cam in Data.Instance.settings.camDatas)
+                names.Add(cam.name);
+            return names;
         }
 
         // Each press of the size buttons of the page
