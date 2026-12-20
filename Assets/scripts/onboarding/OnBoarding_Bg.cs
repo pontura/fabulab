@@ -14,7 +14,6 @@ namespace OnBoarding
         [SerializeField] GameObject part2;
         [SerializeField] GameObject maskAll;
 
-        [SerializeField] StoryEditorScreen storyEditorScreen;
         [SerializeField] BackgroundSelectionScreen backgroundSelectionScreen;
 
         public override void OnShow()
@@ -70,9 +69,6 @@ namespace OnBoarding
         }
         IEnumerator AddCharacterToScene()
         {
-            /*StoryMakerEvents.SetEditing(true);
-            yield return new WaitForSeconds(0.25f);
-            storyEditorScreen.OnTabClicked(0);*/
             
             string originalCharacterID = "-On3wQ6Vy9jnpMtTTgWb"; //Character por defecto en story del onboarding:
             string newCharacterID =  Data.Instance.charactersData.userCharacters[Data.Instance.charactersData.userCharacters.Count - 1].id;
@@ -92,7 +88,6 @@ namespace OnBoarding
 
             yield return new WaitForSeconds(0.25f);
             print("BG#");
-            storyEditorScreen.SelectTab(0);
             backgroundSelectionScreen.Clicked(1);
             
             maskAll.SetActive(false); 

@@ -21,7 +21,6 @@ namespace WebEditor
     //   &id=<id>                                         edit that work of the user; without id, create a new one
     //   ?type=minigame&id=<id>                           edit that minigame: the editor is in the page, this build shows
     //                                                    the preview (MiniGameWebEditor)
-    //   ?type=storygame&id=<game id>                     play a story game (games/{id}, ex: como_termina)
     //   ?type=profilephoto&id=<character id>             make the profile photo from that character of the user (as
     //                                                    its picture button) and close: the page keeps it hidden
     //   ?type=characterview&id=<character id>            show any character alone (no UI), with its background,
@@ -37,7 +36,7 @@ namespace WebEditor
         // playminigame: only to test in the Unity editor (the web asks for it with ?game=)
         // profilephoto: makes the profile photo from a character of the user, with no one pressing anything, and closes
         // characterview: shows a character alone, with no UI, playing random animations and expressions
-        public enum WorkType { story, character, @object, background, minigame, storygame, playminigame, profilephoto, characterview }
+        public enum WorkType { story, character, @object, background, minigame, playminigame, profilephoto, characterview }
 
         [Tooltip("Used when the URL has no type (to test in the Unity editor). Play Minigame: plays Default Id " +
                  "(ex: shooter, or the id of a saved minigame) as the web does with ?game=")]
@@ -96,9 +95,9 @@ namespace WebEditor
                 }
             }
 
-            // Only the story editor, the story games and the minigame editor (its cutscenes are stories) use the
-            // stories: the others do not wait for all of them to load before opening
-            UIManager.HomeNeedsStories = type == WorkType.story || type == WorkType.storygame || type == WorkType.minigame;
+            // Only the story editor and the minigame editor (its cutscenes are stories) use the stories: the others do
+            // not wait for all of them to load before opening
+            UIManager.HomeNeedsStories = type == WorkType.story || type == WorkType.minigame;
 
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut += OnSignedOut;
@@ -203,10 +202,6 @@ namespace WebEditor
             yield return null;
             if (type == WorkType.minigame) {
                 OpenMiniGame();
-                yield break;
-            }
-            if (type == WorkType.storygame) {
-                yield return OpenStoryGame();
                 yield break;
             }
             if (type == WorkType.profilephoto) {
@@ -338,46 +333,6 @@ namespace WebEditor
 
         // Seconds the games and the stories are waited for, at most
         const float MaxDataWait = 30;
-
-        // ?type=storygame&id=<game id>: the same as pressing the game in the home of the app
-        // (AllStoriesScreen.OnGameClicked): the game is set as the active one and its first template story is opened.
-        // The StoryMaker then shows the game (GameSelector) and its flow goes on as in the app
-        IEnumerator OpenStoryGame() {
-            GamesManager games = Data.Instance.gamesManager;
-            float waited = 0;
-            while (!games.done && waited < MaxDataWait) {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-            }
-            GameData game = games.GetGame(id);
-            if (game == null || game.ids == null || game.ids.Count == 0) {
-                Fail("Story game not found: " + id);
-                yield break;
-            }
-            string storyId = game.ids[0].id;
-            // The template stories are public stories: their metadata may still be loading
-            while (!Data.Instance.scenesData.filmsData.Exists(x => x.id == storyId) && waited < MaxDataWait) {
-                yield return null;
-                waited += Time.unscaledDeltaTime;
-            }
-            if (!Data.Instance.scenesData.filmsData.Exists(x => x.id == storyId)) {
-                Fail("Story of the game not found: " + storyId);
-                yield break;
-            }
-
-            games.OnSetActiveGame(game.id);
-            // As AllStoriesScreen.LoadingDone
-            Events.OnLoading(true);
-            UIManager.Instance.boardUI.SetEditingType(BoardUI.editingTypes.NONE);
-            Events.ShowScreen(UIManager.screenType.StoryMaker);
-            UIManager.Instance.AddBackTo(UIManager.screenType.StoryMaker, true);
-            Data.Instance.scenesData.LoadFilm(storyId);
-            yield return null;
-            yield return null;
-            StoryMakerEvents.EnableStoryEdition(games.IsEditing());
-            StoryMakerEvents.EnableInputManager(games.IsEditing());
-            NotifyOpened();
-        }
 
         // Waiting for a character to be drawn: at least MinSettle (CharacterEdition sets its preview 0.1 s after it is
         // shown), until its parts stop changing for StableSettle, and at most MaxSettle

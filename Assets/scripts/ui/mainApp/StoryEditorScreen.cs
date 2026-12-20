@@ -1,61 +1,33 @@
 using BoardItems;
 using BoardItems.BoardData;
-using Common.UI;
-using Firebase.Analytics;
-using OnBoarding;
 using System;
 using System.Collections.Generic;
-using UI.MainApp.Home.User;
 using UnityEngine;
+using UI.MainApp.Home.User;
 using Yaguar.StoryMaker.DB;
 using Yaguar.StoryMaker.Editor;
 using Avatar = Yaguar.StoryMaker.Editor.Avatar;
 
 namespace UI.MainApp
 {
+    // The story editor. Its tools are in the page (StoryWebEditor): this screen shows the story with the frame of what
+    // is selected, and keeps the rules (what is added, replaced, saved). Without the page it only plays a story (the
+    // cutscenes of the minigames, MiniGameCutscene)
     public class StoryEditorScreen : MonoBehaviour
     {
-        AvatarSelectionScreen avatarSelectionScreen;
-        ObjectSelectionScreen objectSelectionScreen;
-        [SerializeField] ToolsMenuStories toolsStories;
-        [SerializeField] GameObject arrowSelect;
-        [SerializeField] TabToolsManager tabTools;
-        [SerializeField] TabController tabs;
         [SerializeField] GameObject timeline;
         [SerializeField] GameObject itemList;
-        [SerializeField] Transform itemListContainer;
+        // They add the works picked in the page to the story (their lists are not shown)
         [SerializeField] AvatarSelectionScreen characterScreen;
         [SerializeField] ObjectSelectionScreen objectsScreen;
         [SerializeField] BackgroundSelectionScreen backgroundScreen;
         [SerializeField] TextSelectionScreen textsScreen;
-        [SerializeField] ActionsUI actionUI;
-        [SerializeField] EmojisUI emojisUI;
-        [SerializeField] GameObject editAvatar;
-        [SerializeField] GameObject editObjects;
-
-        [SerializeField] GameObject savePanel;
-        [SerializeField] GameObject deleteStoryButton;
-        public SaveMenu saveMenu;
-        [SerializeField] GameObject saveBtn;
-        [SerializeField] TMPro.TMP_InputField storyName;
         [SerializeField] bool changesMade;
-        AddNew addNewPanel;
-
-        //bool editionEnabled;
-              
 
         private void Start()
         {
-            saveMenu.Show(false);
-            avatarSelectionScreen = GetComponent<AvatarSelectionScreen>();
-            objectSelectionScreen = GetComponent<ObjectSelectionScreen>();
-            addNewPanel = GetComponent<AddNew>();
-            CloseTools();
-            StoryMakerEvents.ShowSaveBtn += ShowSaveBtn;
             StoryMakerEvents.ShowSoButtons += ShowSoButtons;
             StoryMakerEvents.OnStoryChanged += OnStoryChanged;
-            StoryMakerEvents.EditActions += EditorActions;
-            StoryMakerEvents.EditExpressions += EditExpressions;
             StoryMakerEvents.OnLoadFilm += OnLoadFilm;
             StoryMakerEvents.EnableStoryEdition += EnableStoryEdition;
             StoryMakerEvents.NoneItemSelected += NoneItemSelected;
@@ -63,23 +35,16 @@ namespace UI.MainApp
             StoryMakerEvents.HideSoButtons += OnHideSoButtons;
             StoryMakerEvents.OnInputField += OnBalloonText;
         }
-         void OnDisable()
-         {
-            actionUI.SetOn(false);
-            emojisUI.SetOn(false);
-            timeline.SetActive(true);
-            itemList.SetActive(false);
-            characterScreen.Show(false);
-            backgroundScreen.Show(false);
-            objectsScreen.Show(false);
-         }
+
+        void OnDisable()
+        {
+            HideLists();
+        }
+
         void OnDestroy()
         {
-            StoryMakerEvents.ShowSaveBtn -= ShowSaveBtn;
             StoryMakerEvents.ShowSoButtons -= ShowSoButtons;
             StoryMakerEvents.OnStoryChanged -= OnStoryChanged;
-            StoryMakerEvents.EditActions -= EditorActions;
-            StoryMakerEvents.EditExpressions -= EditExpressions;
             StoryMakerEvents.OnLoadFilm -= OnLoadFilm;
             StoryMakerEvents.EnableStoryEdition -= EnableStoryEdition;
             StoryMakerEvents.NoneItemSelected -= NoneItemSelected;
@@ -88,31 +53,14 @@ namespace UI.MainApp
             StoryMakerEvents.OnInputField -= OnBalloonText;
         }
 
-        private void ShowSaveBtn(bool isOn)
-        {
-            print("ShowSaveBtn " + isOn);
-            // In the web the page saves it
-            saveBtn.gameObject.SetActive(isOn && !InWeb);
-        }
-
-        public void ShowToolsInStories(bool isOn)
-        {
-            print("Show tools in stories " + isOn);
-            toolsStories.Show(isOn);
-        }
-        
-        public void OpenTools() {
-            ShowToolsInStories(true);
-        }
         void OnStartNewStory() {
-            storyName.text = Data.Instance.scenesData.currentFilmData.name;
             OnWebChanged?.Invoke();
         }
 
         void OnLoadFilm() {
-            storyName.text = Data.Instance.scenesData.currentFilmData.name;
             OnWebChanged?.Invoke();
         }
+
         private void OnEnable()
         {
             Invoke(nameof(Init), Time.deltaTime * 4);
@@ -120,34 +68,28 @@ namespace UI.MainApp
 
         public void Init()
         {
-            print("Init EnableStoryEdition " + GetComponent<FilmMakerManager>().isEditing + " frames: " + ScenesManager.Instance.Scenes.Count);
-            
-            StoryMakerEvents.ShowSaveBtn(GetComponent<FilmMakerManager>().isEditing);
             if (!StoryMakerEvents.isEditing)
                 SetChangesMade(false);
             else
-                StoryMakerEvents.SetEditing(GetComponent<FilmMakerManager>().isEditing);  
-                
-            if (InWeb)
+                StoryMakerEvents.SetEditing(Film.isEditing);
+            if (Film.isEditing)
                 ShowWebView();
-            else if (GetComponent<FilmMakerManager>().isEditing)
-                tabs.Init(OnTabClicked, GetInitialTab());
             else
                 ShowPlayerView();
         }
 
-        // Watching a story: only the timeline, without the edition lists
+        // Watching a story: only the story
         void ShowPlayerView() {
+            HideLists();
+        }
+
+        // The timeline stays on (hidden in the page): the playback asks it for the length of each keyframe
+        void HideLists() {
             timeline.SetActive(true);
             itemList.SetActive(false);
             characterScreen.Show(false);
             backgroundScreen.Show(false);
             objectsScreen.Show(false);
-        }
-
-        // A new story starts in the backgrounds tab until it has a background; otherwise, in the film tab
-        int GetInitialTab() {
-            return Data.Instance.scenesData.IsNewStory && !HasBackground ? 0 : 4;
         }
 
         // The active keyframe has a background
@@ -158,54 +100,12 @@ namespace UI.MainApp
             }
         }
 
-        public void SelectTab(int id) {
-            tabs.Init(OnTabClicked, id);
-        }
-
-        public void CloseActionsAndEmojis() {
-            actionUI.SetOn(false);
-            emojisUI.SetOn(false);
-        }
+        // Clicked in the story: the page shows its tools
         void ShowSoButtons(Vector3 pos, SOData data)
         {
-            // Its tools are in the page
-            if (InWeb) {
-                SetWebSelected(data, false);
-                return;
-            }
-            if (data is SOAvatarData)
-                EditAvatar(pos, data.id);
-            print ("ShowSoButtons " + data);
-            if (data is SOPropData)
-                EditObject(pos, data.id);
-            else if (data is SOWordBalloonData)
-            {
-                ShowToolsInStories(false);
-                arrowSelect.SetActive(true);
-                arrowSelect.transform.position = pos;
-            }
+            SetWebSelected(data, false);
+        }
 
-        }
-        string selectedSOId;
-        void EditAvatar(Vector3 pos, string id)
-        {
-            NoneItemSelected();
-            arrowSelect.SetActive(true);
-            arrowSelect.transform.position = pos;
-            this.selectedSOId = id;
-            editAvatar.SetActive(true);
-            actionUI.SetCharacterId(id);
-            actionUI.SetOn(true);
-            emojisUI.SetOn(false);
-        }
-        void EditObject(Vector3 pos, string id)
-        {
-            ShowToolsInStories(true);
-            arrowSelect.SetActive(true);
-            arrowSelect.transform.position = pos;
-            this.selectedSOId = id;
-            editObjects.SetActive(true);
-        }
         public void RemoveSO()
         {
             Scenario.Instance.sceneObjectsManager.RemoveSelected();
@@ -225,37 +125,19 @@ namespace UI.MainApp
             Scenario.Instance.sceneObjectsManager.selected = null;
         }
 
+        // The frame of the selected one goes away, unless it is being replaced
         public void CloseTools()
         {
-            ShowToolsInStories(false);
-            arrowSelect.SetActive(false);
-            editAvatar.SetActive(false);
-            editObjects.SetActive(false);
             SceneObject selected = Scenario.Instance.sceneObjectsManager.selected;
             if (selected != null && selected.Borders != null) {
-                // While one is being replaced its frame stays
                 bool replacing = (selected is Avatar && characterScreen.ReplaceEnabled)
                     || (selected is Prop && objectsScreen.ReplaceEnabled);
                 if (!replacing)
                     selected.Borders.Show(false);
             }
-            GetComponent<EditFieldUI>().ClosePanel();
-        }
-        public void EditorActions() {            
-            ShowToolsInStories(false);
-            actionUI.SetCharacterId(selectedSOId);
-            actionUI.SetOn(true);
-            emojisUI.SetOn(false);
         }
 
-        public void EditExpressions() {            
-             ShowToolsInStories(false);
-            emojisUI.SetCharacterId(selectedSOId);
-            actionUI.SetOn(false);
-            emojisUI.SetOn(true);
-        }
-
-        // ---------- Editing the works of the story (buttons of the story editor) ----------
+        // ---------- Editing the works of the story ----------
         // An own work is edited as it is. One of another user is saved as a new work of the user, and the story
         // uses the new one. Either way, back in the story, every keyframe shows the saved one
 
@@ -284,8 +166,6 @@ namespace UI.MainApp
         void EditWork(BoardUI.editingTypes type, string id, SObjectData.types objectType) {
             NoneItemSelected();
             CloseTools();
-            actionUI.SetOn(false);
-            emojisUI.SetOn(false);
             UIManager.Instance.EditWorkFromStory(type, id, objectType);
         }
 
@@ -296,113 +176,16 @@ namespace UI.MainApp
             }
         }
 
-        public void ReplaceCharacter() {            
-             ShowToolsInStories(false);
-            if (InWeb) {
-                StartWebReplace(characterScreen, "character");
-                return;
-            }
-            if (Scenario.Instance.sceneObjectsManager.selected != null) {
-                characterScreen.ReplaceEnabled = true;
-                objectSelectionScreen.Cancel();
-                avatarSelectionScreen.Cancel();
-                CloseTools();
-                actionUI.SetOn(false);
-                emojisUI.SetOn(false);
-                tabTools.SetOn(1);
-                timeline.SetActive(false);
-                itemList.SetActive(true);
-                characterScreen.Show(true);
-                backgroundScreen.Show(false);
-                objectsScreen.Show(false);            
-                if (Scenario.Instance.sceneObjectsManager.selected is Avatar avatar) {
-                    avatar?.Borders?.Show(true);
-                }
-                tabs.SetActive(1);
-            }
-        }
-        public void ReplaceProp() {
-            if (InWeb) {
-                StartWebReplace(objectsScreen, "object");
-                return;
-            }
-            if (Scenario.Instance.sceneObjectsManager.selected != null) {
-                objectsScreen.ReplaceEnabled = true;
-                objectSelectionScreen.Cancel();
-                avatarSelectionScreen.Cancel();
-                CloseTools();
-                actionUI.SetOn(false);
-                emojisUI.SetOn(false);
-                tabTools.SetOn(2);
-                timeline.SetActive(false);
-                itemList.SetActive(true);
-                characterScreen.Show(false);
-                backgroundScreen.Show(false);
-                objectsScreen.Show(true);
-                if (Scenario.Instance.sceneObjectsManager.selected is Prop prop) {
-                    prop?.Borders?.Show(true);
-                }
-                tabs.SetActive(2);
-            }
+        public void ReplaceCharacter() {
+            StartWebReplace(characterScreen, "character");
         }
 
-        public void OnTabClicked(int id){
-             ShowToolsInStories(false);
-            NoneItemSelected();
-            objectSelectionScreen.Cancel();
-            avatarSelectionScreen.Cancel();
-            addNewPanel.Close();
-            CloseTools();
-            actionUI.SetOn(false);
-            emojisUI.SetOn(false);
-            tabTools.SetOn(id);
-            switch (id) {
-                case 0:
-                    timeline.SetActive(false);
-                    itemList.SetActive(true);
-                    backgroundScreen.Show(true);
-                    objectsScreen.Show(false);
-                    characterScreen.Show(false);
-                    Events.OnPopupTopSignalText("Fondos");
-                    break;
-                case 1:
-                    timeline.SetActive(false);
-                    itemList.SetActive(true);
-                    characterScreen.Show(true);
-                    backgroundScreen.Show(false);
-                    objectsScreen.Show(false);
-                    Events.OnPopupTopSignalText("Personajes");
-                    break;
-                case 2:
-                    timeline.SetActive(false);
-                    itemList.SetActive(true);
-                    characterScreen.Show(false);
-                    backgroundScreen.Show(false);
-                    objectsScreen.Show(true);
-                    Events.OnPopupTopSignalText("Objetos");
-                    break;
-                case 3:
-                    timeline.SetActive(false);
-                    itemList.SetActive(true);
-                    characterScreen.Show(false);
-                    backgroundScreen.Show(false);
-                    objectsScreen.Show(false);
-                    textsScreen.Show(true);
-                    Events.OnPopupTopSignalText("Di�logos");
-                    break;
-                case 4:
-                    timeline.SetActive(true);
-                    itemList.SetActive(false);
-                    characterScreen.Show(false);
-                    backgroundScreen.Show(false);
-                    objectsScreen.Show(false);
-                    Events.OnPopupTopSignalText("Film   ");
-                    break;                    
-            }   
+        public void ReplaceProp() {
+            StartWebReplace(objectsScreen, "object");
         }
 
         void OnStoryChanged() {
-            if (!changesMade && GetComponent<FilmMakerManager>().isEditing)
+            if (!changesMade && Film.isEditing)
                 SetChangesMade(true);
             // Ex: the characters in it, or whether it has a background
             OnWebChanged?.Invoke();
@@ -414,169 +197,78 @@ namespace UI.MainApp
             OnWebChanged?.Invoke();
         }
 
-        public void SaveDialog() {
-            savePanel.SetActive(true);
-        }
-        public void CloseSaveMenu()
+        // ---------- Saving and deleting ----------
+
+        // The name it is saved with (WebSave)
+        string saveName = "";
+
+        void InitSaving()
         {
-            saveMenu.Show(false);
-        }
-        public void StoryReadyClicked()
-        {            
-            saveMenu.Show(true);
-            if(Data.Instance.gamesManager.playing)
-                saveMenu.SetGame();
-            else
-            {
-                FilmData fdata = Data.Instance.scenesData.GetMeta(ScenesManager.Instance.currentFDataID);
-                if(fdata != null && fdata.isPublic)
-                    saveMenu.SetPublic(true);
-                else
-                    saveMenu.SetPublic(false);
-            }
-        }
-        bool saveAndPublish;
-        public void SaveAndPublish()
-        {
-            saveAndPublish = true;
-            InitSaving();
-        }
-        public void SaveDraft()
-        {   
-            saveAndPublish = false;
-            InitSaving();
-        }
-         void InitSaving()
-        {
-            CloseSaveMenu();
             Events.OnLoading(true);
             // A story of another user (ex: edited from the minigame editor) is saved as a new story of the user
             if (ScenesManager.Instance.currentFDataID == "" || IsOthersStory())
                 Save();
             else
-            {
-                savePanel.SetActive(false);
                 Invoke(nameof(SaveWork), Time.deltaTime * 2);
-            }
             FabulabAnalytics.LogEvent("story_save_clicked");
         }
-        public void Cancel() {
-            savePanel.SetActive(false);
-        }
+
         static bool IsOthersStory() {
             FilmData film = Data.Instance.scenesData.currentFilmData;
             return film != null && !string.IsNullOrEmpty(film.userID) && film.userID != Data.Instance.userData.userDataInDatabase.uid;
         }
+
+        // As a new story of the user, that keeps the creators of the one it comes from
         void Save() {
             FilmData source = Data.Instance.scenesData.currentFilmData;
             Data.Instance.scenesData.currentFilmData = new FilmData();
             if (source != null && !string.IsNullOrEmpty(source.id))
                 Data.Instance.scenesData.currentFilmData.creators = WorkCreators.ModifiedBy(source.creators, null, source.userID);
-            Data.Instance.scenesData.currentFilmData.name = storyName.text;
+            Data.Instance.scenesData.currentFilmData.name = saveName;
             ScenesManager.Instance.currentFilmData = Data.Instance.scenesData.currentFilmData;
             Data.Instance.scenesData.currentFilmData.userID = Data.Instance.userData.userDataInDatabase.uid;
             ScenesManager.Instance.currentFDataID = "";
-            savePanel.SetActive(false);
             Invoke(nameof(SaveWork), Time.deltaTime * 2);
         }
+
         void SaveWork() {
             UIManager.Instance.boardUI.screenshot.TakeShot(Data.Instance.scenesData.ThumbSize, (tex) => {
                 Data.Instance.scenesData.currentFilmData.thumb = tex;
-                Data.Instance.scenesData.currentFilmData.name = storyName.text;
+                Data.Instance.scenesData.currentFilmData.name = saveName;
                 Data.Instance.scenesData.currentFilmData.timestamp = DateTime.UtcNow.ToString("o");
                 // Saving the story again keeps its tags (ex: "minigame", given when it was made from the minigame editor)
                 if (Data.Instance.scenesData.currentFilmData.tags == null)
-                    Data.Instance.scenesData.currentFilmData.tags = new System.Collections.Generic.List<string>();
-                
-                Data.Instance.scenesData.SaveFilm(OnSavedDone);
+                    Data.Instance.scenesData.currentFilmData.tags = new List<string>();
+
+                Data.Instance.scenesData.SaveFilm(OnWebSavedDone);
                 SetChangesMade(false);
             });
         }
-        void OnSavedDone(bool succes, string id) {
-            if (savingFromWeb) {
-                OnWebSavedDone(succes, id);
-                return;
-            }
-             
-            if (succes)
-            { 
-                print("Historia guardada con id: " + id + " saveAndPublish: " + saveAndPublish);
-                if(saveAndPublish)
-                {
-                    print("Publicando: " + id);
-                    Data.Instance.scenesData.SaveInfo(id, true, new List<string>(), OnPublishDone);
-                    UIManager.Instance.Back();
-                } else
-                {      
-                    Events.OnLoading(false);           
-                    Events.OnConfirm("Querés continuar la historia o salir?", "Continuar", "Salir", OnConfirmExit);
-                }
-                Events.OnPopupTopSignalText("Historia guardada");
-            }
-            else
-            {
-                Events.OnLoading(false); 
-                Events.OnPopupTopSignalText("Error al guardar la historia");
-            }
+
+        void DeleteStory() {
+            Events.OnLoading(true);
+            FirebaseStoryMakerDBManager.Instance.DeleteFilm(Data.Instance.scenesData.currentFilmData, OnDeleted);
         }
 
-        private void OnPublishDone(bool arg1, string arg2)
-        {
-            Events.OnLoading(false);  
-        }
-
-        void OnConfirmExit(bool ok) {
-            if (ok)
-            {
-                print("Continuar historia");
-            } else
-            {
-                print("Salir historia");
-                UIManager.Instance.Back();
-            }
-        }
-        public void Delete() {
-            Events.OnConfirm("Confirm�s que quer�s borrar esta historia?", "SI", "NO", OnConfirm);
-        }
-        void OnConfirm(bool ok) {
-            if (ok)
-            {
-                Events.OnLoading(true);
-                FirebaseStoryMakerDBManager.Instance.DeleteFilm(Data.Instance.scenesData.currentFilmData, OnDeleted);
-            }
-        }
         public void OnDeleted(string filmId) {
             Data.Instance.scenesData.currentFilmData = null;
             ScenesManager.Instance.currentFilmData = null;
             ScenesManager.Instance.currentFDataID = "";
             Data.Instance.scenesData.RemoveFD(filmId);
-            savePanel.SetActive(false);
             UIManager.Instance.Back();
         }
 
         void EnableStoryEdition(bool enable) {
-            print("EnableStoryEdition " + enable);
-            GetComponent<FilmMakerManager>().isEditing = enable;
-            tabs.gameObject.SetActive(enable && !InWeb);
-            storyName.gameObject.SetActive(enable && !InWeb);
-            actionUI.SetOn(enable);
-            emojisUI.SetOn(enable);
-            if (!enable)
-                ShowPlayerView();
-            else if (InWeb)
+            Film.isEditing = enable;
+            if (enable)
                 ShowWebView();
-        }
-        
-        [SerializeField] OnBoarding_Movie onboarding_Movie;
-        public void HelpClicked()
-        {
-            onboarding_Movie.Help();
+            else
+                ShowPlayerView();
         }
 
         // ---------- In the web (StoryWebEditor) ----------
-        // The page shows the lists of works, the name, saving and deleting; this screen only the story with its
-        // timeline and the tools of what is selected. Also the stories made or edited from the minigame editor
-        // (MiniGameWebEditor): its page shows them the same way
+        // The page shows the lists of works, the name, saving and deleting, the timeline and the tools of what is
+        // selected. Also for the stories made or edited from the minigame editor (MiniGameWebEditor)
 
         // The page shows the edition: set before the story opens
         public bool InWeb { get; private set; }
@@ -589,14 +281,8 @@ namespace UI.MainApp
         // "character" or "object" while the selected one is replaced by the next one picked in the page. null: none
         public string WebReplacing { get; private set; }
 
-        // The tab chosen in the page (as OnTabClicked): only the background tools are here
-        int webTab = 4;
-
         public void UseWebEditor() {
             InWeb = true;
-            tabs.gameObject.SetActive(false);
-            saveBtn.SetActive(false);
-            storyName.gameObject.SetActive(false);
             // The timeline is in the page. Not turned off: it keeps the durations of the keyframes and their
             // pictures (the ghost of the previous one), and the playback asks it for them
             CanvasGroup bottom = timeline.transform.parent.GetComponent<CanvasGroup>();
@@ -608,16 +294,9 @@ namespace UI.MainApp
             ShowWebView();
         }
 
-        // The story and its timeline, without the lists (they are in the page)
+        // The story, without the lists (they are in the page)
         void ShowWebView() {
-            tabs.gameObject.SetActive(false);
-            timeline.SetActive(true);
-            itemList.SetActive(false);
-            characterScreen.Show(false);
-            backgroundScreen.Show(false);
-            objectsScreen.Show(false);
-            // The light and the background are in the page too
-            tabTools.SetOn(-1);
+            HideLists();
         }
 
         // The name of the story as it is now
@@ -659,12 +338,9 @@ namespace UI.MainApp
         }
 
         // The page shows another tab: what was being done here is left
-        public void WebTab(int id) {
-            webTab = id;
+        public void WebTab() {
             NoneItemSelected();
             CloseTools();
-            actionUI.SetOn(false);
-            emojisUI.SetOn(false);
             SetWebReplacing(null);
             WebCameraClose();
         }
@@ -691,7 +367,7 @@ namespace UI.MainApp
             int screen = kind == "character" ? 2 : kind == "object" ? 3 : kind == "background" ? 4 : 0;
             if (screen == 0)
                 return false;
-            WebTab(webTab);
+            WebTab();
             Data.Instance.charactersData.ResetCurrentID();
             StoryMakerEvents.SetEditing(true);
             UIManager.Instance.CreateSelected(screen, true);
@@ -706,8 +382,6 @@ namespace UI.MainApp
             list.ReplaceEnabled = true;
             SetWebSelected(null, false);
             CloseTools();
-            actionUI.SetOn(false);
-            emojisUI.SetOn(false);
             selected.Borders?.Show(true);
             SetWebReplacing(kind);
         }
@@ -1095,10 +769,9 @@ namespace UI.MainApp
             if (savingFromWeb)
                 return; // that one answers
             WebCancelReplace();
-            storyName.text = name ?? "";
+            saveName = name ?? "";
             savingFromWeb = true;
             webPublic = isPublic;
-            saveAndPublish = isPublic;
             InitSaving();
         }
 
@@ -1124,7 +797,6 @@ namespace UI.MainApp
             OnWebSaved?.Invoke(ok);
         }
 
-        // Asked in the page: the app goes back to its home, and the page is told the editor closed
         // Made or edited from the minigame editor: back to it as it was last saved (the page asks before losing
         // changes). If it was saved, the minigame uses it (MiniGameEditorScreen.ReturnFromCreating, on the home)
         public void WebLeave() {
@@ -1137,20 +809,12 @@ namespace UI.MainApp
             UIManager.Instance.Home();
         }
 
+        // Asked in the page: the app goes back to its home, and the page is told the editor closed
         public void WebDelete() {
             if (CanDelete)
-                OnConfirm(true);
+                DeleteStory();
         }
 
-        [SerializeField] float scaleFactor = 30;
-        public void Scale(bool up) {
-            if (Scenario.Instance.sceneObjectsManager.selected != null) {
-                float r = Scenario.Instance.sceneObjectsManager.selected.transform.localScale.x;
-                if (up) r += scaleFactor; else r -= scaleFactor;
-                Scenario.Instance.sceneObjectsManager.selected.Resize(r);
-                Scenario.Instance.sceneObjectsManager.Commit(Scenario.Instance.sceneObjectsManager.selected);
-            }
-        }
         public void Rotate(bool left) {
             if (Scenario.Instance.sceneObjectsManager.selected != null) {
                 float value = 7.5f;

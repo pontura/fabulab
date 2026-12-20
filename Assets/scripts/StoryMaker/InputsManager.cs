@@ -101,12 +101,11 @@ namespace Yaguar.StoryMaker.Editor
 
         void SelectSO()
         {
-            if (EventSystem.current.IsPointerOverGameObject())
+            // Only a control of the UI (a button, a slider...) gets the click: the pictures over the scene (the masks
+            // around the frame of the story, the ghost of the previous keyframe...) do not, else what is under them
+            // could never be selected
+            if (UIControlUnderPointer() != null)
                 return;
-
-            if (Input.touchCount > 0)
-                if (EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId))
-                    return;
 
             // Pressing again the one selected (with its handles) switches its handles, if it is a click (SceneObject)
             SceneObject previous = sceneObjectsManager.selected;
@@ -121,7 +120,7 @@ namespace Yaguar.StoryMaker.Editor
             int layer_mask = LayerMask.GetMask("story");
 
             RaycastHit2D[] hits = Physics2D.RaycastAll(ray.origin, ray.direction, Mathf.Infinity, layerMask:layer_mask);
-            SceneObject hitSO = hits.Length > 0 ? hits[0].collider.GetComponent<SceneObject>() : null;
+            SceneObject hitSO = FrontmostOf(hits);
 
             if (hitSO == null)
             {
@@ -134,6 +133,19 @@ namespace Yaguar.StoryMaker.Editor
             isDragging = true;
             hitSO.BeginDrag();
             AudioManager.Instance.sfxManager.PlayTransp("get", -2);
+        }
+
+        // The one in front of the others under the pointer: the hits come in no order. The one with the lowest z is drawn
+        // over the rest (SceneObjectsOrderer: the lower in the scene, the more in front; the balloons, in front of all)
+        static SceneObject FrontmostOf(RaycastHit2D[] hits)
+        {
+            SceneObject front = null;
+            foreach (RaycastHit2D hit in hits) {
+                SceneObject so = hit.collider.GetComponent<SceneObject>();
+                if (so != null && (front == null || so.transform.position.z < front.transform.position.z))
+                    front = so;
+            }
+            return front;
         }
 
         // ---------- Corner handles of the selected one (like the items in the board, UI.InputManager) ----------

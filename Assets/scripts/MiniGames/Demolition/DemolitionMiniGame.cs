@@ -231,12 +231,12 @@ namespace MiniGames.Demolition
             DemolitionDesign d = Design(config);
             settings.Number("Número de construcción (cambialo para armar otra)", () => d.seed,
                 v => d.seed = Mathf.Max(1, Mathf.RoundToInt(Mathf.Abs(v))));
-            settings.Number("Tiros", () => d.shots, v => d.shots = ClampShots(Mathf.RoundToInt(v)));
-            settings.Number("Personajes para derribar (1 a 6)", () => d.targetCount,
+            settings.Range("Tiros", 1, 10, 1, () => d.shots, v => d.shots = ClampShots(Mathf.RoundToInt(v)));
+            settings.Range("Personajes para derribar", 1, 6, 1, () => d.targetCount,
                 v => d.targetCount = ClampTargets(Mathf.RoundToInt(v)));
-            settings.Number("Tamaño del objeto fijo (0.5 a 4)", () => d.fixedScale > 0 ? d.fixedScale : fixedScale,
+            settings.Range("Tamaño del objeto fijo", 0.5f, 4, 0.1f, () => d.fixedScale > 0 ? d.fixedScale : fixedScale,
                 v => d.fixedScale = ClampFixedScale(v));
-            settings.Number("Objetos para agarrar en el cielo (1 a 30)", () => d.skyGrabbables > 0 ? d.skyGrabbables : skyGrabbables,
+            settings.Range("Objetos para agarrar en el cielo", 1, 30, 1, () => d.skyGrabbables > 0 ? d.skyGrabbables : skyGrabbables,
                 v => d.skyGrabbables = Mathf.Max(1, ClampSkyGrabbables(Mathf.RoundToInt(v))));
             string[] floorCounts = { "1", "2", "3", "4" };
             settings.Choice("Pisos de las torres", floorCounts, floorCounts,

@@ -13,7 +13,6 @@ namespace OnBoarding
         [SerializeField] GameObject part1;
         [SerializeField] GameObject part2;
 
-        [SerializeField] StoryEditorScreen storyEditorScreen;
         [SerializeField] ObjectSelectionScreen objectSelectionScreen;
 
         public override void OnShow()
@@ -27,7 +26,6 @@ namespace OnBoarding
             Events.OnBoardingStepDone += OnBoardingStepDone;
 
             
-            storyEditorScreen.OnTabClicked(0);
             objectSelectionScreen.Clicked(1);
         }
 
@@ -46,7 +44,6 @@ namespace OnBoarding
         {
             StoryMakerEvents.SetEditing(true);
             yield return new WaitForSeconds(0.25f);
-            storyEditorScreen.OnTabClicked(2);
 
             Data.Instance.charactersData.ResetCurrentID();
             StoryMakerEvents.SetEditing(true);  
@@ -63,7 +60,6 @@ namespace OnBoarding
         public override void ShowPanelsBack() {}
         public override void OnHide()
         {
-            storyEditorScreen.OnTabClicked(4);
         }
     }
 }

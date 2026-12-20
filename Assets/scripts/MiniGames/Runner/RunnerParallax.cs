@@ -38,6 +38,12 @@ namespace MiniGames.Runner
             public float Right => Left + width;
         }
 
+        // Y of the line where every object stands (they are put on it when the game starts)
+        public float Y {
+            get => y;
+            set => y = value;
+        }
+
         public List<string> ObjectIds {
             get => objectIds;
             set => objectIds = value != null ? new List<string>(value) : new List<string>();

@@ -31,10 +31,34 @@ namespace Yaguar.StoryMaker.Editor
         [field:SerializeField] public Sprite[] balloonSprites { get; private set; }
         [field: SerializeField] public Sprite[] balloonIcons { get; private set; }
 
+        // Set while a story plays again from its start (the splash of a minigame, that loops): the balloons appear
+        // at once. Their entry animation (the "entry" state of the animator of their canvas) is played only the
+        // first time. Activating a GameObject restarts its animator, so without this it pops in on every loop
+        public static bool SkipEntryAnimation;
+        static readonly int EntryState = Animator.StringToHash("entry");
+        bool skipEntryPending;
+
+        void OnEnable()
+        {
+            skipEntryPending = SkipEntryAnimation;
+        }
+
+        // In Update, before the animators are evaluated: the first frame drawn is already the end of the entry
+        void Update()
+        {
+            if (!skipEntryPending)
+                return;
+            skipEntryPending = false;
+            Animator animator = canvas != null ? canvas.GetComponent<Animator>() : null;
+            if (animator != null && animator.isActiveAndEnabled && animator.HasState(0, EntryState))
+                animator.Play(EntryState, 0, 1);
+        }
+
         public void SetField(string text)
         {
             field.text = text;
             (GetData() as SOWordBalloonData).inputValue = text;
+            fitPending = true;
         }
         public void SetDirection(int direction)
         {
@@ -46,6 +70,38 @@ namespace Yaguar.StoryMaker.Editor
             (GetData() as SOWordBalloonData).fontId = id;
             Fonts font = Scenario.Instance.sceneObjectsManager.FontAssets.GetFont(id);
             field.font = font.fontAsset;
+            fitPending = true;
+        }
+
+        // The balloon grows with its text (its canvas fits it), and SceneObject.Init sizes the collider only from the
+        // renderers (it has none: it is UI). The collider, that gets the clicks and is the frame of the selection, is
+        // fitted to its picture once the canvas has its new size
+        bool fitPending;
+
+        void LateUpdate()
+        {
+            if (!fitPending)
+                return;
+            fitPending = false;
+            FitCollider();
+        }
+
+        void FitCollider()
+        {
+            BoxCollider2D box = GetComponent<BoxCollider2D>();
+            if (box == null || image == null)
+                return;
+            Canvas.ForceUpdateCanvases();
+            Vector3[] corners = new Vector3[4];
+            image.rectTransform.GetWorldCorners(corners);
+            Bounds local = new Bounds(transform.InverseTransformPoint(corners[0]), Vector3.zero);
+            for (int i = 1; i < corners.Length; i++)
+                local.Encapsulate(transform.InverseTransformPoint(corners[i]));
+            if (local.size.x <= 0 || local.size.y <= 0)
+                return;
+            box.offset = local.center;
+            box.size = local.size;
+            RefreshSelection();
         }
 
         // The colors of the prefab: back to them when the balloon has none ("Por defecto")
@@ -112,6 +168,7 @@ namespace Yaguar.StoryMaker.Editor
                 foreach (Image i in arrows)
                     i.enabled =true;
             }
+            fitPending = true;
         }
         void SetArrow()
         {

@@ -7,6 +7,8 @@ namespace MiniGames
         public const float PerDistanceUnit = 1;
         // Collecting the grabbable object
         public const int Grabbable = 50;
+        // Collecting the power-up (runner: it can't be hit for a while)
+        public const int PowerUp = 100;
         // Doing a dash
         public const int Dash = 250;
         // Going through a character with the dash

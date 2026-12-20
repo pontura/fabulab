@@ -204,7 +204,7 @@ export function UnityAppOverlay({
       {src && (
         <iframe
           ref={iframe}
-          className={isPlayer ? 'player-frame' : layout === 'card' ? 'card-overlay-iframe' : 'editor-frame'}
+          className={isPlayer ? 'player-frame is-game' : layout === 'card' ? 'card-overlay-iframe' : 'editor-frame'}
           style={cropStyle}
           src={src}
           title={label}

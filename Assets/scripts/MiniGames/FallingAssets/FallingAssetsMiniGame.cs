@@ -161,7 +161,7 @@ namespace MiniGames.FallingAssets
             settings.Number("Velocidad de caída", () => d.fallSpeed, v => { if (v > 0) d.fallSpeed = v; });
             settings.Number("Segundos entre caídas", () => d.spawnInterval, v => { if (v > 0) d.spawnInterval = Mathf.Max(0.1f, v); });
             // 0 is the default: none to avoid is saved as a negative number
-            settings.Number("Porcentaje de cosas para esquivar (0 a 100)",
+            settings.Range("Porcentaje de cosas para esquivar", 0, 100, 1,
                 () => Mathf.Max(0, d.badPercent), v => d.badPercent = v > 0 ? Mathf.Min(100, v) : -1);
             settings.Number("Velocidad del jugador", () => d.playerSpeed, v => { if (v > 0) d.playerSpeed = v; });
             settings.Number("Dificultad final (1 = no aumenta, 2 = el doble)", () => d.maxDifficulty, v => { if (v > 0) d.maxDifficulty = Mathf.Max(1, v); });

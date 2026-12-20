@@ -95,14 +95,23 @@ namespace MiniGames.Runner
         [Tooltip("A grabbable is not placed in a lane with an obstacle closer than this (on X)")]
         [SerializeField] float grabbableClearance = 1.5f;
 
-        // What an obstacle shows: a character, an object (with its scale), or a placeholder (both empty)
+        [Header("Power-up (collected like a grabbable: the player can't be hit for a while)")]
+        [Tooltip("Distance traveled before the first one")]
+        [SerializeField] float firstPowerUpDistance = 25;
+        [Tooltip("Distance traveled between power-ups (random between min and max)")]
+        [SerializeField] float powerUpMinSpacing = 40;
+        [SerializeField] float powerUpMaxSpacing = 70;
+
+        // What an obstacle shows: a character, an object (with its scale), or a placeholder (both empty).
+        // grabbable: collected instead of hit; powerUp: a grabbable that is the power-up
         struct Source
         {
             public string characterId;
             public string objectId;
             public float scale;
             public bool grabbable;
-            public string Key => grabbable ? "grabbable_" + objectId
+            public bool powerUp;
+            public string Key => powerUp ? "powerup_" + objectId : grabbable ? "grabbable_" + objectId
                 : characterId != null ? "character_" + characterId : "object_" + objectId + "_" + scale;
         }
 
@@ -121,6 +130,7 @@ namespace MiniGames.Runner
             public SpriteRenderer[] renderers; // the ones measured to put it on the floor (objects: its items)
             public bool dashed; // a dash already went through it (since it was placed)
             public bool grabbable; // collected instead of hit
+            public bool powerUp;   // a grabbable that is the power-up
             public readonly HitShape shape = new HitShape(); // its pieces, measured every frame
             public SpriteRenderer[] pieces; // what it is made of (objects: its items; characters: all their sprites)
             public RunnerShadow shadow; // null: the shadows are off
@@ -156,6 +166,9 @@ namespace MiniGames.Runner
             set => grabbableId = value;
         }
 
+        // Id of the object of the power-up. Empty = none
+        public string PowerUpId { get; set; }
+
         readonly List<Obstacle> pool = new List<Obstacle>();
         readonly List<int> laneOrder = new List<int>();
         readonly List<Source> sources = new List<Source>();
@@ -164,6 +177,7 @@ namespace MiniGames.Runner
         RunnerShadowStyle shadowStyle;
         float distanceToNextWave;
         float distanceToNextGrabbable;
+        float distanceToNextPowerUp;
         float spawnX;
         float despawnX;
 
@@ -182,6 +196,7 @@ namespace MiniGames.Runner
             despawnX = -spawnX;
             distanceToNextWave = firstWaveDistance;
             distanceToNextGrabbable = grabbableMinSpacing;
+            distanceToNextPowerUp = firstPowerUpDistance;
 
             sources.Clear();
             foreach (ObstacleCharacter c in characters) {
@@ -243,14 +258,24 @@ namespace MiniGames.Runner
             if (!string.IsNullOrEmpty(grabbableId)) {
                 distanceToNextGrabbable -= distance;
                 if (distanceToNextGrabbable <= 0) {
-                    SpawnGrabbable();
+                    SpawnCollectable(new Source { objectId = grabbableId, scale = objectsScale, grabbable = true });
                     distanceToNextGrabbable = UnityEngine.Random.Range(grabbableMinSpacing, Mathf.Max(grabbableMinSpacing, grabbableMaxSpacing));
+                }
+            }
+
+            // The power-up, much less often
+            if (!string.IsNullOrEmpty(PowerUpId)) {
+                distanceToNextPowerUp -= distance;
+                if (distanceToNextPowerUp <= 0) {
+                    SpawnCollectable(new Source { objectId = PowerUpId, scale = objectsScale, grabbable = true, powerUp = true });
+                    distanceToNextPowerUp = UnityEngine.Random.Range(powerUpMinSpacing, Mathf.Max(powerUpMinSpacing, powerUpMaxSpacing));
                 }
             }
         }
 
-        // A grabbable in a random lane without an obstacle near where it appears (none if all of them have one)
-        void SpawnGrabbable()
+        // A grabbable or the power-up in a random lane without anything near where it appears (none if all of them
+        // have something)
+        void SpawnCollectable(Source source)
         {
             laneOrder.Clear();
             for (int i = 0; i < lanes.Count; i++)
@@ -261,7 +286,7 @@ namespace MiniGames.Runner
             }
             foreach (int lane in laneOrder) {
                 if (!IsLaneClear(lane)) continue;
-                Obstacle g = GetFree(new Source { objectId = grabbableId, scale = objectsScale, grabbable = true });
+                Obstacle g = GetFree(source);
                 if (g != null)
                     Place(g, lane);
                 return;
@@ -312,9 +337,10 @@ namespace MiniGames.Runner
             }
         }
 
-        // Collects the grabbables the player touches now (in that lane): they disappear.
-        // onCollected: the world position of each one (the center of what it shows), before it disappears
-        public void Collect(int lane, HitShape player, Action<Vector3> onCollected)
+        // Collects the grabbables (and power-ups) the player touches now (in that lane): they disappear.
+        // onCollected: the world position of each one (the center of what it shows), before it disappears, and
+        // whether it was the power-up
+        public void Collect(int lane, HitShape player, Action<Vector3, bool> onCollected)
         {
             foreach (Obstacle o in pool) {
                 if (!o.grabbable || !IsTouching(o, lane, player)) continue;
@@ -322,7 +348,7 @@ namespace MiniGames.Runner
                 Vector3 center = o.shape.IsEmpty ? o.transform.position
                     : new Vector3(box.center.x, box.center.y, o.transform.position.z);
                 SetActive(o, false);
-                onCollected(center);
+                onCollected(center, o.powerUp);
             }
         }
 
@@ -409,7 +435,7 @@ namespace MiniGames.Runner
                 name = "Obstacle_character_" + source.characterId;
             } else if (!string.IsNullOrEmpty(source.objectId)) {
                 content = stage.SpawnObject(source.objectId, Vector3.zero).transform;
-                name = (source.grabbable ? "Grabbable_" : "Obstacle_object_") + source.objectId;
+                name = (source.powerUp ? "PowerUp_" : source.grabbable ? "Grabbable_" : "Obstacle_object_") + source.objectId;
             } else {
                 content = stage.CreatePlaceholder("Placeholder", placeholderColor, Vector3.zero, Vector3.one).transform;
                 name = "Obstacle_placeholder";
@@ -425,6 +451,7 @@ namespace MiniGames.Runner
                 content = content,
                 character = character,
                 grabbable = source.grabbable,
+                powerUp = source.powerUp,
                 sorting = sorting,
                 shadow = shadowStyle?.Create(stage, name + "_shadow"),
                 baseScale = scale * (character != null ? charactersScale : source.scale)

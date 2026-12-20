@@ -185,7 +185,7 @@ namespace MiniGames.Flyer
             settings.Number("Segundos entre paredes (mínimo)", () => d.wallInterval, v => { if (v > 0) d.wallInterval = Mathf.Max(0.5f, v); });
             settings.Number("Segundos entre paredes (máximo)", () => Mathf.Max(d.wallInterval, d.wallIntervalMax),
                 v => { if (v > 0) d.wallIntervalMax = Mathf.Max(0.5f, v); });
-            settings.Number("Tamaño del hueco (1 a 4 figuras)", () => d.gapSize, v => { if (v > 0) d.gapSize = Mathf.Clamp(v, 1, 4); });
+            settings.Range("Tamaño del hueco (en figuras)", 1, 4, 0.1f, () => d.gapSize, v => { if (v > 0) d.gapSize = Mathf.Clamp(v, 1, 4); });
             settings.Number("Tamaño de los objetos para agarrar (1 = grande)", () => d.grabbableScale, v => { if (v > 0) d.grabbableScale = v; });
             settings.Number("Zona de premios: cada cuántas paredes, mínimo (0 = sin zonas)",
                 () => Mathf.Max(0, d.bonusEveryMin), v => d.bonusEveryMin = SavedBonus(Mathf.RoundToInt(v)));

@@ -84,6 +84,8 @@ namespace MiniGames
         {
             if (!IsActive || !isReady)
                 return;
+            // Seen already: its texts don't play their entry animation again (until another story is loaded)
+            Yaguar.StoryMaker.Editor.WordBalloon.SkipEntryAnimation = true;
             StoryMakerEvents.RewindStory();
             PlayLoaded(onOver);
         }
@@ -100,6 +102,7 @@ namespace MiniGames
             isReady = false;
             playWhenReady = false;
             playFrom = 1;
+            Yaguar.StoryMaker.Editor.WordBalloon.SkipEntryAnimation = false;
             onOver = null;
             this.onReady = onReady;
 
@@ -141,6 +144,7 @@ namespace MiniGames
             playWhenReady = false;
             onOver = null;
             onReady = null;
+            Yaguar.StoryMaker.Editor.WordBalloon.SkipEntryAnimation = false;
             StoryMakerEvents.OnLoadFilm -= OnLoadFilm;
             StoryMakerEvents.OnMovieOver -= OnMovieOver;
             if (routine != null) {

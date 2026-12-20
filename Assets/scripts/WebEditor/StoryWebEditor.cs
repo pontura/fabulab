@@ -186,7 +186,7 @@ namespace WebEditor
                 bool done = true;
                 switch (type) {
                     case "tab":
-                        editor.WebTab(TabOf((string)command["tab"]));
+                        editor.WebTab();
                         break;
                     case "choose":
                         done = editor.WebChoose(kind, (string)command["id"]);
@@ -280,17 +280,6 @@ namespace WebEditor
                 OnChanged();
             } catch (Exception e) {
                 Debug.LogError("[StoryWebEditor] Command failed: " + json + " " + e);
-            }
-        }
-
-        // The tabs of the story editor of the app (StoryEditorScreen.OnTabClicked)
-        static int TabOf(string tab) {
-            switch (tab) {
-                case "backgrounds": return 0;
-                case "characters": return 1;
-                case "objects": return 2;
-                case "balloons": return 3;
-                default: return 4;
             }
         }
 

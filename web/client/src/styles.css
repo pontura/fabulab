@@ -827,6 +827,22 @@ button.story-thumb:focus-visible {
   }
 }
 
+/* The minigames on tall screens (phones): a bit over the middle. Of the room left above and under the game, this
+   part is above (0.5 = centered) */
+@media (max-aspect-ratio: 1/1) {
+  .player-frame.is-game {
+    --game-top-share: 0.4;
+    top: calc((100vh - var(--player-size)) * var(--game-top-share));
+    transform: translateX(-50%);
+  }
+
+  @supports (height: 100dvh) {
+    .player-frame.is-game {
+      top: calc((100dvh - var(--player-size)) * var(--game-top-share));
+    }
+  }
+}
+
 .player-status {
   position: absolute;
   inset: 0;
@@ -1020,12 +1036,23 @@ button.story-thumb:focus-visible {
   color: var(--muted);
 }
 
+/* Phones (not wide): at the top left, as high as the close button and never under it */
+@media (max-width: 760px), (max-height: 500px) {
+  .minigame-ranking {
+    top: max(16px, env(safe-area-inset-top));
+    right: auto;
+    left: max(16px, env(safe-area-inset-left));
+    width: min(300px, calc(100vw - 32px - 52px - 12px));
+  }
+}
+
 /* Wide windows: the column at the right of the player, always open, under the close button */
 @media (min-aspect-ratio: 17/10) {
   .minigame-ranking {
     top: 0;
     bottom: 0;
     right: 0;
+    left: auto;
     width: calc((100vw - 100vh) / 2);
     max-height: none;
     padding: calc(max(16px, env(safe-area-inset-top)) + 76px) 28px 32px;
@@ -1353,6 +1380,100 @@ button.story-thumb:focus-visible {
   color: #b3261e;
 }
 
+/* The panel of the story editor: no box of its own (the panel scrolls, and its head sticks to its top) */
+.story-panel {
+  display: contents;
+}
+
+/* Phones (StoryEditorPanel, COMPACT_SCREEN): the tabs and the save button in one line, always in sight */
+.story-compact-head {
+  padding-bottom: 8px;
+}
+
+.story-tabbar {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.story-tabbar-spacer {
+  flex: 1 1 auto;
+}
+
+/* The tabs that don't fit are reached by scrolling it sideways, or with the arrows */
+.story-tabbar-strip {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.story-tabbar-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.story-tabbar-strip .chip {
+  flex: none;
+  min-height: 40px;
+  padding: 0 14px;
+  scroll-snap-align: center;
+}
+
+.story-tabbar-arrow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: var(--nav-bg);
+  color: var(--title);
+  cursor: pointer;
+}
+
+.story-tabbar-arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Green while there is something to save, gray until then */
+.story-compact-save {
+  flex: none;
+  height: 40px;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 16px;
+  background: #2e9d4f;
+  color: #ffffff;
+}
+
+.story-compact-save:hover:not(:disabled) {
+  background: #26853f;
+}
+
+.story-compact-save:disabled {
+  background: var(--placeholder);
+  color: var(--muted);
+  cursor: default;
+}
+
+/* The search and the list scroll together with the panel, not the list alone */
+.story-panel.is-compact .photo-grid {
+  max-height: none;
+  overflow: visible;
+}
+
+.story-panel.is-compact .search {
+  margin-bottom: 16px;
+}
+
 .minigame-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1540,6 +1661,14 @@ button.story-thumb:focus-visible {
   height: 48px;
   padding: 0 14px;
   font-size: 18px;
+}
+
+.minigame-setting-range {
+  display: grid;
+  /* The slider takes the room; the field, enough for a number */
+  grid-template-columns: 1fr 88px;
+  gap: 12px;
+  align-items: center;
 }
 
 .minigame-setting-official {

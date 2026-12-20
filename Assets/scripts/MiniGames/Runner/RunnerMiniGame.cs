@@ -31,6 +31,8 @@ namespace MiniGames.Runner
             parts.Object("Objeto principal", () => config.playerObjectId, id => config.playerObjectId = id);
             DescribeObstacles(config, parts, "Obstáculo", obstacleCharacterSlots, obstacleObjectSlots);
             parts.Object("Objeto agarrable", () => config.grabbableObjectId, id => config.grabbableObjectId = id);
+            parts.Object("Power-up (te hace invencible)", () => Design(config).powerUpObjectId,
+                id => Design(config).powerUpObjectId = id);
         }
         [SerializeField] RunnerBackground background = new RunnerBackground();
         [SerializeField] RunnerParallax parallax = new RunnerParallax();
@@ -89,7 +91,17 @@ namespace MiniGames.Runner
         [Tooltip("How much the character moves forward during the dash (it comes back before it ends)")]
         [SerializeField] float dashForwardX = 1.2f;
 
+        [Header("Power-up (the object of RunnerDesign.powerUpObjectId)")]
+        [Tooltip("Seconds it can't be hit after collecting it (each minigame sets its own, between 1 and 5)")]
+        [SerializeField] float powerUpDuration = 3;
+        [Tooltip("Times per second the main one blinks while it can't be hit")]
+        [SerializeField] float powerUpBlinksPerSecond = 8;
+        const float MinPowerUpDuration = 1;
+        const float MaxPowerUpDuration = 5;
+
         [Header("Collision and score")]
+        [Tooltip("While it changes lane it hits nothing (it still collects). Each minigame sets its own")]
+        [SerializeField] bool noHitsChangingLane;
         [Tooltip("Part of each piece of the main character or object that counts as a hit (1 = the whole piece; less " +
                  "forgives the edges). It touches an obstacle of its lane when a piece of it touches a piece of the obstacle")]
         [SerializeField] float pieceHitFactor = 0.85f;
@@ -164,8 +176,13 @@ namespace MiniGames.Runner
         // 0..1: how much the character is forward now
         float dashForward;
 
+        // Seconds left of the power-up (<= 0: none): it blinks and goes through everything
+        float powerUpLeft;
+
         // The whole dash: it goes through the characters
         bool IsDashing => dashTime >= 0 && dashTime < dashDuration;
+        bool IsInvincible => powerUpLeft > 0;
+        bool IsChangingLane => moveTime < 1;
         // Scale of the particle effects: the one of the main character (playerScale and the depth of its lane)
         float EffectScale => (baseScale > 0 ? player.localScale.x / baseScale : 1) * (playerScale > 0 ? playerScale : 1);
         // X of the character now (forward during the dash)
@@ -174,7 +191,8 @@ namespace MiniGames.Runner
         // The inspector values, before any config is applied: the defaults of the values a config can leave at 0
         bool defaultsKept;
         int defaultLaneCount;
-        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed, defaultObjectsSpeed;
+        float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed, defaultObjectsSpeed, defaultPowerUpDuration;
+        float defaultParallaxY;
 
         void KeepDefaults()
         {
@@ -185,7 +203,11 @@ namespace MiniGames.Runner
             defaultStartSpeed = startSpeed;
             defaultMaxSpeed = maxSpeed;
             defaultDashSpeed = dashSpeed;
+            defaultPowerUpDuration = ClampPowerUpDuration(powerUpDuration);
+            defaultParallaxY = parallax.Y;
         }
+
+        static float ClampPowerUpDuration(float seconds) => Mathf.Clamp(seconds, MinPowerUpDuration, MaxPowerUpDuration);
 
         // The design of the runner in a config (created if it has none: the defaults of the game)
         static RunnerDesign Design(MiniGameConfig config)
@@ -206,12 +228,15 @@ namespace MiniGames.Runner
             design.charactersDirection = RunnerDirections.Resolve(design.charactersDirection, RunnerDirections.Left);
             design.objectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
             design.lanePreset = ResolveLanePreset(design.lanePreset);
+            design.powerUpDuration = design.powerUpDuration > 0
+                ? ClampPowerUpDuration(design.powerUpDuration) : defaultPowerUpDuration;
         }
 
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
+            KeepDefaults();
             RunnerDesign design = Design(config);
-            settings.Number("Cantidad de carriles (" + RunnerLanes.MinCount + " a " + RunnerLanes.MaxCount + ")",
+            settings.Range("Cantidad de carriles", RunnerLanes.MinCount, RunnerLanes.MaxCount, 1,
                 () => design.laneCount,
                 v => design.laneCount = Mathf.Clamp(Mathf.RoundToInt(v), RunnerLanes.MinCount, RunnerLanes.MaxCount));
             string[] presetNames = LanePresetNames;
@@ -235,6 +260,13 @@ namespace MiniGames.Runner
                 v => design.objectsDirection = v);
             settings.Animation("Animación de los personajes atravesados por el dash", "Siguen caminando",
                 () => design.characterDashedAnim, v => design.characterDashedAnim = v);
+            settings.Range("Duración del power-up (segundos)", MinPowerUpDuration, MaxPowerUpDuration, 0.5f,
+                () => design.powerUpDuration, v => design.powerUpDuration = ClampPowerUpDuration(v));
+            // Saved as a difference from the default, so the minigames made before keep theirs
+            settings.Number("Altura (Y) de los objetos del parallax",
+                () => defaultParallaxY + design.parallaxOffsetY, v => design.parallaxOffsetY = v - defaultParallaxY);
+            settings.Choice("Choca mientras cambia de carril", new[] { "Sí", "No" }, new[] { "yes", "no" },
+                () => design.noHitsChangingLane ? "no" : "yes", v => design.noHitsChangingLane = v == "no");
         }
 
         public override void Apply(MiniGameConfig config)
@@ -253,6 +285,10 @@ namespace MiniGames.Runner
             obstacles.ObjectsDirection = RunnerDirections.Resolve(design.objectsDirection, RunnerDirections.Still);
             lanePreset = ResolveLanePreset(design.lanePreset);
             characterDashedAnim = design.characterDashedAnim;
+            obstacles.PowerUpId = design.powerUpObjectId;
+            powerUpDuration = design.powerUpDuration > 0
+                ? ClampPowerUpDuration(design.powerUpDuration) : defaultPowerUpDuration;
+            noHitsChangingLane = design.noHitsChangingLane;
             playerScale = config.playerScale > 0 ? config.playerScale : 1;
             obstacles.CharactersScale = config.charactersScale;
             obstacles.ObjectsScale = config.objectsScale;
@@ -265,6 +301,7 @@ namespace MiniGames.Runner
             obstacles.CharactersAnim = config.charactersAnim;
             othersOnCrashAnim = config.othersOnCrashAnim;
             parallax.ObjectIds = config.parallaxObjectIds;
+            parallax.Y = defaultParallaxY + design.parallaxOffsetY;
             List<ObstacleCharacter> list = new List<ObstacleCharacter>();
             foreach (MiniGameObstacle o in config.obstacles)
                 list.Add(new ObstacleCharacter { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
@@ -294,7 +331,11 @@ namespace MiniGames.Runner
                 objectsDirection = obstacles.ObjectsDirection,
                 objectsSpeed = objectsSpeed,
                 lanePreset = lanePreset,
-                characterDashedAnim = characterDashedAnim
+                characterDashedAnim = characterDashedAnim,
+                powerUpObjectId = obstacles.PowerUpId,
+                powerUpDuration = powerUpDuration,
+                noHitsChangingLane = noHitsChangingLane,
+                parallaxOffsetY = parallax.Y - defaultParallaxY
             };
             config.playerHitAnim = playerHitAnim;
             config.characterHitAnim = characterHitAnim;
@@ -350,6 +391,7 @@ namespace MiniGames.Runner
             dashTime = -1;
             dashAmount = 0;
             dashForward = 0;
+            powerUpLeft = 0;
             bonus = 0;
             ResetScore();
             IsPlaying = true;
@@ -401,8 +443,11 @@ namespace MiniGames.Runner
             MeasurePlayer();
             playerShadow?.Place(player, playerPieces, baseScale > 0 ? player.localScale.x / baseScale : 1,
                 playerSorting.sortingOrder);
+            UpdatePowerUp();
             int currentLane = GetCurrentLane();
-            if (obstacles.Hits(currentLane, playerShape, IsDashing, out CharacterManager hitCharacter)) {
+            // Nothing hits it with the power-up, nor while it changes lane if the minigame says so
+            bool canBeHit = !IsInvincible && !(noHitsChangingLane && IsChangingLane);
+            if (canBeHit && obstacles.Hits(currentLane, playerShape, IsDashing, out CharacterManager hitCharacter)) {
                 OnHit(hitCharacter);
                 return;
             }
@@ -414,11 +459,13 @@ namespace MiniGames.Runner
                     if (!string.IsNullOrEmpty(characterDashedAnim))
                         c.SetAnim(characterDashedAnim);
                 });
-            // The grabbables it goes through are collected
-            obstacles.Collect(currentLane, playerShape, position => {
-                AddPoints(MiniGameScoring.Grabbable);
+            // The grabbables it goes through are collected (the power-up starts, or starts again)
+            obstacles.Collect(currentLane, playerShape, (position, isPowerUp) => {
+                AddPoints(isPowerUp ? MiniGameScoring.PowerUp : MiniGameScoring.Grabbable);
                 PlayEmotion(character, true);
                 stage.PlayEffect(MiniGameEffect.Grab, position, EffectScale);
+                if (isPowerUp)
+                    powerUpLeft = powerUpDuration;
             });
             UpdateScore();
 
@@ -439,6 +486,24 @@ namespace MiniGames.Runner
                     ? BottomPivot.GetRenderers(playerObject, itemsOnly: true)
                     : BottomPivot.GetRenderers(player, itemsOnly: false);
             playerShape.Measure(playerPieces, pieceHitFactor);
+        }
+
+        // --- Power-up: it blinks while it can't be hit, and is seen again when it ends ---
+
+        void UpdatePowerUp()
+        {
+            if (powerUpLeft <= 0)
+                return;
+            powerUpLeft -= Time.deltaTime;
+            // Every frame: the items of an object load later, and those must blink too
+            SetPlayerVisible(powerUpLeft <= 0 || Mathf.Repeat(powerUpLeft * powerUpBlinksPerSecond, 1) < 0.5f);
+        }
+
+        // Hidden without disabling it: its pieces still count to collect (HitShape skips only disabled ones)
+        void SetPlayerVisible(bool visible)
+        {
+            foreach (SpriteRenderer sr in playerPieces ?? new SpriteRenderer[0])
+                if (sr != null) sr.forceRenderingOff = !visible;
         }
 
         // --- Score (MiniGameScoring): the distance traveled + the bonus points ---
@@ -560,6 +625,8 @@ namespace MiniGames.Runner
         // The character reached the center of the end background (or the time is over, without one)
         void OnLevelEnd()
         {
+            powerUpLeft = 0;
+            SetPlayerVisible(true);
             if (character != null)
                 character.SetAnim(Data.Instance.characterAnimsManager.defaultIdle.name);
             Finish(true);

@@ -20,6 +20,15 @@ export interface MiniGameSetting {
   official: string | null
   // Numbers have none
   options: SettingOption[] | null
+  // Numbers between two values: a slider is shown too (null or missing: any number, or an older Unity build)
+  range?: SettingRange | null
+}
+
+export interface SettingRange {
+  min: number
+  max: number
+  // What the slider moves each time
+  step: number
 }
 
 export type PartWorkKind = 'character' | 'object' | 'background' | 'story'

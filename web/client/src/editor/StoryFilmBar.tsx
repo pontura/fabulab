@@ -8,11 +8,13 @@ interface Props {
   // While playing: the seconds played (null: not told yet)
   time: number | null
   send: (command: StoryCommand) => void
+  // A keyframe of the strip was clicked (after going to it): the page shows the settings of the scene
+  onKeyframeClick?: () => void
 }
 
 // The keyframes of the story, one after the other as long as they last, with the buttons to play them, go through
 // them, add one and delete the one shown. All in one line over the keyframes: it is always in sight, under the story
-export function StoryFilmBar({ film, options, time, send }: Props) {
+export function StoryFilmBar({ film, options, time, send, onKeyframeClick }: Props) {
   const [isDeleting, setIsDeleting] = useState(false)
   const { keyframes, active, playing } = film
   const count = keyframes.length
@@ -77,7 +79,10 @@ export function StoryFilmBar({ film, options, time, send }: Props) {
                 className={`story-film-keyframe ${i + 1 === active ? 'is-on' : ''}`}
                 aria-current={i + 1 === active || undefined}
                 aria-label={`Escena ${i + 1}, ${formatSeconds(seconds)}`}
-                onClick={() => send({ type: 'goto', keyframe: i + 1 })}
+                onClick={() => {
+                  send({ type: 'goto', keyframe: i + 1 })
+                  onKeyframeClick?.()
+                }}
               >
                 {i + 1}
               </button>

@@ -1,7 +1,6 @@
 ﻿using BoardItems.BoardData;
 using Firebase.Analytics;
 using UnityEngine;
-using UnityEngine.UI;
 using Yaguar.StoryMaker.Editor;
 
 namespace UI.MainApp.Home.User
@@ -10,27 +9,15 @@ namespace UI.MainApp.Home.User
     {
         public AllObjectsFullScreenScreen allObjectsScreen;
 
-        [SerializeField] Toggle sendFront;
-        [SerializeField] Toggle sendBack;
-
-
         protected override void Start() {
             base.Start();
             Cancel();
             Events.UseOthersSO += UseOthersObject;
-            StoryMakerEvents.ShowSoButtons += ShowSoButtons;
-        }
-        public override void Show(bool isOn)
-        {
-            base.Show(isOn);
-            if(!isOn)
-                GetComponent<StoryEditorScreen>().ShowToolsInStories(isOn);
         }
         protected override void OnDestroy()
         {
             base.OnDestroy();
             Events.UseOthersSO -= UseOthersObject;
-            StoryMakerEvents.ShowSoButtons -= ShowSoButtons;
         }
         protected override void LoadNext()
         {
@@ -48,7 +35,6 @@ namespace UI.MainApp.Home.User
                     && meta.userID != Data.Instance.userData.userDataInDatabase.uid)
                     AddFilteredElement(meta.id);
             }
-            SetFrontBack();
             Invoke(nameof(OnLoadedDone), Time.deltaTime * 3);
         }        
 
@@ -96,70 +82,6 @@ namespace UI.MainApp.Home.User
             allObjectsScreen.gameObject.SetActive(false);
         }
        
-        float maxZ = 50;
-        float minZ = -50;
-        float offsetZ = 1;
-        float force_z;
-        public void SetFront(bool front)
-        {
-            if(front)
-            {
-                if (force_z <= 0)
-                {
-                    maxZ += offsetZ;
-                    Scenario.Instance.GetComponent<SceneObjectsManager>().ForceZ(maxZ);
-                    force_z = maxZ;
-                }
-                else
-                {
-                    Scenario.Instance.GetComponent<SceneObjectsManager>().ForceZ(0);
-                    force_z = 0;
-                }
-            }
-            else
-            {
-                if (force_z >= 0)
-                {
-                    minZ -= offsetZ;
-                    Scenario.Instance.GetComponent<SceneObjectsManager>().ForceZ(minZ);
-                    force_z = minZ;
-                }
-                else
-                {
-                    Scenario.Instance.GetComponent<SceneObjectsManager>().ForceZ(0);
-                    force_z = 0;
-                }
-            }
-            SetFrontBack();
-        }
-        void ShowSoButtons(Vector3 pos, SOData data)
-        {
-            if(!isActive) return;
-            SetFrontBack();
-        }
-        void SetFrontBack()
-        {
-            if (Scenario.Instance.GetComponent<SceneObjectsManager>().selected == null) return;
-            force_z = Scenario.Instance.GetComponent<SceneObjectsManager>().selected.GetData().force_z;
-            print("SetFrontBack force_z " + force_z);
-            if(force_z == 0)
-            {
-                sendFront.SetIsOnWithoutNotify(false);
-                sendBack.SetIsOnWithoutNotify(false);
-            }else if (force_z < 0)
-            {
-                sendFront.SetIsOnWithoutNotify(true);
-                sendBack.SetIsOnWithoutNotify(false);
-            }
-            else if (force_z > 0)
-            {
-                sendFront.SetIsOnWithoutNotify(false);
-                sendBack.SetIsOnWithoutNotify(true);
-            }
-        }
-
-
-
         // Chosen in the list of all the objects of the community
         void UseOthersObject(string id)
         {

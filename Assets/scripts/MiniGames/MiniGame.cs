@@ -10,6 +10,9 @@ namespace MiniGames
     {
         // A number typed in a field. set gets what was typed (empty: 0) and may adjust it (ex: a minimum)
         void Number(string title, Func<float> get, Action<float> set);
+        // A number between min and max: typed, or picked with a slider that moves by step. set gets the value as
+        // typed (it may be out of the range) and keeps it in the range
+        void Range(string title, float min, float max, float step, Func<float> get, Action<float> set);
         // An animation of the characters (CharacterAnimsManager.all), by the name of its clip. The first option is
         // defaultLabel, saved empty
         void Animation(string title, string defaultLabel, Func<string> get, Action<string> set);

@@ -380,6 +380,16 @@ namespace MiniGames.Editing
             public string official;
             // Whether the game of this mechanic uses it (null: all of them do)
             public Func<bool> isUsed;
+            // A number between two values: the web editor shows a slider too (null: any number)
+            public SettingRange range;
+        }
+
+        // The values a number can take: the slider of the web editor goes from min to max, by step
+        public class SettingRange
+        {
+            public float min;
+            public float max;
+            public float step;
         }
 
         // An option of a setting: the value saved, and how it is shown. color: of its swatch, "#rrggbb" (null: none)
@@ -579,6 +589,11 @@ namespace MiniGames.Editing
                 editor.AddNumberSetting(title, get, set, affectsPreview: true);
             }
 
+            public void Range(string title, float min, float max, float step, Func<float> get, Action<float> set) {
+                editor.AddNumberSetting(title, get, set, affectsPreview: true).range =
+                    new SettingRange { min = min, max = max, step = step };
+            }
+
             public void Animation(string title, string defaultLabel, Func<string> get, Action<string> set) {
                 editor.AddAnimationSetting(title, defaultLabel, get, set);
             }
@@ -599,6 +614,7 @@ namespace MiniGames.Editing
             public readonly List<string> values = new List<string>();
 
             public void Number(string title, Func<float> get, Action<float> set) => values.Add(FormatNumber(get()));
+            public void Range(string title, float min, float max, float step, Func<float> get, Action<float> set) => values.Add(FormatNumber(get()));
             public void Animation(string title, string defaultLabel, Func<string> get, Action<string> set) => values.Add(get() ?? "");
             public void Choice(string title, string[] labels, string[] values, Func<string> get, Action<string> set) => this.values.Add(get() ?? "");
             public void Color(string title, string defaultLabel, Func<string> get, Action<string> set) => values.Add(get() ?? "");
@@ -696,6 +712,8 @@ namespace MiniGames.Editing
             public string official;
             // Null: it is a number
             public List<SettingOption> options;
+            // Numbers between two values (null: any number, or not a number)
+            public SettingRange range;
         }
 
         public string MiniGameId => meta != null ? meta.id : "";
@@ -732,7 +750,8 @@ namespace MiniGames.Editing
                     kind = s.options == null ? "number" : s.isColor ? "color" : "choice",
                     value = s.get(),
                     official = s.official,
-                    options = s.options
+                    options = s.options,
+                    range = s.range
                 });
             }
             return list;

@@ -144,7 +144,16 @@ export function useStoryEditor(post: (command: StoryCommand) => void): StoryEdit
     ) : (
       <p className="minigame-editor-notice">Hay una versión nueva del editor. Recargá la página para usarla.</p>
     ))
-  const below = state && compatible && <StoryFilmBar film={state.film} options={options} time={time} send={send} />
+  // Clicking a keyframe opens the tab "Escena": its duration, transition and light are what is edited there
+  const below = state && compatible && (
+    <StoryFilmBar
+      film={state.film}
+      options={options}
+      time={time}
+      send={send}
+      onKeyframeClick={() => chooseTab('scene')}
+    />
+  )
 
   return { state, isFull, changed, saving, panel, below, handleMessage, send, reset }
 }

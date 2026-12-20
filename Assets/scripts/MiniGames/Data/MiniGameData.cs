@@ -53,6 +53,16 @@ namespace MiniGames
         public string lanePreset;
         // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
         public string characterDashedAnim;
+        // The power-up: an object to collect in the lanes. Collecting it makes the main one blink and go through
+        // every obstacle for powerUpDuration seconds (1 to 5; 0: the default of the game). Empty: none
+        public string powerUpObjectId;
+        public float powerUpDuration;
+        // True: while it changes lane the main one hits nothing (it still collects). False (the default): it hits
+        // the obstacles of the lane it is closest to, as always
+        public bool noHitsChangingLane;
+        // Height of the line where every object of the parallax stands, from the default one of the game
+        // (RunnerParallax.y, in the inspector): the editor shows the resulting Y. 0: the default
+        public float parallaxOffsetY;
 
         public RunnerDesign Clone() => (RunnerDesign)MemberwiseClone();
     }
@@ -481,6 +491,7 @@ namespace MiniGames
                 if (o.IsObject) yield return o.objectId;
             if (!string.IsNullOrEmpty(peekaboo?.coverObjectId)) yield return peekaboo.coverObjectId;
             if (!string.IsNullOrEmpty(demolition?.fixedObjectId)) yield return demolition.fixedObjectId;
+            if (!string.IsNullOrEmpty(runner?.powerUpObjectId)) yield return runner.powerUpObjectId;
         }
 
         public MiniGameConfig Clone() {

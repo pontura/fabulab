@@ -190,6 +190,18 @@ namespace Yaguar.StoryMaker.Editor
             Borders.SetHandlesRound(HandlesRound);
         }
 
+        // The frame again, with the same handles, if it is shown (ex: a balloon that grew with its text)
+        protected void RefreshSelection()
+        {
+            if (!HandlesShown)
+                return;
+            bool round = HandlesRound;
+            SwitchHandlesOnClick = false;
+            ShowSelection();
+            if (round)
+                SwitchHandles();
+        }
+
         // A click on it without moving it: its buttons, and the frame with the handles
         protected void OnClickedWithoutMoving()
         {

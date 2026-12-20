@@ -24,7 +24,6 @@ namespace Yaguar.StoryMaker.Editor
         [SerializeField] Toggle toggleTransition;
         [SerializeField] GameObject durationBtn;
         [SerializeField] Timeline timeline;
-        [SerializeField] GameSelector gameSelector;
         [SerializeField] CamerasEditorUI camerasEditorUI;
         [SerializeField] ScenarioCameraManager scenarioCameraManager;
         [SerializeField] Vector2 limitsCamZoom1;
@@ -110,11 +109,6 @@ namespace Yaguar.StoryMaker.Editor
             camerasEditorUI.Show(enable);
 
             isPlayingGame = Data.Instance.gamesManager.IsEditing();
-
-            if(isPlayingGame)
-                gameSelector.Show(false);
-            else
-                gameSelector.Show(Data.Instance.gamesManager.activaGameData != "");
 
             if(enable || isPlayingGame)
                 GetComponent<StoryEditorScreen>().Init();

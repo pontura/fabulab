@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { MiniGameSetting } from './minigameEditor'
+import type { MiniGameSetting, SettingRange } from './minigameEditor'
 
 interface Props {
   settings: MiniGameSetting[]
@@ -52,10 +52,17 @@ function SettingField({ setting, value, answer, onChange }: FieldProps) {
         </label>
       )}
 
-      {kind === 'number' && <NumberField id={id} value={value} answer={answer} onChange={onChange} />}
+      {kind === 'number' && (
+        <NumberField id={id} value={value} answer={answer} range={setting.range ?? null} onChange={onChange} />
+      )}
 
       {kind === 'choice' && (
-        <select id={id} className="field minigame-setting-field" value={value} onChange={(e) => onChange(e.target.value)}>
+        <select
+          id={id}
+          className="field minigame-setting-field"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        >
           {/* A value that is not in the list any more: shown as it is, not as the first option */}
           {!options.some((o) => o.value === value) && <option value={value}>{value}</option>}
           {options.map((o) => (
@@ -90,17 +97,31 @@ function SettingField({ setting, value, answer, onChange }: FieldProps) {
   )
 }
 
-// Told to Unity once the edition ends (leaving the field, or Enter), as each change restarts the preview
-function NumberField({ id, value, answer, onChange }: { id: string; value: string; answer: unknown; onChange: (value: string) => void }) {
+interface NumberFieldProps {
+  id: string
+  value: string
+  answer: unknown
+  // Between two values: a slider next to the field (null: only the field)
+  range: SettingRange | null
+  onChange: (value: string) => void
+}
+
+// Told to Unity once the edition ends (leaving the field, Enter, or letting go of the slider), as each change
+// restarts the preview
+function NumberField({ id, value, answer, range, onChange }: NumberFieldProps) {
   const input = useRef<HTMLInputElement>(null)
+  const slider = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(value)
 
-  // The value as Unity kept it, but never over what is being typed
+  // The value as Unity kept it, but never over what is being typed or dragged
   useEffect(() => {
-    if (document.activeElement !== input.current) setText(value)
+    const active = document.activeElement
+    if (active !== input.current && active !== slider.current) setText(value)
   }, [value, answer])
 
-  return (
+  const commit = () => text !== value && onChange(text)
+
+  const field = (
     <input
       ref={input}
       id={id}
@@ -111,8 +132,33 @@ function NumberField({ id, value, answer, onChange }: { id: string; value: strin
       autoComplete="off"
       value={text}
       onChange={(e) => setText(e.target.value)}
-      onBlur={() => text !== value && onChange(text)}
+      onBlur={commit}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
     />
+  )
+  if (!range) return field
+
+  // The slider shows what is typed while it is a number (the decimal comma too), else the value Unity kept
+  const typed = Number(text.trim().replace(',', '.'))
+  const shown = Number.isFinite(typed) && text.trim() !== '' ? typed : Number(value)
+  return (
+    <div className="minigame-setting-range">
+      <input
+        ref={slider}
+        type="range"
+        className="story-range"
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={Math.min(range.max, Math.max(range.min, shown))}
+        aria-label="Elegir con la barra"
+        onChange={(e) => setText(e.target.value)}
+        // Told when it is let go (mouse, finger) or moved with the keys
+        onPointerUp={commit}
+        onKeyUp={commit}
+        onBlur={commit}
+      />
+      {field}
+    </div>
   )
 }

@@ -143,7 +143,7 @@ namespace MiniGames.Peekaboo
             settings.Number("Vidas", () => d.lives, v => d.lives = Mathf.Max(1, Mathf.RoundToInt(v)));
             settings.Number("Segundos que se quedan afuera", () => d.upTime, v => { if (v > 0) d.upTime = Mathf.Max(0.3f, v); });
             settings.Number("Segundos entre una y otra", () => d.spawnInterval, v => { if (v > 0) d.spawnInterval = Mathf.Max(0.2f, v); });
-            settings.Number("Porcentaje de figuras para no tocar (0 a 100)",
+            settings.Range("Porcentaje de figuras para no tocar", 0, 100, 1,
                 () => Mathf.Max(0, d.badPercent), v => d.badPercent = v > 0 ? Mathf.Min(100, v) : -1);
             settings.Number("Dificultad final (1 = no aumenta, 2 = el doble)", () => d.maxDifficulty, v => { if (v > 0) d.maxDifficulty = Mathf.Max(1, v); });
             settings.Number("Segundos hasta la dificultad final", () => d.difficultyTime, v => { if (v > 0) d.difficultyTime = v; });

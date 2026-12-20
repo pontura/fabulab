@@ -1,4 +1,5 @@
-import { useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { COMPACT_SCREEN, useMediaQuery } from '../common/useMediaQuery'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { SaveState } from './MiniGameEditorPanel'
 import { StorySceneSettings } from './StorySceneSettings'
@@ -53,6 +54,8 @@ const balloonLabels: Record<string, string> = {
   title: 'Título',
 }
 
+const UNSAVED = 'Hay cambios sin guardar.'
+
 // The name given to a story saved without one
 const DEFAULT_NAME = 'Mi historia'
 
@@ -75,6 +78,8 @@ export function StoryEditorPanel({
   const saving = saveState === 'saving'
   const kind = kindOfTab[tab]
   const replacing = state.replacing
+  // Phones: the tabs and the save button in one line, and nothing more over the lists (the story needs the room)
+  const isCompact = useMediaQuery(COMPACT_SCREEN)
 
   // One of another artist is saved as an own version: also without changes
   const saveStatus = saving
@@ -82,12 +87,14 @@ export function StoryEditorPanel({
     : saveState === 'failed'
       ? 'No pudimos guardar la historia. Probá de nuevo.'
       : changed
-        ? 'Hay cambios sin guardar.'
+        ? UNSAVED
         : saveState === 'saved'
           ? '¡Guardado!'
           : state.isCopy
             ? 'Esta historia es de otro artista: al guardarla se crea tu versión.'
             : ''
+
+  const compactStatus = saveStatus === UNSAVED ? '' : saveStatus
 
   const save = () =>
     send({
@@ -96,24 +103,56 @@ export function StoryEditorPanel({
       isPublic: info.isPublic,
     })
 
+  // Phones: gray until something changes (a story of another artist can always be saved as an own version)
+  const compactSaveButton = (
+    <button
+      type="button"
+      className="button story-compact-save"
+      onClick={save}
+      disabled={saving || (!changed && !state.isCopy)}
+    >
+      Guardar
+    </button>
+  )
+
   return (
-    <>
-      <div className="minigame-editor-head">
-        <h2 className="minigame-editor-title">{info.name.trim() || DEFAULT_NAME}</h2>
-        <div className="minigame-editor-actions">
-          <button
-            type="button"
-            className="button button-primary minigame-editor-save"
-            onClick={save}
-            disabled={saving || (!changed && !state.isCopy && !!state.id)}
-          >
-            {state.isCopy ? 'Guardar mi versión' : 'Guardar'}
-          </button>
+    <div className={isCompact ? 'story-panel is-compact' : 'story-panel'}>
+      {isCompact ? (
+        <div className="minigame-editor-head story-compact-head">
+          {/* While one is selected its tools are shown instead of the lists: only the save button */}
+          {state.selected && !replacing ? (
+            <div className="story-tabbar">
+              <span className="story-tabbar-spacer" />
+              {compactSaveButton}
+            </div>
+          ) : (
+            <StoryTabBar tab={tab} onTabChange={onTabChange} save={compactSaveButton} />
+          )}
+          {/* "Hay cambios sin guardar" is not said: the save button is green while there are */}
+          {compactStatus && (
+            <p className={`minigame-editor-notice ${saveState === 'failed' ? 'is-error' : ''}`} aria-live="polite">
+              {compactStatus}
+            </p>
+          )}
         </div>
-        <p className={`minigame-editor-notice ${saveState === 'failed' ? 'is-error' : ''}`} aria-live="polite">
-          {saveStatus}
-        </p>
-      </div>
+      ) : (
+        <div className="minigame-editor-head">
+          <h2 className="minigame-editor-title">{info.name.trim() || DEFAULT_NAME}</h2>
+          <div className="minigame-editor-actions">
+            <button
+              type="button"
+              className="button button-primary minigame-editor-save"
+              onClick={save}
+              disabled={saving || (!changed && !state.isCopy && !!state.id)}
+            >
+              {state.isCopy ? 'Guardar mi versión' : 'Guardar'}
+            </button>
+          </div>
+          <p className={`minigame-editor-notice ${saveState === 'failed' ? 'is-error' : ''}`} aria-live="polite">
+            {saveStatus}
+          </p>
+        </div>
+      )}
       {/* What is changed while it is being saved may not be in it */}
       {saving && <div className="minigame-editor-blocker" />}
 
@@ -128,19 +167,21 @@ export function StoryEditorPanel({
         />
       ) : (
         <>
-          <div className="minigame-tabs" role="group" aria-label="Qué querés agregar">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className={`chip ${tab === t.id ? 'is-on' : ''}`}
-                aria-pressed={tab === t.id}
-                onClick={() => onTabChange(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+          {!isCompact && (
+            <div className="minigame-tabs" role="group" aria-label="Qué querés agregar">
+              {tabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  className={`chip ${tab === t.id ? 'is-on' : ''}`}
+                  aria-pressed={tab === t.id}
+                  onClick={() => onTabChange(t.id)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {replacing && (
             <div className="story-replacing" role="status">
@@ -151,7 +192,7 @@ export function StoryEditorPanel({
             </div>
           )}
 
-          {tab === 'backgrounds' && !state.hasBackground && (
+          {tab === 'backgrounds' && !state.hasBackground && !isCompact && (
             <p className="minigame-editor-notice">Empecemos eligiendo un fondo.</p>
           )}
 
@@ -214,7 +255,81 @@ export function StoryEditorPanel({
           }}
         />
       )}
-    </>
+    </div>
+  )
+}
+
+interface TabBarProps {
+  tab: StoryTab
+  onTabChange: (tab: StoryTab) => void
+  // The save button, at the right end
+  save: ReactNode
+}
+
+// Phones: the tabs in one line that scrolls, with arrows to go to the one before or after, and the save button
+function StoryTabBar({ tab, onTabChange, save }: TabBarProps) {
+  const strip = useRef<HTMLDivElement>(null)
+  const index = tabs.findIndex((t) => t.id === tab)
+
+  // The chosen one always in sight, also when it was chosen with the arrows
+  useEffect(() => {
+    const chosen = strip.current?.querySelector<HTMLElement>('.is-on')
+    chosen?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+  }, [tab])
+
+  return (
+    <div className="story-tabbar">
+      <button
+        type="button"
+        className="story-tabbar-arrow"
+        aria-label="Pestaña anterior"
+        disabled={index <= 0}
+        onClick={() => onTabChange(tabs[index - 1].id)}
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path
+            d="M15 5l-7 7 7 7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      <div ref={strip} className="story-tabbar-strip" role="group" aria-label="Qué querés agregar">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            className={`chip ${tab === t.id ? 'is-on' : ''}`}
+            aria-pressed={tab === t.id}
+            onClick={() => onTabChange(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="story-tabbar-arrow"
+        aria-label="Pestaña siguiente"
+        disabled={index < 0 || index >= tabs.length - 1}
+        onClick={() => onTabChange(tabs[index + 1].id)}
+      >
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+          <path
+            d="M9 5l7 7-7 7"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      {save}
+    </div>
   )
 }
 
