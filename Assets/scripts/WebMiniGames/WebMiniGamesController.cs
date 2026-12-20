@@ -13,7 +13,9 @@ namespace WebMiniGames
     // in the web page (FirebaseRestHostSession). When the app goes back to its home (back button) the minigames
     // are over and the page is told so.
     // Messages to the page (WebMiniGamesBridge): loading, opened ({ game }: the id its best scores are saved with),
-    // hiscore (HiScoreResult, after each game), closed, error
+    // hiscore (HiScoreResult, after each game), ended ({ won, score }: the final cutscene ended, the page shows its
+    // end screen over the game), closed, error
+    // From the page (the template sends them to WebMiniGamesCommands.Run as JSON): { type: "replay" } after ended
     public class WebMiniGamesController : MonoBehaviour
     {
         [Tooltip("Unity editor only (there is no URL there): what ?game=<id> would ask, ex: shooter, or the id of a saved " +
@@ -54,8 +56,14 @@ namespace WebMiniGames
             MiniGamesData.OnError -= OnDataError;
             if (FirebaseAuthManager.Instance != null)
                 FirebaseAuthManager.Instance.OnSignedOut -= OnSignedOut;
-            if (screen != null)
+            if (screen != null) {
                 screen.OnHiScoreChecked -= OnHiScoreChecked;
+                screen.OnEnded -= OnEnded;
+            }
+        }
+
+        static void OnEnded(bool won, int score) {
+            WebMiniGamesBridge.Notify("ended", JsonConvert.SerializeObject(new { won, score }));
         }
 
         static void OnHiScoreChecked(HiScoreResult result) {
@@ -137,6 +145,11 @@ namespace WebMiniGames
             screen.ScoreId = guest ? null : gameId;
             screen.OnHiScoreChecked -= OnHiScoreChecked;
             screen.OnHiScoreChecked += OnHiScoreChecked;
+            // The page shows what to play next and the replay button
+            screen.EndsOutside = true;
+            screen.OnEnded -= OnEnded;
+            screen.OnEnded += OnEnded;
+            WebMiniGamesCommands.Create(screen);
             // Same as the minigames button of the app
             UIManager.Instance.MiniGames();
             WebMiniGamesBridge.Notify("opened", JsonConvert.SerializeObject(new { game = gameId }));

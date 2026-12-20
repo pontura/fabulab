@@ -15,6 +15,7 @@ namespace MiniGames
     // 3. The game
     // 4. After losing: game over cutscene (a story of the user) + GAME OVER. After reaching the end of the level:
     //    game win cutscene + YOU WIN. Both go back to the poster when the cutscene ends (or the button is clicked)
+    // 5. Only with EndsOutside (the web page shows its own end screen): instead of the poster, it waits for Replay
     // The stories are shown in one RawImage (view) and the game in another one (gameview)
     public class MiniGameScreen : MainScreen
     {
@@ -114,6 +115,19 @@ namespace MiniGames
         // Called after each game once the best score was checked (and saved, if it was beaten)
         public event System.Action<HiScoreResult> OnHiScoreChecked;
 
+        [Tooltip("EndsOutside only: seconds GAME OVER (or YOU WIN) stays when the game has no final story")]
+        [SerializeField] float endWithoutStoryDelay = 2f;
+
+        // Set by whoever shows its own screen after the game (the web page): when the final cutscene ends the screen
+        // calls OnEnded and waits for Replay, instead of going back to the poster
+        public bool EndsOutside { get; set; }
+
+        // EndsOutside only: the final cutscene ended. won: the end of the level was reached; score: of the game
+        public event System.Action<bool, int> OnEnded;
+
+        // The score of the last game
+        int lastScore;
+
         string hiScoreMessage;
         // Each check: an answer of an older one is ignored
         int hiScoreRequest;
@@ -121,7 +135,7 @@ namespace MiniGames
         // Used when the user has no characters (same template used to create a new character)
         [SerializeField] string defaultCharacterId = "-On3wQ6Vy9jnpMtTTgWb";
 
-        enum Step { Closed, Poster, Intro, Playing, Outro }
+        enum Step { Closed, Poster, Intro, Playing, Outro, Ended }
         Step step = Step.Closed;
 
         MiniGameCutscene cutscene;
@@ -326,6 +340,7 @@ namespace MiniGames
 
         void OnFinished(int _score)
         {
+            lastScore = _score;
             // Lost: the score is hidden at once (reaching the end of the level keeps it)
             if (!miniGame.Won && score != null)
                 score.gameObject.SetActive(false);
@@ -393,6 +408,9 @@ namespace MiniGames
                 // Without a final story, GAME OVER (or YOU WIN) is shown over the game
                 if (!string.IsNullOrEmpty(storyId))
                     Debug.LogWarning("MiniGameScreen: final story not found: " + storyId);
+                // The end screen comes on its own after a while (the button also skips it)
+                if (EndsOutside)
+                    Invoke(nameof(EndOutro), endWithoutStoryDelay);
                 return;
             }
             // The game stays shown until the story is ready. When it ends, back to the poster with PLAY
@@ -403,8 +421,25 @@ namespace MiniGames
         void EndOutro()
         {
             if (step != Step.Outro) return;
+            CancelInvoke(nameof(EndOutro));
             StopCutscene();
+            if (EndsOutside) {
+                // Nothing shown over the game: the page covers it with its end screen until Replay
+                SetStep(Step.Ended);
+                OnEnded?.Invoke(miniGame.Won, lastScore);
+                return;
+            }
             ShowPoster();
+        }
+
+        // 5. EndsOutside only, after the final cutscene: plays again at once (without the poster or the intro).
+        // False: the game has not ended
+        public bool Replay()
+        {
+            if (step != Step.Ended) return false;
+            miniGame.Stop();
+            StartGame();
+            return true;
         }
 
         void StopCutscene()

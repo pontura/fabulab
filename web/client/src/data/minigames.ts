@@ -68,6 +68,23 @@ export function loadPublicMiniGames(): Promise<MiniGameMeta[]> {
   return loadAll().then((all) => all.filter((g) => g.isPublic).sort(byLikes))
 }
 
+// What to play after a minigame: public minigames, first the most liked ones of its mechanic (at most
+// sameMechanicMax, so others are always offered), then the most liked of the rest. played: the ids of the one just
+// played (the id asked, which can be a mechanic like runner, and the minigame that was opened for it); none of them
+// is recommended
+export function recommendMiniGames(played: string[], count = 4, sameMechanicMax = 3): Promise<MiniGameMeta[]> {
+  return loadAll().then((all) => {
+    const playedGame = all.find((g) => played.includes(g.id))
+    const mechanic = playedGame?.mechanic || played.find((id) => mechanicTags.some((t) => t.id === id)) || ''
+    const candidates = all.filter((g) => g.isPublic && !played.includes(g.id)).sort(byLikes)
+    const same = mechanic ? candidates.filter((g) => g.mechanic === mechanic).slice(0, sameMechanicMax) : []
+    const others = candidates.filter((g) => !same.includes(g) && g.mechanic !== mechanic)
+    // Without enough of other mechanics, more of the same one
+    const rest = candidates.filter((g) => !same.includes(g) && !others.includes(g))
+    return [...same, ...others, ...rest].slice(0, count)
+  })
+}
+
 // The mechanics (MiniGame.Id in Unity), as the tags the games are filtered by: each minigame has the tag of its
 // mechanic (MiniGameMeta.tags). A mechanic missing here still works, it only has no tag to filter by
 export const mechanicTags: Tag[] = [

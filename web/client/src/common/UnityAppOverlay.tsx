@@ -179,7 +179,9 @@ export function UnityAppOverlay({
       if (e.key === 'Escape') onClose()
     }
     if (pageCloses) {
-      closeButton.current?.focus()
+      // player: not the close button, Space would press it instead of reaching the game (the game gets the focus
+      // once it is ready)
+      if (!isPlayer) closeButton.current?.focus()
       // split: Escape also closes the lists of its fields, it would close the editor with them
       if (!isSplit) document.addEventListener('keydown', onKey)
     }
@@ -187,7 +189,12 @@ export function UnityAppOverlay({
       document.body.style.overflow = overflow
       document.removeEventListener('keydown', onKey)
     }
-  }, [open, pageCloses, isSplit, onClose])
+  }, [open, pageCloses, isSplit, isPlayer, onClose])
+
+  // player: once open, the keys go to the game (ex: Space for PLAY)
+  useEffect(() => {
+    if (isPlayer && status === 'ready') iframe.current?.focus()
+  }, [isPlayer, status, iframe])
 
   if (!open) return null
 

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { asset } from '../common/asset'
 import { UnityAppOverlay } from '../common/UnityAppOverlay'
 import { loadHiScore, type HiScoreResult } from '../data/minigameScores'
+import { recommendMiniGames, type MiniGameMeta } from '../data/minigames'
 import { auth } from '../firebase'
 import { WorkInfoPanel } from '../player/WorkInfoPanel'
+import { MiniGameEndScreen } from './MiniGameEndScreen'
 import { MiniGameRanking } from './MiniGameRanking'
 
 // The minigames are played in the Unity WebGL build of the editor (scene Editor: ?game= makes it play instead of
@@ -12,6 +14,9 @@ const MINIGAMES_URL = import.meta.env.VITE_MINIGAMES_URL || asset('editor/index.
 
 // Seconds the message of the last game stays under the best score
 const RESULT_SECONDS = 8
+
+// How many other minigames the end screen offers
+const RECOMMENDED_COUNT = 4
 
 const texts = {
   missing: 'Los juegos todavía no están publicados.',
@@ -38,12 +43,46 @@ export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
   const [result, setResult] = useState<HiScoreResult | null>(null)
   // Read the ranking again: the user beat their best score
   const [rankingVersion, setRankingVersion] = useState(0)
+  // The game ended (after its final story): the end screen is shown over it, until replay
+  const [ended, setEnded] = useState<{ won: boolean } | null>(null)
+  // What the end screen offers to play next. null: not known yet
+  const [recommended, setRecommended] = useState<MiniGameMeta[] | null>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
 
   useEffect(() => {
     setScoreGame(null)
     setBest(undefined)
     setResult(null)
+    setEnded(null)
+    setRecommended(null)
   }, [gameId])
+
+  // Read while the game is played, to be ready when it ends. Once the game opened: a mechanic opens its original,
+  // which is not recommended either
+  useEffect(() => {
+    if (!gameId || !scoreGame) return
+    let current = true
+    recommendMiniGames([gameId, scoreGame], RECOMMENDED_COUNT)
+      .then((games) => current && setRecommended(games))
+      .catch((e) => {
+        console.error('Could not load the minigames to recommend', e)
+        if (current) setRecommended([])
+      })
+    return () => {
+      current = false
+    }
+  }, [gameId, scoreGame])
+
+  const replay = useCallback(() => {
+    setEnded(null)
+    const iframe = frame.current
+    if (!iframe?.contentWindow) return
+    const origin = new URL(iframe.src, window.location.href).origin
+    // Unity receives it in WebMiniGamesCommands
+    iframe.contentWindow.postMessage({ source: 'fabulab-web', action: 'editor', command: { type: 'replay' } }, origin)
+    // The keys play the game again
+    iframe.focus()
+  }, [])
 
   useEffect(() => {
     const user = auth.currentUser
@@ -79,6 +118,8 @@ export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
       setResult(r)
       // Unity tells it once the new best score is saved
       if (r.improved) setRankingVersion((v) => v + 1)
+    } else if (event === 'ended') {
+      setEnded({ won: (payload as { won?: boolean } | null)?.won === true })
     }
   }, [])
 
@@ -92,10 +133,20 @@ export function MiniGamesOverlay({ gameId, onClose, onPlay }: Props) {
       onMessage={onMessage}
       layout="player"
       allowGuests
+      frameRef={frame}
       info={
         gameId && (
           <>
             <WorkInfoPanel kind="minigame" workId={gameId} onCloseForEditor={onClose} onPlay={onPlay} />
+            {ended && (
+              <MiniGameEndScreen
+                won={ended.won}
+                // Without a way to open another one, only the replay
+                games={onPlay ? recommended : []}
+                onPlay={(id) => onPlay?.(id)}
+                onReplay={replay}
+              />
+            )}
             {scoreGame && <MiniGameRanking gameId={scoreGame} best={best} result={result} version={rankingVersion} />}
           </>
         )

@@ -895,6 +895,148 @@ button.story-thumb:focus-visible {
   outline-offset: 2px;
 }
 
+/* ---------- End screen of a minigame (MiniGameEndScreen): over the square of the game ---------- */
+
+.minigame-end {
+  /* Sizes relative to the square of the game, so it looks the same on a phone and on a big screen */
+  --unit: calc(var(--player-size) / 100);
+  z-index: 1;
+  /* Everything centered in the square: the title, one row of small games and the replay button */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--unit) * 5);
+  padding: calc(var(--unit) * 6);
+  box-sizing: border-box;
+  background: rgba(20, 20, 30, 0.6);
+  backdrop-filter: blur(6px);
+  animation: minigame-end-in 0.3s ease-out;
+}
+
+@keyframes minigame-end-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.minigame-end-title {
+  margin: 0;
+  text-align: center;
+  font-size: max(18px, calc(var(--unit) * 4.5));
+  color: #ffffff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.minigame-end-games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: calc(var(--unit) * 2.5);
+  width: 100%;
+  max-width: calc(var(--unit) * 76);
+}
+
+/* Narrow screens (phones): two by two, else they would be too small */
+@media (max-width: 600px) {
+  .minigame-end-games {
+    grid-template-columns: repeat(2, 1fr);
+    max-width: calc(var(--unit) * 56);
+  }
+}
+
+.minigame-end-game {
+  width: 100%;
+  display: grid;
+  position: relative;
+  padding: 0;
+  border: none;
+  border-radius: max(10px, calc(var(--unit) * 3));
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  font: inherit;
+  color: var(--title);
+  transition: transform 0.15s ease;
+}
+
+.minigame-end-game:hover {
+  transform: scale(1.04);
+}
+
+.minigame-end-game:focus-visible {
+  outline: 4px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.minigame-end-thumb {
+  height: auto;
+  aspect-ratio: 1;
+  background: var(--placeholder);
+}
+
+.minigame-end-name {
+  padding: calc(var(--unit) * 1) calc(var(--unit) * 1.5);
+  font-weight: 700;
+  font-size: max(12px, calc(var(--unit) * 2.2));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.minigame-end-likes {
+  position: absolute;
+  top: calc(var(--unit) * 1);
+  right: calc(var(--unit) * 1);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--heart);
+  font-weight: 700;
+  font-size: max(11px, calc(var(--unit) * 1.8));
+}
+
+.minigame-end-replay {
+  width: 100%;
+  max-width: calc(var(--unit) * 76);
+  padding: calc(var(--unit) * 3) calc(var(--unit) * 4);
+  border: none;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font: inherit;
+  font-weight: 800;
+  font-size: max(18px, calc(var(--unit) * 4.5));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  animation: minigame-end-pulse 1.6s ease-in-out 0.6s infinite;
+}
+
+.minigame-end-replay:hover {
+  background: var(--primary-hover);
+}
+
+.minigame-end-replay:focus-visible {
+  outline: 4px solid #ffffff;
+  outline-offset: 3px;
+}
+
+@keyframes minigame-end-pulse {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minigame-end,
+  .minigame-end-replay {
+    animation: none;
+  }
+}
+
 /* ---------- Best score and ranking of the minigame being played (MiniGameRanking) ---------- */
 
 /* Over the game, under the close button, folded by default (windows without room next to the player) */
