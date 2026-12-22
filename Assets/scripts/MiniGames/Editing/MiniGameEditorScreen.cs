@@ -434,6 +434,7 @@ namespace MiniGames.Editing
         void CreateSettings() {
             levelDurationSetting = AddNumberSetting("Duración del nivel (segundos, 0 = infinito)",
                 () => config.levelDuration, v => config.levelDuration = Mathf.Max(0, v), affectsPreview: true);
+            levelDurationSetting.isUsed = () => Game == null || Game.UsesLevelDuration;
             AddNumberSetting("Escala del personaje principal (1 = normal)",
                 () => config.playerScale, v => { if (v > 0) config.playerScale = v; }, affectsPreview: true);
             AddNumberSetting("Escala de los personajes (1 = normal)",
@@ -458,6 +459,51 @@ namespace MiniGames.Editing
                 () => config.uiFontColor, v => config.uiFontColor = v);
             AddFontSetting("Fuente de la UI", () => config.uiFont, v => config.uiFont = v);
             AddBackgroundLightSetting("Luz del fondo", () => config.backgroundLight, v => config.backgroundLight = v);
+            foreach (MiniGameEffect effect in MiniGameEffects.All)
+                AddEffectSetting(effect);
+        }
+
+        static string EffectTitle(MiniGameEffect effect) => effect switch {
+            MiniGameEffect.Grab => "Partículas al agarrar un premio",
+            MiniGameEffect.Explosion => "Partículas de las explosiones",
+            MiniGameEffect.Destroy => "Partículas al perder",
+            MiniGameEffect.TileWin => "Partículas al acertar",
+            _ => "Partículas al chocar"
+        };
+
+        // The prefab of a particle effect (MiniGameEffects variants), saved by its name. The first option is the
+        // default one (saved empty). Shown only for the effects the mechanic plays. Picking one shows it at once in
+        // the middle of the preview, without restarting it
+        void AddEffectSetting(MiniGameEffect effect) {
+            GameObject[] variants = Stage != null ? Stage.Effects.Variants(effect) : new GameObject[0];
+            List<string> values = new List<string> { "" };
+            List<string> labels = new List<string> { "Por defecto" };
+            foreach (GameObject variant in variants) {
+                if (variant == null || values.Contains(variant.name)) continue;
+                values.Add(variant.name);
+                labels.Add(EffectLabel(variant.name));
+            }
+            AddChoiceSetting(EffectTitle(effect), OptionsOf(values, labels), () => config.GetEffect(effect), value => {
+                config.SetEffect(effect, value);
+                ShowEffect(effect);
+            }, affectsPreview: false).isUsed = () =>
+                values.Count > 1 && (Game == null || Array.IndexOf(Game.UsedEffects, effect) >= 0);
+        }
+
+        // "crashFX_3": "Opción 3"
+        static string EffectLabel(string prefabName) {
+            int underscore = prefabName.LastIndexOf('_');
+            return underscore >= 0 && int.TryParse(prefabName.Substring(underscore + 1), out int number)
+                ? "Opción " + number : prefabName;
+        }
+
+        // The effect as just picked, in the middle of the preview
+        void ShowEffect(MiniGameEffect effect) {
+            if (Stage == null || Stage.Cam == null || Stage.Content == null) return;
+            Stage.Effects.SetChoices(config.GetEffect);
+            Vector3 center = Stage.Cam.transform.position;
+            center.z = Stage.Content.position.z;
+            Stage.PlayEffect(effect, center);
         }
 
         // The light over the background, like the one of the stories (the palettes of BackgroundLighting): darker,

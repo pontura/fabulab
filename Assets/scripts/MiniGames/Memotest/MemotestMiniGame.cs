@@ -147,6 +147,8 @@ namespace MiniGames.Memotest
             if (d.mismatchDelay <= 0) d.mismatchDelay = defaults.mismatchDelay;
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.TileWin, MiniGameEffect.Explosion };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             MemotestDesign d = Design(config);
@@ -458,7 +460,7 @@ namespace MiniGames.Memotest
             SpriteRenderer sr = new GameObject(name).AddComponent<SpriteRenderer>();
             sr.transform.SetParent(parent, false);
             sr.transform.localScale = new Vector3(size.x, size.y, 1);
-            sr.sprite = MiniGameStage.WhiteSprite;
+            sr.sprite = stage.ContainerSprite;
             sr.color = color;
             sr.sortingOrder = order;
             return sr;
@@ -578,7 +580,7 @@ namespace MiniGames.Memotest
                 c.pulse = 1;
                 if (c.character != null && !string.IsNullOrEmpty(matchedAnim))
                     PlayAnim(c.character, matchedAnim);
-                stage.PlayEffect(MiniGameEffect.Grab, c.root.position, c.size.y);
+                stage.PlayEffect(MiniGameEffect.TileWin, c.root.position, c.size.y);
             }
             AddPoints(a.pairPoints, (a.root.position + b.root.position) * 0.5f);
         }
@@ -624,7 +626,7 @@ namespace MiniGames.Memotest
                 Card c = cards[Random.Range(0, cards.Count)];
                 Vector3 local = new Vector3(c.center.x + Random.Range(-0.5f, 0.5f) * c.size.x,
                     c.center.y + Random.Range(-0.5f, 0.5f) * c.size.y, 0);
-                stage.PlayEffect(Random.value < 0.5f ? MiniGameEffect.Explosion : MiniGameEffect.Grab,
+                stage.PlayEffect(Random.value < 0.5f ? MiniGameEffect.Explosion : MiniGameEffect.TileWin,
                     stage.Content.TransformPoint(local), c.size.y);
             }
             float waveTime = (cards.Count - 1) * rewardStagger;

@@ -191,6 +191,59 @@ namespace MiniGames
         public SimonDesign Clone() => (SimonDesign)MemberwiseClone();
     }
 
+    // The game design of the tower game (TowerMiniGame): MiniGameConfig.tower. A model tower is shown and it has to be
+    // copied piece by piece, picking each one among the ones a machine offers (left / right, or left / center / right).
+    // The pieces are the obstacles of the config (characters or objects). 0 (or empty): the default of the game
+    [Serializable]
+    public class TowerDesign
+    {
+        // Options the machine offers each time: 2 or 3
+        public int choices;
+        // Pieces of the first tower (each next one has one more, up to TowerMiniGame.MaxPieces)
+        public int pieces;
+        // Mistakes before the game is over
+        public int lives;
+        // Memory mode: the model is shown memorySeconds at the start of each tower, then covered
+        public bool memory;
+        public float memorySeconds;
+        // What the characters do when they are stacked (clip of CharacterAnimsManager.all). Empty: a jump
+        public string stackAnim;
+
+        public TowerDesign Clone() => (TowerDesign)MemberwiseClone();
+    }
+
+    // The game design of the balance tower (BalanceMiniGame): MiniGameConfig.balance. Items come one by one over a base
+    // (sliding from side to side, or hanging from a swinging crane) and are dropped to make a tower with physics. An
+    // item that falls under the level of the base takes a life. The items are the obstacles of the config (characters
+    // or objects). 0 (or empty): the default of the game
+    [Serializable]
+    public class BalanceDesign
+    {
+        // BalanceMovement: slide, crane. Empty: slide
+        public string movement;
+        // Height of the tower that wins, in items (one item tall each). Negative: endless (0 is the default)
+        public int targetHeight;
+        public int lives;
+        // Speed of the items before they are dropped (1: normal)
+        public float speed;
+        // Percent the speed grows with each item that stays. Negative: it doesn't grow (0 is the default)
+        public float acceleration;
+        // Width of the base, in local units of the stage
+        public float baseWidth;
+        // DemolitionGravity: moon, normal, heavy. Empty: normal
+        public string gravity;
+        // DemolitionBounce of the items: low, medium, high. Empty: low
+        public string bounce;
+        // Without the dotted line that shows where the item falls
+        public bool hideGuide;
+        // What the characters do when they land on the tower, and when they fall off it (clips of
+        // CharacterAnimsManager.all). Empty: idle
+        public string landAnim;
+        public string fallAnim;
+
+        public BalanceDesign Clone() => (BalanceDesign)MemberwiseClone();
+    }
+
     // The game design of the jigsaw (PuzzleMiniGame): MiniGameConfig.puzzle. The picture is the background of the
     // config with the figure on it, cut in pieces that are swapped until it is right. 0: the default of the game
     [Serializable]
@@ -286,12 +339,12 @@ namespace MiniGames
 
     // The game design of the demolition game (DemolitionMiniGame): MiniGameConfig.demolition. The main figure (a
     // character or an object) is thrown with a slingshot at a construction made of the obstacles of the config (the
-    // blocks), built on its own from seed, with the targets (characters) on it: they have to be knocked down before
+    // blocks), built on its own from seed, with the targets (characters or objects) on it: they have to be knocked down before
     // the shots are over. 0 (or empty): the default of the game
     [Serializable]
     public class DemolitionDesign
     {
-        // The characters to knock down: the construction has targetCount of them, taking these in turns
+        // The characters or objects to knock down: the construction has targetCount of them, taking these in turns
         public List<MiniGameObstacle> targets = new List<MiniGameObstacle>();
         public int targetCount;
         // The construction: the same seed always builds the same one (another number, another construction)
@@ -370,6 +423,8 @@ namespace MiniGames
         public PeekabooDesign peekaboo;
         public FlyerDesign flyer;
         public DemolitionDesign demolition;
+        public TowerDesign tower;
+        public BalanceDesign balance;
 
         // The characters and objects of the designs of the mechanics (besides the obstacles)
         IEnumerable<MiniGameObstacle> DesignFigures() {
@@ -420,6 +475,32 @@ namespace MiniGames
         // Light over the background, like the one of the stories (MiniGameBackgroundLight): "<palette>:<step>" of
         // BackgroundLighting (ex: "default:1"). Empty: none
         public string backgroundLight;
+        // The particle effects (MiniGameEffects): the name of the prefab picked for each one (ex: "crashFX_3"). Empty:
+        // the default one
+        public string crashEffect;
+        public string grabEffect;
+        public string explosionEffect;
+        public string destroyEffect;
+        public string tileWinEffect;
+
+        public string GetEffect(MiniGameEffect effect) => effect switch {
+            MiniGameEffect.Grab => grabEffect,
+            MiniGameEffect.Explosion => explosionEffect,
+            MiniGameEffect.Destroy => destroyEffect,
+            MiniGameEffect.TileWin => tileWinEffect,
+            _ => crashEffect
+        };
+
+        public void SetEffect(MiniGameEffect effect, string prefabName) {
+            switch (effect) {
+                case MiniGameEffect.Grab: grabEffect = prefabName; break;
+                case MiniGameEffect.Explosion: explosionEffect = prefabName; break;
+                case MiniGameEffect.Destroy: destroyEffect = prefabName; break;
+                case MiniGameEffect.TileWin: tileWinEffect = prefabName; break;
+                default: crashEffect = prefabName; break;
+            }
+        }
+
         // Expressions of the main character (clips of CharacterAnimsManager.emojis) when it does something right / wrong.
         // Empty: the default one (MiniGame.DefaultHappy / DefaultSad). MiniGame.NoEmotion: none
         public string happyEmotion;
@@ -509,6 +590,8 @@ namespace MiniGames
             copy.peekaboo = peekaboo?.Clone();
             copy.flyer = flyer?.Clone();
             copy.demolition = demolition?.Clone();
+            copy.tower = tower?.Clone();
+            copy.balance = balance?.Clone();
             return copy;
         }
 
@@ -529,7 +612,7 @@ namespace MiniGames
             }
             if (demolition != null) {
                 demolition.targets ??= new List<MiniGameObstacle>();
-                demolition.targets.RemoveAll(o => o == null || string.IsNullOrEmpty(o.characterId));
+                demolition.targets.RemoveAll(o => o == null || (string.IsNullOrEmpty(o.characterId) && string.IsNullOrEmpty(o.objectId)));
             }
             if (puzzle?.figure != null && string.IsNullOrEmpty(puzzle.figure.characterId) && string.IsNullOrEmpty(puzzle.figure.objectId))
                 puzzle.figure = null;

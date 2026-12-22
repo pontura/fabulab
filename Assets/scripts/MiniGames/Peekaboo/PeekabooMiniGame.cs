@@ -133,6 +133,8 @@ namespace MiniGames.Peekaboo
             if (d.difficultyTime <= 0) d.difficultyTime = defaults.difficultyTime;
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.Crash, MiniGameEffect.Grab };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             PeekabooDesign d = Design(config);

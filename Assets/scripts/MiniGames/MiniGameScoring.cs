@@ -51,6 +51,24 @@ namespace MiniGames
         // Each grabbable the thrown figure touches in the sky (demolition): there are many
         public const int SkyGrabbable = 20;
 
+        // A piece stacked right (tower): the faster after the options appeared, the more points. At once =
+        // TowerPieceMax, after TowerPieceSlowSeconds or more = TowerPieceMin. Times the multiplier of the streak
+        // (StreakMultiplier)
+        public const int TowerPieceMax = 30;
+        public const int TowerPieceMin = 5;
+        public const float TowerPieceSlowSeconds = 3;
+        // Streak (tower, balance tower): every StreakStep right ones in a row, the points multiply one more (x2, x3...),
+        // up to StreakMax. A mistake starts it again
+        public const int StreakStep = 3;
+        public const int StreakMax = 4;
+        // A tower completed: per piece of it
+        public const int TowerDonePerPiece = 20;
+        // Balance tower: each item that stays on the tower (times StreakMultiplier); a perfect drop (centered on the
+        // one under it) adds BalancePerfect; each level of height reached (one item tall) adds BalancePerLevel
+        public const int BalanceItem = 20;
+        public const int BalancePerfect = 30;
+        public const int BalancePerLevel = 15;
+
         public static int PairFound(float seconds, int mistakes)
         {
             float total = seconds + mistakes * MistakeSeconds;
@@ -61,6 +79,17 @@ namespace MiniGames
         public static int SequenceTap(float seconds) =>
             UnityEngine.Mathf.RoundToInt(UnityEngine.Mathf.Lerp(SequenceTapMax, SequenceTapMin,
                 UnityEngine.Mathf.Clamp01(seconds / SequenceTapSlowSeconds)));
+
+        // seconds: since the options appeared. streak: right pieces in a row before this one
+        public static int TowerPiece(float seconds, int streak) =>
+            UnityEngine.Mathf.RoundToInt(UnityEngine.Mathf.Lerp(TowerPieceMax, TowerPieceMin,
+                UnityEngine.Mathf.Clamp01(seconds / TowerPieceSlowSeconds))) * StreakMultiplier(streak);
+
+        // streak: right ones in a row before this one
+        public static int StreakMultiplier(int streak) =>
+            UnityEngine.Mathf.Min(StreakMax, 1 + UnityEngine.Mathf.Max(0, streak) / StreakStep);
+
+        public static int BalanceItemPoints(int streak) => BalanceItem * StreakMultiplier(streak);
 
         // elapsed01: the part of the time out that had passed when it was touched (0..1)
         public static int Peeked(float elapsed01) =>

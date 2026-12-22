@@ -232,6 +232,8 @@ namespace MiniGames.Runner
                 ? ClampPowerUpDuration(design.powerUpDuration) : defaultPowerUpDuration;
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.Grab, MiniGameEffect.Destroy };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             KeepDefaults();

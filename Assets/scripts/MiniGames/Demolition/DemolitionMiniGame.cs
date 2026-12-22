@@ -28,7 +28,7 @@ namespace MiniGames.Demolition
 
     // Demolition: the main figure (a character or an object) is thrown with a slingshot (dragging back and releasing)
     // at a construction made of the blocks (the obstacles of the config), built on its own from a seed, with the
-    // targets (characters) on it and inside it. Everything has physics (gravity, bounces): a target is knocked down by
+    // targets (characters or objects) on it and inside it. Everything has physics (gravity, bounces): a target is knocked down by
     // a hard hit, by falling over or by leaving the view. All of them down: won (and points for each shot left). No
     // shots left: lost. The blocks are boxes (they stack well); the thrown object has the shape of its pieces
     public class DemolitionMiniGame : MiniGame
@@ -39,7 +39,7 @@ namespace MiniGames.Demolition
         [Header("What it shows (a config replaces them)")]
         [Tooltip("The blocks of the construction: objects. Empty: planks and bricks drawn by the game")]
         [SerializeField] List<MiniGameObstacle> blocks = new List<MiniGameObstacle>();
-        [Tooltip("The characters to knock down. Empty: squares drawn by the game")]
+        [Tooltip("The characters or objects to knock down. Empty: squares drawn by the game")]
         [SerializeField] List<MiniGameObstacle> targets = new List<MiniGameObstacle>();
         [Tooltip("Minigame editor: slots of targets and of blocks")]
         [SerializeField] int editorSlots = 4;
@@ -49,7 +49,7 @@ namespace MiniGames.Demolition
         [SerializeField] string grabbableObjectId;
 
         [Header("Game design (defaults: a config with 0 uses these)")]
-        [Tooltip("Characters in the construction (the targets in turns)")]
+        [Tooltip("Targets in the construction (the targets in turns)")]
         [SerializeField] int targetCount = 3;
         [Tooltip("The same number always builds the same construction")]
         [SerializeField] int seed = 1;
@@ -97,7 +97,8 @@ namespace MiniGames.Demolition
         [SerializeField] float skyLowest = 2.6f;
         [Tooltip("The longest side of a block (times the scale of the object)")]
         [SerializeField] float blockLength = 1.5f;
-        [Tooltip("Height of the targets (times the scale of the characters)")]
+        [Tooltip("Height of the targets (times the scale of the characters; an object fits in a square of this side, " +
+                 "times its scale)")]
         [SerializeField] float targetHeight = 1.2f;
         [Tooltip("Size of the thrown figure (times the scale of the main one)")]
         [SerializeField] float projectileSize = 0.8f;
@@ -202,9 +203,11 @@ namespace MiniGames.Demolition
             DemolitionDesign d = Design(config);
             for (int i = 0; i < editorSlots; i++) {
                 int index = i;
-                parts.Character("Para derribar " + (i + 1),
-                    () => index < d.targets.Count ? d.targets[index].characterId : null,
-                    id => SetFigure(d.targets, index, id, false), clearable: true);
+                parts.Figure("Para derribar " + (i + 1),
+                    () => index >= d.targets.Count ? null
+                        : d.targets[index].IsObject ? d.targets[index].objectId : d.targets[index].characterId,
+                    () => index < d.targets.Count && d.targets[index].IsObject,
+                    (id, isObject) => SetFigure(d.targets, index, id, isObject), clearable: true);
             }
             DescribeObjects(parts, "Bloque", config.obstacles, editorSlots);
             parts.Object("Objeto Fijo", () => d.fixedObjectId, id => d.fixedObjectId = id);
@@ -226,13 +229,15 @@ namespace MiniGames.Demolition
             d.skyGrabbables = ClampSkyGrabbables(d.skyGrabbables <= 0 ? defaults.skyGrabbables : d.skyGrabbables);
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.Grab, MiniGameEffect.Explosion };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             DemolitionDesign d = Design(config);
             settings.Number("Número de construcción (cambialo para armar otra)", () => d.seed,
                 v => d.seed = Mathf.Max(1, Mathf.RoundToInt(Mathf.Abs(v))));
             settings.Range("Tiros", 1, 10, 1, () => d.shots, v => d.shots = ClampShots(Mathf.RoundToInt(v)));
-            settings.Range("Personajes para derribar", 1, 6, 1, () => d.targetCount,
+            settings.Range("Cantidad para derribar", 1, 6, 1, () => d.targetCount,
                 v => d.targetCount = ClampTargets(Mathf.RoundToInt(v)));
             settings.Range("Tamaño del objeto fijo", 0.5f, 4, 0.1f, () => d.fixedScale > 0 ? d.fixedScale : fixedScale,
                 v => d.fixedScale = ClampFixedScale(v));
@@ -271,7 +276,6 @@ namespace MiniGames.Demolition
             skyGrabbables = ClampSkyGrabbables(d.skyGrabbables > 0 ? d.skyGrabbables : defaults.skyGrabbables);
             grabbableObjectId = config.grabbableObjectId;
             targets = CopyFigures(d.targets);
-            targets.RemoveAll(o => o.IsObject);
             blocks = CopyFigures(config.obstacles);
             RemoveCharacters(blocks);
             background.BackgroundId = config.backgroundId;
@@ -657,7 +661,7 @@ namespace MiniGames.Demolition
                 int count = 0;
                 foreach (MiniGameFigure f in all) {
                     f.Fit(BoxOf(f), 1);
-                    count += DrawnPieces(f);
+                    count += MiniGamePhysics.DrawnPieces(f);
                 }
                 stable = count > 0 && count == lastCount ? stable + Time.deltaTime : 0;
                 lastCount = count;
@@ -667,7 +671,7 @@ namespace MiniGames.Demolition
             }
 
             // The pieces of the figures have physics of the editor: off (the game adds its own)
-            foreach (MiniGameFigure f in all) TurnOffOwnPhysics(f);
+            foreach (MiniGameFigure f in all) MiniGamePhysics.TurnOffOwnPhysics(f);
             foreach (List<Block> ofType in pool)
                 foreach (Block b in ofType) b.size = SizeOf(b.figure, BoxOf(b.figure));
             foreach (Target t in targetList) t.size = SizeOf(t.figure, BoxOf(t.figure));
@@ -705,7 +709,10 @@ namespace MiniGames.Demolition
         Vector2 BoxOf(MiniGameFigure f)
         {
             if (f == projectile) return Vector2.one * projectileSize * playerScale;
-            if (targetList.Exists(t => t.figure == f)) return new Vector2(targetHeight * 2, targetHeight) * charactersScale;
+            // A character: as tall as targetHeight. An object: in a square of that side, with its own scale
+            if (targetList.Exists(t => t.figure == f))
+                return f.isObject ? Vector2.one * targetHeight * f.configScale
+                    : new Vector2(targetHeight * 2, targetHeight) * charactersScale;
             if (f == fixedFigure) return Vector2.one * blockLength * ClampFixedScale(fixedScale) * f.configScale;
             if (skyFigures.Contains(f)) return Vector2.one * skyGrabbableSize * f.configScale;
             return Vector2.one * blockLength * f.configScale;
@@ -724,7 +731,7 @@ namespace MiniGames.Demolition
             DemolitionBody body = MakeBody(fixedFigure, center, 0, "Fixed");
             body.Body.bodyType = RigidbodyType2D.Static;
             Collider2D shape = fixedFigure.character == null && fixedFigure.key != "square"
-                ? PieceShapes(fixedFigure, body.gameObject) : null;
+                ? MiniGamePhysics.PieceShapes(fixedFigure, body.gameObject) : null;
             if (shape == null) {
                 BoxCollider2D box = body.gameObject.AddComponent<BoxCollider2D>();
                 box.size = size;
@@ -817,29 +824,8 @@ namespace MiniGames.Demolition
             }
         }
 
-        static int DrawnPieces(MiniGameFigure f)
-        {
-            int count = 0;
-            foreach (SpriteRenderer sr in BottomPivot.GetRenderers(f.content, f.isObject && f.character == null && f.key != "square"))
-                if (sr != null && sr.enabled && sr.sprite != null) count++;
-            return count;
-        }
-
-        static void TurnOffOwnPhysics(MiniGameFigure f)
-        {
-            foreach (Rigidbody2D rb in f.content.GetComponentsInChildren<Rigidbody2D>(true))
-                rb.simulated = false;
-            foreach (Collider2D c in f.content.GetComponentsInChildren<Collider2D>(true))
-                c.enabled = false;
-        }
-
         // What it draws, in local units of the stage (not turned). fallback: nothing drawn
-        Vector2 SizeOf(MiniGameFigure f, Vector2 fallback)
-        {
-            if (!CenterPivot.GetBounds(f.Renderers, out Bounds b)) return fallback;
-            float s = Mathf.Max(0.0001f, Mathf.Abs(stage.Content.lossyScale.x));
-            return new Vector2(Mathf.Max(0.1f, b.size.x / s), Mathf.Max(0.1f, b.size.y / s));
-        }
+        Vector2 SizeOf(MiniGameFigure f, Vector2 fallback) => MiniGamePhysics.SizeOf(stage, f, fallback);
 
         // Towers from left to right, each one floor over floor: an arch (two equal pillars and a slab, with room for a
         // target inside) or a lying block. The spots: the top of each tower, inside the arches, the ground between them
@@ -1023,7 +1009,10 @@ namespace MiniGames.Demolition
             }
         }
 
-        Vector2 TargetCollider(Target t) => new Vector2(Mathf.Max(0.3f, t.size.x * 0.55f), t.size.y * 0.92f);
+        // A character: its body, narrower than what it draws (the arms). An object: almost all of it
+        Vector2 TargetCollider(Target t) => t.figure.isObject
+            ? new Vector2(Mathf.Max(0.3f, t.size.x * 0.92f), Mathf.Max(0.3f, t.size.y * 0.92f))
+            : new Vector2(Mathf.Max(0.3f, t.size.x * 0.55f), t.size.y * 0.92f);
 
         static float MinX(List<Placement> plan)
         {
@@ -1063,7 +1052,7 @@ namespace MiniGames.Demolition
             Rigidbody2D rb = projectileBody.Body;
             rb.sleepMode = RigidbodySleepMode2D.StartAwake;
             rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
-            Collider2D shape = projectile.character == null ? PieceShapes(projectile, projectileBody.gameObject) : null;
+            Collider2D shape = projectile.character == null ? MiniGamePhysics.PieceShapes(projectile, projectileBody.gameObject) : null;
             if (shape == null) {
                 Vector2 size = SizeOf(projectile, BoxOf(projectile));
                 CircleCollider2D circle = projectileBody.gameObject.AddComponent<CircleCollider2D>();
@@ -1077,49 +1066,6 @@ namespace MiniGames.Demolition
             projectileRadius = Mathf.Max(drawn.x, drawn.y) * 0.45f;
             grabRadius = Mathf.Max(drawn.x, drawn.y) * 0.5f + Mathf.Max(0, grabMargin);
             if (projectile.character != null) projectile.SetSortingOrder(sortingOrder + 30);
-        }
-
-        // One path per piece: its physics shape (Generate Physics Shape of its sprite) or its box
-        static PolygonCollider2D PieceShapes(MiniGameFigure f, GameObject go)
-        {
-            List<Vector2[]> paths = new List<Vector2[]>();
-            List<Vector2> points = new List<Vector2>();
-            const int MaxPaths = 32;
-            foreach (SpriteRenderer sr in f.Renderers ?? new SpriteRenderer[0]) {
-                if (sr == null || !sr.enabled || sr.sprite == null || paths.Count >= MaxPaths) continue;
-                Sprite sprite = sr.sprite;
-                int shapes = sprite.GetPhysicsShapeCount();
-                if (shapes > 0) {
-                    for (int i = 0; i < shapes && paths.Count < MaxPaths; i++) {
-                        points.Clear();
-                        sprite.GetPhysicsShape(i, points);
-                        if (points.Count >= 3) paths.Add(ToBody(points, sr, go.transform));
-                    }
-                } else {
-                    Bounds b = sprite.bounds;
-                    points.Clear();
-                    points.Add(new Vector2(b.min.x, b.min.y));
-                    points.Add(new Vector2(b.min.x, b.max.y));
-                    points.Add(new Vector2(b.max.x, b.max.y));
-                    points.Add(new Vector2(b.max.x, b.min.y));
-                    paths.Add(ToBody(points, sr, go.transform));
-                }
-            }
-            if (paths.Count == 0) return null;
-            PolygonCollider2D poly = go.AddComponent<PolygonCollider2D>();
-            poly.pathCount = paths.Count;
-            for (int i = 0; i < paths.Count; i++) poly.SetPath(i, paths[i]);
-            return poly;
-        }
-
-        static Vector2[] ToBody(List<Vector2> points, SpriteRenderer sr, Transform body)
-        {
-            Vector2[] result = new Vector2[points.Count];
-            for (int i = 0; i < points.Count; i++) {
-                Vector3 p = new Vector3(sr.flipX ? -points[i].x : points[i].x, sr.flipY ? -points[i].y : points[i].y, 0);
-                result[i] = body.InverseTransformPoint(sr.transform.TransformPoint(p));
-            }
-            return result;
         }
 
         // --- Shots ---

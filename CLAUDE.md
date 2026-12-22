@@ -41,7 +41,7 @@ its last successful run, and blocks the turn while there are errors.
 
 ## Minigames
 - One build holds every mechanic. `MiniGameScreen` picks the `MiniGame` by `config.mechanic` (= `MiniGame.Id`, the class name without "MiniGame", in lowercase). A new mechanic also has to be added to `otherGames` in `Editor.unity`, which the user does in Unity.
-- The shared fields live in `MiniGameConfig` (`MiniGames/Data/MiniGameData.cs`). Each mechanic has its own design object (`runner`, `shooter`, `memotest`, `falling`, `simon`, `puzzle`, `peekaboo`, `flyer`, `demolition`).
+- The shared fields live in `MiniGameConfig` (`MiniGames/Data/MiniGameData.cs`). Each mechanic has its own design object (`runner`, `shooter`, `memotest`, `falling`, `simon`, `puzzle`, `peekaboo`, `flyer`, `demolition`, `tower`, `balance`).
 - The editor parts and settings come from `DescribeParts` and `DescribeSettings`.
 - Each mechanic implements `FillDefaults`, `Apply` and `GetConfig` (through `ConfigKeeping`).
 - `config.obstacles` is the shared list of figures. Any figure list inside a design object must also be added to `DesignFigures()`, `Clone()` and `Normalize()`.

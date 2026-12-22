@@ -97,6 +97,8 @@ export const mechanicTags: Tag[] = [
   { id: 'memotest', name: 'Memoria' },
   { id: 'simon', name: 'Secuencias' },
   { id: 'puzzle', name: 'Rompecabezas' },
+  { id: 'tower', name: 'Torres' },
+  { id: 'balance', name: 'Equilibrio' },
 ]
 
 // One minigame by its id (null: there is none, ex: the id of a mechanic like runner)

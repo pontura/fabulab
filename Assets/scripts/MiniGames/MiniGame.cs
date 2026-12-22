@@ -75,6 +75,17 @@ namespace MiniGames
                  "(ex: \"default:1\"). Empty: none")]
         [SerializeField] string backgroundLight;
 
+        // The prefab picked for each particle effect (MiniGameConfig.GetEffect), by the name of the prefab. Missing:
+        // the default one of the stage
+        readonly Dictionary<MiniGameEffect, string> effects = new Dictionary<MiniGameEffect, string>();
+
+        // The particle effects this game plays (the editor only offers to pick these)
+        public virtual MiniGameEffect[] UsedEffects => new[] {
+            MiniGameEffect.Crash, MiniGameEffect.Grab, MiniGameEffect.Explosion, MiniGameEffect.Destroy
+        };
+
+        string EffectOf(MiniGameEffect effect) => effects.TryGetValue(effect, out string name) ? name : null;
+
         [Header("Expressions of the main character, when it is a character (clips of CharacterAnimsManager.emojis)")]
         [Tooltip("When it does something right. Empty: " + DefaultHappy + ". " + NoEmotion + ": none")]
         [SerializeField] string happyEmotion;
@@ -165,9 +176,15 @@ namespace MiniGames
             happyEmotion = config.happyEmotion;
             sadEmotion = config.sadEmotion;
             backgroundLight = config.backgroundLight;
+            effects.Clear();
+            foreach (MiniGameEffect e in MiniGameEffects.All)
+                if (!string.IsNullOrEmpty(config.GetEffect(e))) effects[e] = config.GetEffect(e);
             works = config.works;
             // The preview of the editor shows the change right away
-            if (stage != null) stage.SetBackgroundLight(backgroundLight);
+            if (stage != null) {
+                stage.SetBackgroundLight(backgroundLight);
+                stage.Effects.SetChoices(EffectOf);
+            }
         }
 
         // Sets the values the config does not have (saved before they existed) to the defaults of this game, so the
@@ -271,6 +288,9 @@ namespace MiniGames
 
         // The settings of the animations of the characters (the editor hides them when the mechanic has none)
         public virtual bool UsesCharacterAnims => true;
+
+        // The setting of the length of the level (the editor hides it when the game ends in another way)
+        public virtual bool UsesLevelDuration => true;
         // Of them, the default one of the characters (charactersAnim)
         public virtual bool UsesDefaultAnim => UsesCharacterAnims;
         // Of them, the one of the main character when it crashes (playerHitAnim)
@@ -302,12 +322,14 @@ namespace MiniGames
             config.happyEmotion = b.happyEmotion;
             config.sadEmotion = b.sadEmotion;
             config.backgroundLight = b.backgroundLight;
+            foreach (MiniGameEffect e in MiniGameEffects.All)
+                config.SetEffect(e, b.GetEffect(e));
             return config;
         }
 
         MiniGameConfig BaseConfig()
         {
-            return new MiniGameConfig {
+            MiniGameConfig config = new MiniGameConfig {
                 mechanic = Id,
                 playerCharacterId = playerCharacterId,
                 playerObjectId = playerObjectId,
@@ -322,6 +344,9 @@ namespace MiniGames
                 sadEmotion = sadEmotion,
                 backgroundLight = backgroundLight
             };
+            foreach (MiniGameEffect e in MiniGameEffects.All)
+                config.SetEffect(e, EffectOf(e));
+            return config;
         }
 
         protected MiniGameStage stage;
@@ -344,6 +369,7 @@ namespace MiniGames
             // From now on the stage shows the copies of the minigame instead of the originals
             stage.SetWorks(works);
             stage.SetBackgroundLight(backgroundLight);
+            stage.Effects.SetChoices(EffectOf);
         }
 
         public abstract void Play();

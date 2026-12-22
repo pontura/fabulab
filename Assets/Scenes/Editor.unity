@@ -1515,34 +1515,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d4a69d4bb939f4bb0a1482a7885e7122, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  filename: prueba
-  baseFrate: 20
-  frameRate: 20
-  frameRateWebGL: 20
-  capture: 0
-  downscale: 1
-  captureTime: 4
-  quality: 5
-  qualityWebGL: 1
-  useBilinearScaling: 1
-  globalColorTable: 1
-  transparentColor:
-    rgba: 0
-  gifRes: {x: 0, y: 0}
-  gifResMobile: {x: 1024, y: 1024}
-  gifResWebGL: {x: 512, y: 512}
-  cameraToScreen: {fileID: 519420031}
-  res: 0
-  colorBuffer: {fileID: 0}
-  period: 0
-  T: 0
-  startTime: 0
-  capturing: 0
-  frameCount: 0
-  totalFrameCount: 0
-  totalFrames: 0
-  frameFactor: 0
-  rt: {fileID: 0}
 --- !u!95 &519420034
 Animator:
   serializedVersion: 7
@@ -3662,8 +3634,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9e81e41992cfe9e49859da8f6c94d477, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WebEditor.WebEditorController
-  defaultType: 4
-  defaultId: -P7EbTUPZKu2LasIm3NM
+  defaultType: 5
+  defaultId: tower
   fitViewCamera: 0
   viewMargin: 1.3
   viewRaise: 0
@@ -8806,17 +8778,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 1490289678}
     m_Modifications:
-    - target: {fileID: 520026567482243665, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
-      propertyPath: backgroundLighting
-      value: 
-      objectReference: {fileID: 11400000, guid: 4aa13357fa53633438ecbee7407cc3c6, type: 2}
+    - target: {fileID: 72996812146946302, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: officialName
+      value: balance
+      objectReference: {fileID: 0}
+    - target: {fileID: 602081425775881257, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+      propertyPath: officialName
+      value: tower
+      objectReference: {fileID: 0}
     - target: {fileID: 3505085011574695011, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
       propertyPath: m_Name
       value: MinigameStage
-      objectReference: {fileID: 0}
-    - target: {fileID: 3505085011574695011, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
-      propertyPath: m_IsActive
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8596913692984401503, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
       propertyPath: m_LocalPosition.x
@@ -8901,6 +8873,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0ebac68e2e81c6b47b85177cd133753e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MiniGames.MiniGameStage
+--- !u!114 &1459872168189192967 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 602081425775881257, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+  m_PrefabInstance: {fileID: 1459872168189192962}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b077f80db5ec8024281169306b1214df, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Tower.TowerMiniGame
 --- !u!1001 &1470281932041618756
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9099,11 +9082,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1793997364793593951, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 149.61908
+      value: 154.16885
       objectReference: {fileID: 0}
     - target: {fileID: 1793997364793593951, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 111.51909
+      value: 116.06886
       objectReference: {fileID: 0}
     - target: {fileID: 1793997364793593951, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -9147,7 +9130,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2601863006130213951, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0.81333333
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2820010086413117194, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_SizeDelta.x
@@ -9227,11 +9210,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3937853169925397662, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 101.51909
+      value: 106.06886
       objectReference: {fileID: 0}
     - target: {fileID: 3937853169925397662, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 55.759544
+      value: 58.03443
       objectReference: {fileID: 0}
     - target: {fileID: 3937853169925397662, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -9375,7 +9358,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7467961190112418328, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 149.61908
+      value: 154.16885
       objectReference: {fileID: 0}
     - target: {fileID: 7467961190112418328, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_SizeDelta.y
@@ -9383,7 +9366,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7467961190112418328, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 74.80954
+      value: 77.08443
       objectReference: {fileID: 0}
     - target: {fileID: 7467961190112418328, guid: 779681c670844c542926cfb3aa180848, type: 3}
       propertyPath: m_AnchoredPosition.y
@@ -9442,6 +9425,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 779681c670844c542926cfb3aa180848, type: 3}
+--- !u!114 &1531738678079282172 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 72996812146946302, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
+  m_PrefabInstance: {fileID: 1459872168189192962}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: adb6f93e28fa93e4aa454dd71e244359, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Balance.BalanceMiniGame
 --- !u!114 &1895951655179239680 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4334522699165691119, guid: 5aee8e5c62386694b946f555d47eea87, type: 3}
@@ -10087,6 +10081,34 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 1055836805262083372, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1055836805262083372, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1055836805262083372, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: -223.23907
+      objectReference: {fileID: 0}
+    - target: {fileID: 2123554982426781204, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2308259233148973591, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2308259233148973591, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2308259233148973591, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: -222.41293
+      objectReference: {fileID: 0}
     - target: {fileID: 6705880711869814629, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
       propertyPath: stage
       value: 
@@ -10095,6 +10117,10 @@ PrefabInstance:
       propertyPath: miniGame
       value: 
       objectReference: {fileID: 1459872168189192964}
+    - target: {fileID: 6705880711869814629, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: otherGames.Array.size
+      value: 11
+      objectReference: {fileID: 0}
     - target: {fileID: 6705880711869814629, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
       propertyPath: 'otherGames.Array.data[0]'
       value: 
@@ -10131,9 +10157,29 @@ PrefabInstance:
       propertyPath: 'otherGames.Array.data[8]'
       value: 
       objectReference: {fileID: 846190863}
+    - target: {fileID: 6705880711869814629, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: 'otherGames.Array.data[9]'
+      value: 
+      objectReference: {fileID: 1459872168189192967}
+    - target: {fileID: 6705880711869814629, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: 'otherGames.Array.data[10]'
+      value: 
+      objectReference: {fileID: 1531738678079282172}
     - target: {fileID: 6830283034163627619, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
       propertyPath: m_Name
       value: MiniGames
+      objectReference: {fileID: 0}
+    - target: {fileID: 8634205313936337621, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8634205313936337621, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8634205313936337621, guid: 60c0925d446ea5c408f07c2ed11b5428, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: -223.2445
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

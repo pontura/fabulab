@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &621457775994062289
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 284338830442247350}
+  - component: {fileID: 7611566794195881262}
+  m_Layer: 0
+  m_Name: tower
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &284338830442247350
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 621457775994062289}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7611566794195881262
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 621457775994062289}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b077f80db5ec8024281169306b1214df, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MiniGames.Tower.TowerMiniGame
+  id: 
+  officialName: 
+  officialId: 
+  playerCharacterId: 
+  playerObjectId: 
+  splashStoryId: 
+  introStoryId: 
+  outroStoryId: 
+  winStoryId: 
+  uiBackgroundColor: 
+  uiFontColor: 
+  uiFont: 
+  backgroundLight: 
+  happyEmotion: 
+  sadEmotion: 
+  emotionTime: 1.5
+  backgrounds: 0
+  background:
+    vertical: 1
+    fitHeight: 0
+    useFrame: 1
+    frameSizeFactor: 1
+    frameOffsetY: 0
+    debugFrame: 0
+    backgroundId: 
+    startBackgroundId: 
+    endBackgroundId: 
+    speedFactor: 0
+    y: 0
+    scale: 1
+    sortingOrder: -300
+    useBackgroundColor: 1
+  figures: []
+  choices: 2
+  pieces: 3
+  lives: 3
+  memory: 0
+  memorySeconds: 3
+  stackAnim: 
+  levelDuration: 60
+  topMargin: 1.3
+  bottomMargin: 0.9
+  machineHeight: 2
+  pieceAspect: 1.6
+  maxPieceHeight: 1.3
+  dropTime: 0.35
+  machineColor: {r: 0.33, g: 0.38, b: 0.55, a: 1}
+  slotColor: {r: 0.92, g: 0.94, b: 1, a: 1}
+  groundColor: {r: 0.3, g: 0.24, b: 0.2, a: 0.9}
+  coverColor: {r: 0.45, g: 0.5, b: 0.72, a: 1}
+  nextColor: {r: 1, g: 0.85, b: 0.3, a: 0.6}
+  timeColor: {r: 1, g: 0.8, b: 0.25, a: 1}
+  timeBackColor: {r: 0, g: 0, b: 0, a: 0.35}
+  squareColors:
+  - {r: 0.95, g: 0.35, b: 0.35, a: 1}
+  - {r: 0.3, g: 0.65, b: 0.95, a: 1}
+  - {r: 0.35, g: 0.8, b: 0.4, a: 1}
+  - {r: 1, g: 0.8, b: 0.25, a: 1}
+  - {r: 0.7, g: 0.45, b: 0.9, a: 1}
+  - {r: 1, g: 0.55, b: 0.2, a: 1}
+  sortingOrder: 10
+  towerDoneTime: 1.3
+  rewardTime: 1.8
+  fireworks: 4
+  hearts:
+    offset: {x: 0.55, y: 0.55}
+    size: 0.5
+    spacing: 0.6
+    color: {r: 0.95, g: 0.25, b: 0.35, a: 1}
+    lostColor: {r: 0.3, g: 0.3, b: 0.3, a: 0.5}

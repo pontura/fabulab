@@ -88,12 +88,14 @@ namespace MiniGames
         readonly System.Collections.Generic.List<SpriteRenderer> hearts = new System.Collections.Generic.List<SpriteRenderer>();
         float[] pulses;
 
-        public void Create(MiniGameStage stage, int count)
+        // parent: what holds them, at the center of the view (ex: one that follows a camera that moves). Null: the
+        // content of the stage (the camera never moves)
+        public void Create(MiniGameStage stage, int count, Transform parent = null)
         {
             hearts.Clear();
             float half = stage.CameraSize;
             for (int i = 0; i < count; i++)
-                hearts.Add(MiniGameShapes.Create(stage.Content, "Heart_" + (i + 1), MiniGameShapes.Heart,
+                hearts.Add(MiniGameShapes.Create(parent != null ? parent : stage.Content, "Heart_" + (i + 1), MiniGameShapes.Heart,
                     new Vector3(-half + offset.x + i * spacing, half - offset.y, -0.5f), Vector2.one * size, color, 500));
             pulses = new float[count];
         }

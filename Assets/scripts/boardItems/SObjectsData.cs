@@ -558,6 +558,11 @@ namespace BoardItems
             foreach (KeyValuePair<string, SObjectServerData> e in d)
             {
                 //Debug.Log("#Load SO FromServer " + e.Key + ": " + e.Value);
+                // A broken entry must not stop the load of the others (the user data would never finish loading)
+                if (e.Value == null) {
+                    Debug.LogWarning("SObjectsData: object without data, skipped: " + e.Key);
+                    continue;
+                }
                 SObjectData wd = new SObjectData();
                 wd.id = e.Key;
                 wd.LoadServerData(e.Value);

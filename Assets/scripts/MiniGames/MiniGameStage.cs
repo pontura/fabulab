@@ -20,6 +20,11 @@ namespace MiniGames
         [SerializeField] Color backgroundColor = new Color(0.75f, 0.9f, 1f);
         [SerializeField] int textureSize = 1024;
         [SerializeField] float characterScale = 1;
+        [Header("Containers (the same for every minigame)")]
+        [Tooltip("The picture of every container of the minigames: the machine and the time bar of the tower, the pads " +
+                 "of the simon, the cards of the memotest, the frame of the puzzle... Ex: Images/ui/plane.png. Empty: a " +
+                 "plain white square")]
+        [SerializeField] Sprite containerSprite;
         [Header("Particle effects (the same for every minigame)")]
         [SerializeField] MiniGameEffects effects = new MiniGameEffects();
         [Header("Light of the background (MiniGameConfig.backgroundLight)")]
@@ -57,6 +62,48 @@ namespace MiniGames
         // The particle effects of the minigames (also used out of them, ex: the character view of the web editor)
         public MiniGameEffects Effects => effects;
         public float CameraSize => cameraSize;
+
+        // containerSprite, 1 unit wide (as WhiteSprite and the shapes of MiniGameShapes: the games scale it to the size
+        // they want). WhiteSprite without one
+        Sprite unitContainer;
+        public Sprite ContainerSprite {
+            get {
+                if (containerSprite == null) return WhiteSprite;
+                if (unitContainer == null) {
+                    Rect r = containerSprite.textureRect;
+                    unitContainer = Sprite.Create(containerSprite.texture, r, new Vector2(0.5f, 0.5f),
+                        Mathf.Max(1, Mathf.Max(r.width, r.height)), 0, SpriteMeshType.FullRect);
+                    unitContainer.name = containerSprite.name + "_unit";
+                }
+                return unitContainer;
+            }
+        }
+
+#if UNITY_EDITOR
+        // The default picture of the containers, set once in the editor
+        const string DefaultContainerPath = "Assets/Images/ui/plane.png";
+
+        void OnValidate()
+        {
+            if (containerSprite != null) return;
+            UnityEditor.EditorApplication.delayCall += () => {
+                if (this == null || containerSprite != null) return;
+                containerSprite = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(DefaultContainerPath);
+                if (containerSprite != null) UnityEditor.EditorUtility.SetDirty(this);
+            };
+        }
+#endif
+
+#if UNITY_EDITOR
+        // Fills the variants of the effects (the ones the minigames can pick) with the prefabs of prefabs/eyecandy
+        [ContextMenu("Cargar partículas de prefabs/eyecandy")]
+        void FillEffectVariants()
+        {
+            UnityEditor.Undo.RecordObject(this, "Cargar partículas");
+            effects.FillVariantsFromFolder();
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
+#endif
 
         void Build()
         {

@@ -175,6 +175,8 @@ namespace MiniGames.Flyer
             if (d.difficultyTime <= 0) d.difficultyTime = defaults.difficultyTime;
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.Crash, MiniGameEffect.Grab, MiniGameEffect.Destroy };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             FlyerDesign d = Design(config);

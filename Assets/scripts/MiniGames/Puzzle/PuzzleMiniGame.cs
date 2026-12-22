@@ -100,6 +100,8 @@ namespace MiniGames.Puzzle
             if (d.previewTime == 0) d.previewTime = defaults.previewTime > 0 ? defaults.previewTime : -1;
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.TileWin, MiniGameEffect.Explosion };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             PuzzleDesign d = Design(config);
@@ -333,7 +335,7 @@ namespace MiniGames.Puzzle
             SortingGroup group = board.gameObject.AddComponent<SortingGroup>();
             group.sortingOrder = sortingOrder;
             float frame = boardSize * 0.04f;
-            MiniGameShapes.Create(board, "Frame", MiniGameStage.WhiteSprite, Vector3.zero, Vector2.one * (boardSize + frame * 2), frameColor, 0);
+            MiniGameShapes.Create(board, "Frame", stage.ContainerSprite, Vector3.zero, Vector2.one * (boardSize + frame * 2), frameColor, 0);
 
             int px = texture.width / n;
             float ppu = texture.width / boardSize;
@@ -468,7 +470,7 @@ namespace MiniGames.Puzzle
                 Vector3 at = board.TransformPoint(SlotPosition(p.slot));
                 bonus += MiniGameScoring.PiecePlaced;
                 ReportPointsWon(MiniGameScoring.PiecePlaced, at);
-                stage.PlayEffect(MiniGameEffect.Grab, at, boardSize / ClampGrid(gridSize) * 0.5f);
+                stage.PlayEffect(MiniGameEffect.TileWin, at, boardSize / ClampGrid(gridSize) * 0.5f);
                 p.glow = 1;
             }
             SetScore(bonus);
@@ -499,7 +501,7 @@ namespace MiniGames.Puzzle
                 fireworksLeft--;
                 nextFirework += Mathf.Max(0.1f, (rewardTime - 0.6f) / Mathf.Max(1, fireworks));
                 Vector3 local = new Vector3(Random.Range(-0.5f, 0.5f) * boardSize, Random.Range(-0.5f, 0.5f) * boardSize, 0);
-                stage.PlayEffect(Random.value < 0.5f ? MiniGameEffect.Explosion : MiniGameEffect.Grab,
+                stage.PlayEffect(Random.value < 0.5f ? MiniGameEffect.Explosion : MiniGameEffect.TileWin,
                     board.TransformPoint(local), boardSize * 0.2f);
             }
             if (phaseTime >= rewardTime)

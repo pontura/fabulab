@@ -103,6 +103,8 @@ namespace MiniGames.Simon
             if (d.winLength == 0) d.winLength = defaults.winLength > 0 ? defaults.winLength : -1;
         }
 
+        public override MiniGameEffect[] UsedEffects => new[] { MiniGameEffect.Crash, MiniGameEffect.Explosion, MiniGameEffect.TileWin };
+
         public override void DescribeSettings(MiniGameConfig config, IMiniGameSettings settings)
         {
             SimonDesign d = Design(config);
@@ -250,7 +252,7 @@ namespace MiniGames.Simon
             p.root.localPosition = new Vector3(center.x, center.y, 0);
             SortingGroup group = p.root.gameObject.AddComponent<SortingGroup>();
             group.sortingOrder = sortingOrder;
-            p.shape = MiniGameShapes.Create(p.root, "Pad", MiniGameShapes.RoundedSquare, Vector3.zero, Vector2.one * size, OffColor(p), 0);
+            p.shape = MiniGameShapes.Create(p.root, "Pad", stage.ContainerSprite, Vector3.zero, Vector2.one * size, OffColor(p), 0);
 
             List<MiniGameObstacle> valid = figures.FindAll(f => f != null && !string.IsNullOrEmpty(FigureId(f)));
             if (index < valid.Count) {
@@ -386,7 +388,7 @@ namespace MiniGames.Simon
             foreach (Pad p in pads) middle += p.root.position;
             ReportPointsWon(points, middle / Mathf.Max(1, pads.Count));
             foreach (Pad p in pads)
-                stage.PlayEffect(MiniGameEffect.Grab, p.root.position, p.size * 0.5f);
+                stage.PlayEffect(MiniGameEffect.TileWin, p.root.position, p.size * 0.5f);
             if (winLength > 0 && sequence.Count >= winLength) {
                 StartReward();
                 return;
@@ -428,7 +430,7 @@ namespace MiniGames.Simon
                 fireworksLeft--;
                 nextFirework += Mathf.Max(0.1f, (rewardTime - 0.5f) / Mathf.Max(1, fireworks));
                 Pad at = pads[Random.Range(0, pads.Count)];
-                stage.PlayEffect(Random.value < 0.5f ? MiniGameEffect.Explosion : MiniGameEffect.Grab, at.root.position, at.size * 0.6f);
+                stage.PlayEffect(Random.value < 0.5f ? MiniGameEffect.Explosion : MiniGameEffect.TileWin, at.root.position, at.size * 0.6f);
             }
             if (phaseTime >= rewardTime)
                 Finish(true);

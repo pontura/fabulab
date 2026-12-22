@@ -35,8 +35,10 @@ namespace BoardItems.BoardData
         public void LoadServerData(SObjectServerData serverData)
         {
             items = new List<SavedIData>();
-            foreach (ServerIData sid in serverData.items)
+            // An object saved without pieces has no items in the database: it loads empty
+            foreach (ServerIData sid in serverData.items ?? new List<ServerIData>())
             {
+                if (sid == null) continue;
                 SavedIData savedData = new SavedIData();
                 savedData.LoadServerData(sid);
                 items.Add(savedData);
