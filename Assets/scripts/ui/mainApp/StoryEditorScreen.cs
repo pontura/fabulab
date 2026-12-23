@@ -317,17 +317,6 @@ namespace UI.MainApp
         public bool CanDelete => !string.IsNullOrEmpty(StoryId) && !IsCopy && !MiniGames.Editing.MiniGameCreation.IsActive
             && Data.Instance.scenesData.userFilmsData.Exists(x => x.id == StoryId);
 
-        // The characters in some keyframe: a film has each one only once
-        public List<string> UsedCharacters() {
-            List<string> ids = new List<string>();
-            if (ScenesManager.Instance == null || ScenesManager.Instance.Scenes == null)
-                return ids;
-            foreach (SceneData scene in ScenesManager.Instance.Scenes)
-                foreach (SceneElement element in scene.GetScenesElements())
-                    if (element.type == SceneElementType.AVATAR && element.data != null && !ids.Contains(element.data.id))
-                        ids.Add(element.data.id);
-            return ids;
-        }
 
         // The kinds of balloons that can be added
         public static List<string> BalloonTypes() {
@@ -437,6 +426,14 @@ namespace UI.MainApp
         // length, transition, camera and light. The playback and the keyframes stay here (FilmMakerManager)
 
         FilmMakerManager Film => GetComponent<FilmMakerManager>();
+
+        // The action the page shows chosen for a character: its own, or (without one) the walk or run it does by
+        // itself moving to the next keyframe. Choosing another one, it moves doing that one (MovementManager)
+        public string ShownAnim(SOAvatarData avatar) {
+            if (!MovementManager.IsAutomaticAnim(avatar.anim))
+                return avatar.anim;
+            return Film.AutoMoveAnim(avatar.itemName) ?? avatar.anim;
+        }
 
         public bool IsPlaying => Film.IsPlaying;
         public float PlaybackTimer => Film.PlaybackTimer;
@@ -700,11 +697,23 @@ namespace UI.MainApp
                 case "anim":
                     if (!(selected is Avatar) || string.IsNullOrEmpty(value)) return false;
                     Events.EditMode(false);
-                    Events.OnCharacterAnim(data.id, value);
+                    objects.SetSelectedAnim(value);
                     break;
                 case "expression":
                     if (!(selected is Avatar) || string.IsNullOrEmpty(value)) return false;
-                    Events.OnCharacterExpression(data.id, value);
+                    objects.SetSelectedExpression(value);
+                    break;
+                case "duplicate": {
+                    selected.Borders?.Show(false);
+                    SceneObject copy = objects.DuplicateSelected();
+                    if (copy == null) return false;
+                    copy.ShowSelection();
+                    WebSelected = copy.GetData();
+                    break;
+                }
+                case "front":
+                case "back":
+                    if (!objects.SendSelected(command == "front")) return false;
                     break;
                 case "flip":
                     SelectedFlipX();

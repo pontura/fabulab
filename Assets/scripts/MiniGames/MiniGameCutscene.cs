@@ -43,6 +43,8 @@ namespace MiniGames
         bool isReady;
         bool playWhenReady;
         int playFrom = 1;
+        // The scene builds itself piece by piece the first time the story is shown (null: it just appears)
+        PiecesAssembly assembly;
 
         public bool IsActive { get; private set; }
 
@@ -58,10 +60,10 @@ namespace MiniGames
         }
 
         // Loads and plays a story. onOver is called when the story ends by itself, onReady when its first frame
-        // is in the texture
-        public void Play(string storyId, RawImage view, Action onOver, Action onReady = null)
+        // is in the texture. assemble: its scene builds itself piece by piece (PiecesAssembly)
+        public void Play(string storyId, RawImage view, Action onOver, Action onReady = null, bool assemble = false)
         {
-            Load(storyId, view, onReady);
+            Load(storyId, view, onReady, assemble);
             PlayLoaded(onOver);
         }
 
@@ -84,15 +86,18 @@ namespace MiniGames
         {
             if (!IsActive || !isReady)
                 return;
-            // Seen already: its texts don't play their entry animation again (until another story is loaded)
+            // Seen already: its texts don't play their entry animation again (until another story is loaded).
+            // The building of its scene goes on: the pieces that came in stay (the objects are only shown and
+            // hidden, never made again), and the ones still coming from the server come in as they arrive
             Yaguar.StoryMaker.Editor.WordBalloon.SkipEntryAnimation = true;
             StoryMakerEvents.RewindStory();
             PlayLoaded(onOver);
         }
 
         // Loads a story and shows its first frame, paused. No loading panel: the caller keeps showing what it
-        // showed until onReady (the first frame is in the texture)
-        public void Load(string storyId, RawImage view, Action onReady = null)
+        // showed until onReady (the first frame is in the texture). assemble: its scene builds itself piece by
+        // piece as its pieces arrive (PiecesAssembly)
+        public void Load(string storyId, RawImage view, Action onReady = null, bool assemble = false)
         {
             if (IsActive)
                 Release();
@@ -102,7 +107,9 @@ namespace MiniGames
             isReady = false;
             playWhenReady = false;
             playFrom = 1;
+            assembly = assemble ? new PiecesAssembly() : null;
             Yaguar.StoryMaker.Editor.WordBalloon.SkipEntryAnimation = false;
+            Yaguar.StoryMaker.Editor.WordBalloon.KeepEntryDone = true;
             onOver = null;
             this.onReady = onReady;
 
@@ -144,7 +151,9 @@ namespace MiniGames
             playWhenReady = false;
             onOver = null;
             onReady = null;
+            EndAssembly();
             Yaguar.StoryMaker.Editor.WordBalloon.SkipEntryAnimation = false;
+            Yaguar.StoryMaker.Editor.WordBalloon.KeepEntryDone = false;
             StoryMakerEvents.OnLoadFilm -= OnLoadFilm;
             StoryMakerEvents.OnMovieOver -= OnMovieOver;
             if (routine != null) {
@@ -223,6 +232,8 @@ namespace MiniGames
             routine = null;
 
             isReady = true;
+            // On screen from now: its pieces start coming in
+            assembly?.StartClock(Time.time);
             Action ready = onReady;
             onReady = null;
             ready?.Invoke();
@@ -230,6 +241,22 @@ namespace MiniGames
                 yield break;
             if (playWhenReady)
                 StartPlayback();
+        }
+
+        // The pieces are hidden as soon as they are found, and moved after the story player placed them
+        void LateUpdate()
+        {
+            if (!IsActive || assembly == null || Scenario.Instance == null)
+                return;
+            SceneObjectsManager objects = Scenario.Instance.sceneObjectsManager;
+            assembly.Tick(objects != null ? objects.container : null, Scenario.Instance.Cam, Time.time);
+        }
+
+        // Every piece at its place, and no more building
+        void EndAssembly()
+        {
+            assembly?.Finish();
+            assembly = null;
         }
 
         void StartPlayback()

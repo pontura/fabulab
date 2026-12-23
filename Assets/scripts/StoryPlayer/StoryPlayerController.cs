@@ -24,6 +24,12 @@ namespace StoryPlayer
         [Tooltip("Story loaded when the URL has no id (to test in the editor)")]
         [SerializeField] string defaultStoryId;
         [SerializeField] bool autoPlay = true;
+        [Tooltip("The scene builds itself piece by piece (BoardItems.PiecesAssembly) before the story plays")]
+        [SerializeField] bool assembleOnLoad = true;
+        [Tooltip("Seconds without a new piece after the last one came in: then the story plays")]
+        [SerializeField] float assemblyQuietTime = 0.3f;
+        [Tooltip("Most seconds the building waits for pieces before the story plays anyway")]
+        [SerializeField] float maxAssemblyTime = 8;
         [Tooltip("Seconds without the story loaded before telling the page it failed")]
         [SerializeField] float loadTimeout = 40;
 
@@ -42,6 +48,9 @@ namespace StoryPlayer
         float stoppedTime;
         // A scrub started while the story was playing: it plays again when the scrub ends
         bool resumeAfterScrub;
+        // The scene of the loaded story building itself (null: done, or off)
+        BoardItems.PiecesAssembly assembly;
+        float assemblyStart;
 
         public bool IsLoaded => loadedStoryId != null;
         public bool IsPlaying => playback.IsPlaying;
@@ -108,6 +117,26 @@ namespace StoryPlayer
             playback.Tick(Time.deltaTime);
         }
 
+        // After the story placed its objects: hides the new pieces and moves the ones coming in. Once the last one is
+        // at its place (or it waited too long), the story plays
+        void LateUpdate() {
+            if (assembly == null || Scenario.Instance == null)
+                return;
+            SceneObjectsManager objects = Scenario.Instance.sceneObjectsManager;
+            assembly.Tick(objects != null ? objects.container : null, Scenario.Instance.Cam, Time.time);
+            if (assembly.IsDone(Time.time, assemblyQuietTime) || Time.time - assemblyStart >= maxAssemblyTime) {
+                EndAssembly();
+                if (autoPlay)
+                    Play();
+            }
+        }
+
+        // Every piece at its place, and no more building (the objects of the next keyframes just appear)
+        void EndAssembly() {
+            assembly?.Finish();
+            assembly = null;
+        }
+
         // --- Called from JavaScript (SendMessage) ---
 
         public void Load(string storyId) {
@@ -116,6 +145,7 @@ namespace StoryPlayer
             if (loading != null)
                 StopCoroutine(loading);
             playback.Stop();
+            assembly = null; // its pieces go with the scene
             loadedStoryId = null;
             stoppedTime = 0;
             IsScrubbing = false;
@@ -139,6 +169,8 @@ namespace StoryPlayer
         public void Play() {
             if (loadedStoryId == null)
                 return;
+            // Played before the scene is built (ex: a tap): every piece at its place at once
+            EndAssembly();
             if (playback.CurrentKeyframe >= playback.KeyframesCount && playback.Timer >= playback.TotalDuration)
                 ScenesManager.Instance.currentSceneId = 1;
             playback.Play();
@@ -247,7 +279,13 @@ namespace StoryPlayer
                 duration = playback.TotalDuration
             }));
 
-            if (autoPlay)
+            if (assembleOnLoad) {
+                // The pieces are hidden in this frame (LateUpdate, before it is drawn), then come in. It plays when
+                // the last one is at its place
+                assembly = new BoardItems.PiecesAssembly();
+                assembly.StartClock(Time.time);
+                assemblyStart = Time.time;
+            } else if (autoPlay)
                 Play();
         }
 

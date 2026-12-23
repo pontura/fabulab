@@ -34,6 +34,13 @@ namespace MiniGames
         int fittedRenderers = -1;
         int frame;
 
+        // What it draws, measured by Fit (tight to the drawing, without the transparent margins of the sprites): its
+        // lowest and highest points, in the space of the pivot at the scale 1. The real height of the figure is
+        // (VisibleTop - VisibleBottom) times the scale of the pivot. Not measured yet: HasVisibleHeight false
+        public float VisibleBottom { get; private set; }
+        public float VisibleTop { get; private set; }
+        public bool HasVisibleHeight => VisibleTop > VisibleBottom;
+
         public SpriteRenderer[] Renderers => renderers;
         public Vector3 Center => shape.IsEmpty ? pivot.position : shape.Center;
 
@@ -150,6 +157,7 @@ namespace MiniGames
             centered = false;
             bool aligned = CenterPivot.Align(pivot, content, all, moveChildren: isObject && key != "square");
             bool measured = CenterPivot.GetBounds(all, out Bounds bounds);
+            if (measured) MeasureVisibleHeight(all);
             pivot.localRotation = rotation;
             if (!aligned || !measured) {
                 pivot.localScale = before;
@@ -162,6 +170,22 @@ namespace MiniGames
             scale = Mathf.Min(box.x / Mathf.Max(0.01f, w), box.y / Mathf.Max(0.01f, h)) * Mathf.Max(0.01f, extra);
             pivot.localScale = Vector3.one * Mathf.Max(MinScale, scale);
             fittedRenderers = count;
+        }
+
+        // VisibleBottom and VisibleTop, with the pivot at the scale 1 and without its rotation (called by Fit)
+        void MeasureVisibleHeight(SpriteRenderer[] all)
+        {
+            float bottom = float.MaxValue, top = float.MinValue;
+            foreach (SpriteRenderer sr in all) {
+                if (sr == null || !sr.enabled || !sr.gameObject.activeInHierarchy || sr.sprite == null) continue;
+                BottomPivot.VisibleRangeY(sr, out float minY, out float maxY);
+                bottom = Mathf.Min(bottom, minY);
+                top = Mathf.Max(top, maxY);
+            }
+            if (top <= bottom) return;
+            Vector3 p = pivot.position;
+            VisibleBottom = pivot.InverseTransformPoint(new Vector3(p.x, bottom, p.z)).y;
+            VisibleTop = pivot.InverseTransformPoint(new Vector3(p.x, top, p.z)).y;
         }
 
         // Plays the state if the animator of the character has it, else idle (null state: idle)

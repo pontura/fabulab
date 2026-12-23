@@ -57,6 +57,22 @@ namespace Yaguar.StoryMaker.Editor
         // Seconds of the story played, while playing
         public float PlaybackTimer => playbackComponent != null ? playbackComponent.Timer : 0;
         public Timeline Timeline => timeline;
+
+        // The walk or run a character of the active keyframe does by itself moving to the next one (as StoryPlayback
+        // and MovementManager do it: same background, with transition). Null: it does not move
+        public string AutoMoveAnim(string itemName) {
+            SceneData scene = scenesManager.GetActiveScene();
+            SceneData next = scenesManager.GetNextActiveScene();
+            if (scene == null || next == null || !scene.transition || scene.bgID != next.bgID)
+                return null;
+            SceneElement element = scene.GetElement(itemName);
+            SceneElement nextElement = next.GetElement(itemName);
+            if (element == null || nextElement == null || element.type != SceneElementType.AVATAR
+                || nextElement.type != SceneElementType.AVATAR)
+                return null;
+            return Scenario.Instance.movementManager.AutoMoveAnim(element.GetSOData(), nextElement.GetSOData(),
+                playback.MoveTime(scene));
+        }
         public CamerasEditorUI CamerasEditor => camerasEditorUI;
 
         void Awake() {

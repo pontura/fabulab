@@ -12,16 +12,6 @@ namespace Yaguar.StoryMaker.Editor
 
         GameObject asset;
 
-        private void Start()
-        {
-            Events.OnCharacterAnim += OnCharacterAnim;
-            Events.OnCharacterExpression += OnCharacterExpression;
-        }
-        private void OnDestroy()
-        {
-            Events.OnCharacterAnim -= OnCharacterAnim;
-            Events.OnCharacterExpression -= OnCharacterExpression;
-        }
 
         public override void OnInit() {
 
@@ -144,14 +134,16 @@ namespace Yaguar.StoryMaker.Editor
             characterManager.SetAnim(Data.Instance.characterAnimsManager.defaultWalk.name);
         }
 
-        void OnCharacterExpression(string _characterID, string exp) {
-            if (data.id != _characterID) return;
-            (data as SOAvatarData).emoji = exp;
+        // Its action and expression: only this one (a story can have the same character more than once, so they
+        // are never sent by the id of the character)
+        public void SetAnim(string anim) {
+            (data as SOAvatarData).anim = anim;
+            characterManager.SetAnim(anim);
         }
 
-        void OnCharacterAnim(string _characterID, string anim) {
-            if(data.id != _characterID) return;
-            (data as SOAvatarData).anim = anim;
+        public void SetExpression(string expression) {
+            (data as SOAvatarData).emoji = expression;
+            characterManager.SetExpression(expression);
         }
     }
 }

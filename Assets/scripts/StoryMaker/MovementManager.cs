@@ -26,7 +26,7 @@ namespace Yaguar.StoryMaker.Editor
                 SOData nextData = nextElement.GetSOData();
                 if (!soData.pos.Equals(nextData.pos)) {
                     if (element.type == SceneElementType.AVATAR)
-                        MoveCharacter(soData.itemName, nextData.pos.ToVector3(), timeToNextFrame);
+                        MoveCharacter(soData, nextData, timeToNextFrame);
                     else
                         MoveElement(soData, nextData.pos.ToVector3(), timeToNextFrame);
                 }
@@ -38,19 +38,39 @@ namespace Yaguar.StoryMaker.Editor
             }
         }
 
-        public void MoveCharacter(string itemName, Vector3 to, float timeToNextFrame) {
-            Avatar avatar = Scenario.Instance.sceneObjectsManager.GetAvatarInSceneByItemName(itemName);
+        // An action that leaves the character to walk or run by itself while it moves: none, or the default idle
+        public static bool IsAutomaticAnim(string anim) {
+            return string.IsNullOrEmpty(anim) || anim == Data.Instance.characterAnimsManager.defaultIdle.name;
+        }
+
+        // The walk or run clip a character plays by itself moving from one keyframe to the next one in that time
+        // (faster than velocityThresh: run). Null: it moves too little to walk (it is not tweened)
+        public string AutoMoveAnim(SOData from, SOData to, float timeToNextFrame) {
+            Transform container = Scenario.Instance.sceneObjectsManager.container;
+            Vector3 delta = to.pos.ToVector3() - from.pos.ToVector3();
+            delta.z = 0;
+            float distance = container != null ? container.TransformVector(delta).magnitude : delta.magnitude;
+            if (distance < minDistanceToMove)
+                return null;
+            CharacterAnimsManager anims = Data.Instance.characterAnimsManager;
+            return distance / Mathf.Max(0.01f, timeToNextFrame) > velocityThresh ? anims.defaultRun.name : anims.defaultWalk.name;
+        }
+
+        // Without an action of its own it walks or runs; with one (chosen in the keyframe it leaves), it moves doing it
+        public void MoveCharacter(SOData from, SOData toData, float timeToNextFrame) {
+            Avatar avatar = Scenario.Instance.sceneObjectsManager.GetAvatarInSceneByItemName(from.itemName);
 
             if (avatar == null)
                 return;
 
-            float distanceToMove = Vector3.Distance(avatar.transform.position, to);
-            if (distanceToMove  < minDistanceToMove)
+            string auto = AutoMoveAnim(from, toData, timeToNextFrame);
+            if (auto == null)
                 return;
-            if (distanceToMove/timeToNextFrame > velocityThresh)
-                avatar.Run();
-            else
-                avatar.Walk();
+            string anim = (from as SOAvatarData)?.anim;
+            if (IsAutomaticAnim(anim))
+                avatar.characterManager.SetAnim(auto);
+
+            Vector3 to = toData.pos.ToVector3();
 
             if (to.x < avatar.transform.position.x) {
                 avatar.FlipX(true);

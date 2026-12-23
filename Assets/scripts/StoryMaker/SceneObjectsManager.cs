@@ -26,7 +26,6 @@ namespace Yaguar.StoryMaker.Editor
         public SceneObject selected;
 
         // True while the scenario is updated from the scenes, so that it is not taken as a user edit
-        bool applyingScenes;
 
         ScenesManager scenesManager => ScenesManager.Instance;
 
@@ -36,8 +35,6 @@ namespace Yaguar.StoryMaker.Editor
             StoryMakerEvents.OnMoviePaused += OnMovieOver;
             StoryMakerEvents.Restart += ShowBgMask;
             StoryMakerEvents.ClearScene += HideBgMask;
-            Events.OnCharacterAnim += OnCharacterAnim;
-            Events.OnCharacterExpression += OnCharacterExpression;
         }
         void OnDestroy()
         {
@@ -45,8 +42,6 @@ namespace Yaguar.StoryMaker.Editor
             StoryMakerEvents.OnMoviePaused -= OnMovieOver;
             StoryMakerEvents.Restart -= ShowBgMask;
             StoryMakerEvents.ClearScene -= HideBgMask;
-            Events.OnCharacterAnim -= OnCharacterAnim;
-            Events.OnCharacterExpression -= OnCharacterExpression;
         }
         // Applies the lighting of the active scene
         public void SetBackgroundLights()
@@ -67,36 +62,11 @@ namespace Yaguar.StoryMaker.Editor
 
         // An object added by the user: it is shown and added to the active scene
         public void AddNewSceneObject(SOData data) {
-            if (data is SOAvatarData && AddExistingAvatar(data.id))
-                return;
-
             AddSceneObject(data);
             if (data is SOBGData)
                 scenesManager.SetActiveBackground(data.id);
             else
                 scenesManager.AddToActiveScene(data);
-        }
-
-        // A film has each character only once: adding one that is already in it brings that same one
-        // to the active scene, as it is in the closest keyframe. Returns false when the film does not have it
-        bool AddExistingAvatar(string characterID) {
-            SceneElement element = scenesManager.FindClosestElement(characterID, SceneElementType.AVATAR);
-            SceneData activeScene = scenesManager.GetActiveScene();
-            if (element == null || activeScene == null)
-                return false;
-
-            SOData soData = element.GetSOData();
-            if (activeScene.Contains(soData.itemName)) {
-                Events.OnPopupTopSignalText("Ese personaje ya está en la escena");
-                return true;
-            }
-
-            if (GetSceneObjectInScene(soData) == null)
-                AddSceneObject(soData);
-            scenesManager.AddToActiveScene(soData);
-            SetSceneObject(soData);
-            selected = GetSceneObjectInScene(soData);
-            return true;
         }
 
         // Saves into the active scene the edits made to a scene object
@@ -108,7 +78,6 @@ namespace Yaguar.StoryMaker.Editor
         // Shows a scene object, without changing the scenes
         public void AddSceneObject(SOData data)
         {
-            applyingScenes = true;
             selected = null;
 
             if (data is SOAvatarData avatarData) {
@@ -123,8 +92,8 @@ namespace Yaguar.StoryMaker.Editor
                 Events.LoadBoardItemForStory(characterManager, avatarData.id);
                 selected = avatar;
 
-                Events.OnCharacterAnim(avatarData.id, avatarData.anim);
-                Events.OnCharacterExpression(avatarData.id, avatarData.emoji);
+                avatar.SetAnim(avatarData.anim);
+                avatar.SetExpression(avatarData.emoji);
             } else if (data is SOPropData soData) {
                 Prop prop = Instantiate(object_to_instantiate);
                 AddToContainer(prop, soData);
@@ -160,7 +129,6 @@ namespace Yaguar.StoryMaker.Editor
 
             if (selected != null)
                 sceneObjects.Add(selected);
-            applyingScenes = false;
         }
 
         // Shows the objects of a scene. previousScene is the one shown until now (null to refresh all):
@@ -186,11 +154,9 @@ namespace Yaguar.StoryMaker.Editor
             SceneObject so = GetSceneObjectInScene(data);
             so.gameObject.SetActive(true);
             ApplyData(so, data);
-            if (data is SOAvatarData avatarData) {
-                applyingScenes = true;
-                Events.OnCharacterAnim(so.GetData().id, avatarData.anim);
-                Events.OnCharacterExpression(so.GetData().id, avatarData.emoji);
-                applyingScenes = false;
+            if (data is SOAvatarData avatarData && so is Avatar avatar) {
+                avatar.SetAnim(avatarData.anim);
+                avatar.SetExpression(avatarData.emoji);
             } else if (data is SOWordBalloonData soWBD) {
                 WordBalloon wordBalloon = so as WordBalloon;
                 wordBalloon.SetField(soWBD.inputValue);
@@ -200,23 +166,18 @@ namespace Yaguar.StoryMaker.Editor
             }
         }
 
-        void OnCharacterAnim(string characterID, string anim) {
-            CommitAvatars(characterID, data => data.anim = anim);
+        // An action or expression chosen for the selected character, saved in the active scene
+        public void SetSelectedAnim(string anim) {
+            if (selected is Avatar avatar) {
+                avatar.SetAnim(anim);
+                Commit(avatar);
+            }
         }
 
-        void OnCharacterExpression(string characterID, string emoji) {
-            CommitAvatars(characterID, data => data.emoji = emoji);
-        }
-
-        // An action or expression chosen for a character is saved for its avatars in the scenario
-        void CommitAvatars(string characterID, System.Action<SOAvatarData> apply) {
-            if (applyingScenes)
-                return;
-            foreach (SceneObject so in sceneObjects) {
-                if (so is Avatar && so.gameObject.activeInHierarchy && so.GetData().id == characterID) {
-                    apply((SOAvatarData)so.GetData());
-                    Commit(so);
-                }
+        public void SetSelectedExpression(string expression) {
+            if (selected is Avatar avatar) {
+                avatar.SetExpression(expression);
+                Commit(avatar);
             }
         }
 
@@ -270,9 +231,77 @@ namespace Yaguar.StoryMaker.Editor
             Commit(selected);
         }
 
-        // Removes the selected object from the active scene
+        // A copy of the selected character, object or balloon in the active scene, a little to the side, as it is
+        // (its size, side, action, text...). It becomes the selected one. Null: nothing to copy
+        public SceneObject DuplicateSelected() {
+            if (selected == null || selected is Background)
+                return null;
+            SOData source = selected.GetData();
+            SOData copy;
+            if (source is SOAvatarData avatar)
+                copy = new SOAvatarData { anim = avatar.anim, emoji = avatar.emoji };
+            else if (source is SOWordBalloonData balloon)
+                copy = new SOWordBalloonData {
+                    inputValue = balloon.inputValue, direction = balloon.direction, fontId = balloon.fontId,
+                    bgColor = balloon.bgColor, fontColor = balloon.fontColor
+                };
+            else if (source is SOPropData)
+                copy = new SOPropData();
+            else
+                return null;
+            copy.Clone(source);
+            copy.itemName = Utils.GetUniqueDateTimeId();
+            // Moved by a quarter of its width (and a little down), so both are seen
+            BoxCollider2D box = selected.GetComponent<BoxCollider2D>();
+            float width = box != null ? box.bounds.size.x : 1;
+            Vector3 offset = container.InverseTransformVector(new Vector3(width * 0.25f, -width * 0.1f, 0));
+            copy.pos = new V3(source.pos.x + offset.x, source.pos.y + offset.y, source.pos.z);
+            // Put in front of everything: the copy just in front of it
+            if (copy.force_z != 0)
+                copy.force_z -= 0.01f;
+
+            AddNewSceneObject(copy);
+            SetSceneObject(copy);
+            selected = GetSceneObjectInScene(copy);
+            return selected;
+        }
+
+        // The selected character or object in front of all the others (front) or behind all of them, in the active
+        // scene: its z is forced (SOData.force_z) past the ones of the others (the lower z, the more in front). The
+        // balloons are always in front of everything (SceneObjectsOrderer)
+        public bool SendSelected(bool front) {
+            if (!(selected is Avatar || selected is Prop))
+                return false;
+            bool found = false;
+            float extreme = 0;
+            foreach (SceneObject so in sceneObjects) {
+                if (so == null || so == selected || !so.gameObject.activeInHierarchy || !(so is Avatar || so is Prop))
+                    continue;
+                float z = so.transform.localPosition.z;
+                if (!found || (front ? z < extreme : z > extreme))
+                    extreme = z;
+                found = true;
+            }
+            float own = selected.transform.localPosition.z;
+            float target = !found ? own : front ? Mathf.Min(own, extreme - 0.1f) : Mathf.Max(own, extreme + 0.1f);
+            // force_z 0 means none
+            if (Mathf.Approximately(target, 0))
+                target = front ? -0.01f : 0.01f;
+            SOData data = selected.GetData();
+            data.force_z = target;
+            data.pos = new V3(data.pos.x, data.pos.y, target);
+            Vector3 local = selected.transform.localPosition;
+            selected.transform.localPosition = new Vector3(local.x, local.y, target);
+            Commit(selected);
+            return true;
+        }
+
+        // Removes the selected object from the active scene. A character or an object explodes (its pieces fly out
+        // and fade, SceneObjectExplosion)
         public void RemoveSelected()
         {
+            if (selected is Avatar || selected is Prop)
+                SceneObjectExplosion.Play(selected);
             scenesManager.RemoveFromActiveScene(selected.GetData());
             if (scenesManager.StillExistInOtherScenes(selected.GetData()))
                 selected.gameObject.SetActive(false);
@@ -303,11 +332,6 @@ namespace Yaguar.StoryMaker.Editor
             string oldId = selected.GetData().id;
             if (oldId == id)
                 return;
-            // A film has each character only once
-            if (isAvatar && scenesManager.FindClosestElement(id, SceneElementType.AVATAR) != null) {
-                Events.OnPopupTopSignalText("Ese personaje ya está en la película");
-                return;
-            }
             List<SceneObject> instances = sceneObjects.FindAll(so => so != null && (isAvatar ? so is Avatar : so is Prop) && so.GetData().id == oldId);
             string itemNamePrefix = Utils.GetUniqueDateTimeId();
 

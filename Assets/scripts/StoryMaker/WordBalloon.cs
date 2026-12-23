@@ -35,12 +35,21 @@ namespace Yaguar.StoryMaker.Editor
         // at once. Their entry animation (the "entry" state of the animator of their canvas) is played only the
         // first time. Activating a GameObject restarts its animator, so without this it pops in on every loop
         public static bool SkipEntryAnimation;
+        // Set while a minigame plays a story (MiniGameCutscene): the animator keeps its state when the balloon is
+        // hidden (keepAnimatorStateOnDisable), so a balloon shown again, on the next loop of the story, is already at
+        // the end of its entry instead of starting it again. It doesn't depend on when in the frame it is shown
+        public static bool KeepEntryDone;
         static readonly int EntryState = Animator.StringToHash("entry");
         bool skipEntryPending;
+
+        Animator EntryAnimator => canvas != null ? canvas.GetComponent<Animator>() : null;
 
         void OnEnable()
         {
             skipEntryPending = SkipEntryAnimation;
+            Animator animator = EntryAnimator;
+            if (animator != null)
+                animator.keepAnimatorStateOnDisable = KeepEntryDone;
         }
 
         // In Update, before the animators are evaluated: the first frame drawn is already the end of the entry
@@ -49,7 +58,7 @@ namespace Yaguar.StoryMaker.Editor
             if (!skipEntryPending)
                 return;
             skipEntryPending = false;
-            Animator animator = canvas != null ? canvas.GetComponent<Animator>() : null;
+            Animator animator = EntryAnimator;
             if (animator != null && animator.isActiveAndEnabled && animator.HasState(0, EntryState))
                 animator.Play(EntryState, 0, 1);
         }

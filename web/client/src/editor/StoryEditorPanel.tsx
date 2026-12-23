@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { COMPACT_SCREEN, useMediaQuery } from '../common/useMediaQuery'
 import { ConfirmDialog } from './ConfirmDialog'
 import type { SaveState } from './MiniGameEditorPanel'
@@ -73,7 +73,6 @@ export function StoryEditorPanel({
   changed,
   saveState,
 }: Props) {
-  const used = useMemo(() => new Set(state.usedCharacters), [state.usedCharacters])
   const [isDeleting, setIsDeleting] = useState(false)
   const saving = saveState === 'saving'
   const kind = kindOfTab[tab]
@@ -204,7 +203,6 @@ export function StoryEditorPanel({
               onPick={(work) => send({ type: 'choose', kind, id: work.id })}
               // While one is replaced, only the ones that exist
               onCreate={replacing ? undefined : () => send({ type: 'create', kind })}
-              used={kind === 'character' ? used : undefined}
               version={worksVersion}
             />
           )}

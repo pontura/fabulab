@@ -102,8 +102,10 @@ namespace UI
         {
             GameObject go = new GameObject();
             BoardItemManager boardItemManager_to_add = go.AddComponent<BoardItemManager>();
-            UIManager.Instance.boardUI.items.AddSceneObjectTo(o, boardItemManager_to_add, target);
+            Items items = UIManager.Instance.boardUI.items;
+            BoardItemManager added = items.AddSceneObjectTo(o, boardItemManager_to_add, target);
             Destroy(go);
+            items.AppearObjectNextFrame(added);
             Events.SetChangesMade(true);
         }
 

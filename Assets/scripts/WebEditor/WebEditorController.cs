@@ -354,8 +354,8 @@ namespace WebEditor
             Debug.Log("[WebEditor] Character drawn (" + last + " parts) in " + waited.ToString("0.00") + "s, at " + Elapsed);
         }
 
-        // Waiting for the animation that puts the parts together (Items.Cascade: one after the other they come up and
-        // turn to their place): until no part moved for StableSettle, at most AssembleMax
+        // Waiting for the animation that puts the parts together (Items.AppearPieces: one after the other they come up
+        // and turn to their place): until no part moved for StableSettle, at most AssembleMax
         const float AssembleMax = 6f;
         // Seconds the face takes to show a new expression before the photo
         const float ExpressionSettle = 0.4f;
@@ -503,6 +503,8 @@ namespace WebEditor
             Events.EditMode(false);
             NotifyOpened();
 
+            // Framed with every piece at its place (they may still be coming in: Items.AppearPieces)
+            UIManager.Instance.boardUI.items.FinishAppearing();
             viewFrame = CharacterBounds();
             Debug.Log("[WebEditor] Character view frame: " + (viewFrame.HasValue ? viewFrame.Value.ToString() : "none"));
             viewEffects = FindFirstObjectByType<MiniGameStage>(FindObjectsInactive.Include)?.Effects;

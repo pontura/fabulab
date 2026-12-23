@@ -6,14 +6,16 @@ using Random = UnityEngine.Random;
 
 namespace MiniGames.Tower
 {
-    // Tower game: on the left, a model tower; on the right, a machine that offers 2 or 3 pieces (left / right, or
-    // left / center / right) over an empty tower. The model has to be copied from the bottom up: the key of a side
-    // (or touching the piece) drops that piece. The right one is stacked (points by speed, times the streak); a wrong
-    // one bounces off the tower and is lost with a life. A tower completed: a bonus, and the next one has one more
-    // piece. Memory mode: the model is shown a few seconds at the start of each tower, then covered (each piece
-    // stacked uncovers its place). The time of the level over: won. Without lives: lost.
+    // Tower game: a model tower on the left of the center, an empty one on the right, and over it a machine that
+    // offers 2 or 3 pieces (left / right, or left / center / right): the next pieces of the model, shuffled. The model
+    // has to be copied from the bottom up: the key of a side (or touching the piece) drops that piece. The right one is
+    // stacked (points by speed, times the streak); a wrong one bounces off the tower and is lost with a life, and the
+    // same piece comes back to its slot. Only when every piece of the machine has been stacked, it offers the next
+    // ones. Each piece stands on the one below by the real height of what it draws. A tower completed: a bonus, and
+    // the next one has one more piece. Memory mode: the model is shown a few seconds at the start of each tower, then
+    // covered (each piece stacked uncovers its place). The time of the level over: won. Without lives: lost.
     // The pieces are the obstacles of the config (characters or objects); with fewer than MinKinds, colored squares
-    // are added. The wrong options are taken first from the pieces of the model, so they can't be told apart at sight
+    // are added
     public class TowerMiniGame : MiniGame
     {
         [Tooltip("The background, still (Speed Factor is not used): fitted to the width of the view")]
@@ -28,16 +30,23 @@ namespace MiniGames.Tower
         // Kinds of pieces the game always has (colored squares fill the missing ones)
         const int MinKinds = 4;
         public const int MinPieces = 2;
-        public const int MaxPieces = 10;
+        // Range of the most pieces a tower can have (TowerDesign.maxPieces)
+        public const int MinMaxPieces = 10;
+        public const int MaxMaxPieces = 30;
 
-        static int ClampPieces(int n) => Mathf.Clamp(n, MinPieces, MaxPieces);
+        static int ClampMaxPieces(int n) => Mathf.Clamp(n, MinMaxPieces, MaxMaxPieces);
+        static int ClampPieces(int n, int max) => Mathf.Clamp(n, MinPieces, ClampMaxPieces(max));
         static int ClampChoices(int n) => n >= 3 ? 3 : 2;
+        // Width of the frame around each container of the machine
+        const float SlotBorder = 0.12f;
 
         [Header("Game design (defaults: a config with 0 uses these)")]
         [Tooltip("Options of the machine: 2 (left, right) or 3 (left, center, right)")]
         [SerializeField] int choices = 2;
-        [Tooltip("Pieces of the first tower; each next one has one more (2 to 10)")]
+        [Tooltip("Pieces of the first tower; each next one has one more, up to Max Pieces")]
         [SerializeField] int pieces = 3;
+        [Tooltip("The most pieces a tower can have (10 to 30)")]
+        [SerializeField] int maxPieces = 10;
         [SerializeField] int lives = 3;
         [Tooltip("The model is covered after Memory Seconds, at the start of each tower")]
         [SerializeField] bool memory;
@@ -53,19 +62,28 @@ namespace MiniGames.Tower
         [SerializeField] float topMargin = 1.3f;
         [Tooltip("Space at the bottom of the view (the time left is shown there)")]
         [SerializeField] float bottomMargin = 0.9f;
+        [Tooltip("Distance of each tower from the center of the view, as a part of half the view")]
+        [SerializeField] float towerSpread = 0.3f;
+        [Tooltip("Height of the band of the machine at the top (the containers of the pieces are fitted in it)")]
         [SerializeField] float machineHeight = 2f;
+        [Tooltip("Space between the containers of the pieces of the machine")]
+        [SerializeField] float slotGap = 0.6f;
+        [Tooltip("With 3 options: how much higher the middle container is (part of the height of a container): a triangle")]
+        [SerializeField] float middleRise = 0.45f;
         [Tooltip("Width / height of the box each piece is fitted in")]
         [SerializeField] float pieceAspect = 1.6f;
         [Tooltip("The tallest a piece of a tower is (short towers)")]
         [SerializeField] float maxPieceHeight = 1.3f;
+        [Tooltip("The smallest a piece of a tower is (tall towers). A tower that doesn't fit under the machine goes " +
+                 "down, out of the bottom of the view")]
+        [SerializeField] float minPieceHeight = 0.6f;
+        [Tooltip("How fast the towers go down to leave room for the next piece")]
+        [SerializeField] float lowerSpeed = 4f;
         [Tooltip("Seconds a chosen piece takes to fall")]
         [SerializeField] float dropTime = 0.35f;
         [SerializeField] Color machineColor = new Color(0.33f, 0.38f, 0.55f);
         [SerializeField] Color slotColor = new Color(0.92f, 0.94f, 1f);
-        [SerializeField] Color groundColor = new Color(0.3f, 0.24f, 0.2f, 0.9f);
         [SerializeField] Color coverColor = new Color(0.45f, 0.5f, 0.72f);
-        [Tooltip("Behind the piece of the model that comes next")]
-        [SerializeField] Color nextColor = new Color(1f, 0.85f, 0.3f, 0.6f);
         [SerializeField] Color timeColor = new Color(1f, 0.8f, 0.25f);
         [SerializeField] Color timeBackColor = new Color(0f, 0f, 0f, 0.35f);
         [Tooltip("The colored squares used when there are not enough pieces")]
@@ -80,6 +98,8 @@ namespace MiniGames.Tower
         [SerializeField] float towerDoneTime = 1.3f;
         [Tooltip("Seconds of the celebration when the time of the level is over")]
         [SerializeField] float rewardTime = 1.8f;
+        [Tooltip("Seconds the pieces of the exploded towers are seen flying away when the game is lost")]
+        [SerializeField] float loseTime = 1.8f;
         [SerializeField] int fireworks = 4;
 
         [Header("Lives")]
@@ -97,7 +117,8 @@ namespace MiniGames.Tower
             defaultsKept = true;
             defaults = new TowerDesign {
                 choices = ClampChoices(choices),
-                pieces = ClampPieces(pieces),
+                pieces = ClampPieces(pieces, maxPieces),
+                maxPieces = ClampMaxPieces(maxPieces),
                 lives = lives,
                 memory = memory,
                 memorySeconds = memorySeconds,
@@ -120,7 +141,8 @@ namespace MiniGames.Tower
             base.FillDefaults(config);
             TowerDesign d = Design(config);
             d.choices = ClampChoices(d.choices <= 0 ? defaults.choices : d.choices);
-            d.pieces = ClampPieces(d.pieces <= 0 ? defaults.pieces : d.pieces);
+            d.maxPieces = ClampMaxPieces(d.maxPieces <= 0 ? defaults.maxPieces : d.maxPieces);
+            d.pieces = ClampPieces(d.pieces <= 0 ? defaults.pieces : d.pieces, d.maxPieces);
             if (d.lives <= 0) d.lives = defaults.lives;
             if (d.memorySeconds <= 0) d.memorySeconds = defaults.memorySeconds;
         }
@@ -132,8 +154,14 @@ namespace MiniGames.Tower
             TowerDesign d = Design(config);
             settings.Choice("Piezas que ofrece la máquina", new[] { "Jugar con 2", "Jugar con 3" }, new[] { "2", "3" },
                 () => ClampChoices(d.choices).ToString(), v => d.choices = v == "3" ? 3 : 2);
-            settings.Range("Piezas de la primera torre", MinPieces, MaxPieces, 1, () => d.pieces,
-                v => d.pieces = ClampPieces(Mathf.RoundToInt(v)));
+            settings.Range("Piezas de la primera torre", MinPieces, MaxMaxPieces, 1, () => d.pieces,
+                v => d.pieces = ClampPieces(Mathf.RoundToInt(v), d.maxPieces));
+            // Lowering the most: the first tower is never bigger
+            settings.Range("Máximo de piezas de una torre", MinMaxPieces, MaxMaxPieces, 1,
+                () => ClampMaxPieces(d.maxPieces), v => {
+                    d.maxPieces = ClampMaxPieces(Mathf.RoundToInt(v));
+                    d.pieces = ClampPieces(d.pieces, d.maxPieces);
+                });
             settings.Number("Vidas", () => d.lives, v => d.lives = Mathf.Max(1, Mathf.RoundToInt(v)));
             settings.Choice("Modo memoria", new[] { "No: el modelo se ve siempre", "Sí: el modelo se tapa" },
                 new[] { "no", "si" }, () => d.memory ? "si" : "no", v => d.memory = v == "si");
@@ -152,7 +180,8 @@ namespace MiniGames.Tower
             kept = config.Clone();
             TowerDesign d = config.tower ?? new TowerDesign();
             choices = ClampChoices(d.choices > 0 ? d.choices : defaults.choices);
-            pieces = ClampPieces(d.pieces > 0 ? d.pieces : defaults.pieces);
+            maxPieces = ClampMaxPieces(d.maxPieces > 0 ? d.maxPieces : defaults.maxPieces);
+            pieces = ClampPieces(d.pieces > 0 ? d.pieces : defaults.pieces, maxPieces);
             lives = d.lives > 0 ? d.lives : defaults.lives;
             memory = d.memory;
             memorySeconds = d.memorySeconds > 0 ? d.memorySeconds : defaults.memorySeconds;
@@ -173,7 +202,8 @@ namespace MiniGames.Tower
             config.objectsScale = objectsScale;
             config.tower = new TowerDesign {
                 choices = ClampChoices(choices),
-                pieces = ClampPieces(pieces),
+                pieces = ClampPieces(pieces, maxPieces),
+                maxPieces = ClampMaxPieces(maxPieces),
                 lives = lives,
                 memory = memory,
                 memorySeconds = memorySeconds,
@@ -219,6 +249,7 @@ namespace MiniGames.Tower
             public Vector2 center;
             public Vector2 size;
             public SpriteRenderer shape;
+            public SpriteRenderer frame;
             public Piece piece;
             public float pulse;
         }
@@ -237,12 +268,11 @@ namespace MiniGames.Tower
         readonly List<Slot> slots = new List<Slot>();
 
         Transform board;
-        SpriteRenderer nextMarker;
         SpriteRenderer timeBack, timeFill;
         Vector2 timeBarCenter;
         Vector2 timeBarSize;
 
-        float modelX, stackX, groundY, pieceHeight, optionHeight;
+        float modelX, stackX, machineX, machineBottom, groundY, pieceHeight;
         Phase phase;
         float phaseTime;
         float playTime;
@@ -250,12 +280,13 @@ namespace MiniGames.Tower
         float waitUntil;
         Action afterWait;
         int towerSize;
+        // How much both towers went down, so the place of the next piece stays under the machine
+        float towerShift;
         int towersDone;
         int step;          // the next piece of the model to stack
         int streak;
         int livesLeft;
         int bonus;
-        bool modelCovered;
         int fireworksLeft;
         float nextFirework;
 
@@ -320,40 +351,44 @@ namespace MiniGames.Tower
                 });
         }
 
-        // The model on the left half, the machine and the tower being built on the right half, the grounds under both
-        // towers and the bar of the time left at the bottom
+        // The model left of the center and the tower being built right of it (nothing drawn under them), the machine
+        // centered over the tower being built (its slots at the same distance from it, so every piece falls the same
+        // way) and the bar of the time left at the bottom
         void CreateLayout()
         {
             float half = stage.CameraSize;
             float top = half - topMargin;
             float bottom = -half + bottomMargin;
-            modelX = -half * 0.5f;
-            stackX = half * 0.5f;
-            groundY = bottom + 0.3f;
-            float columnWidth = half - 0.4f;
+            modelX = -half * TowerSpread;
+            stackX = half * TowerSpread;
+            machineX = stackX;
+            groundY = bottom + 0.15f;
 
-            // The machine, with a slot per option
-            float machineCenterY = top - machineHeight * 0.5f;
-            Shape("Machine", new Vector2(stackX, machineCenterY), new Vector2(columnWidth, machineHeight), machineColor, sortingOrder);
+            // The machine: a container (frame and inside) per option, side by side at the same distance from the
+            // center of the tower being built; with 3, the middle one higher (a triangle)
             int n = ClampChoices(choices);
-            const float gap = 0.25f;
-            float slotWidth = (columnWidth - gap * (n + 1)) / n;
-            float slotHeight = machineHeight - gap * 2;
+            const float border = SlotBorder;
+            float gap = Mathf.Max(0.1f, slotGap);
+            float slotHeight = machineHeight - 0.5f;
+            // As wide as fits between the center of the tower and the right side of the view
+            float room = half - 0.2f - machineX - border;
+            float fitting = n == 3 ? (room - gap) / 1.5f : room - gap * 0.5f;
+            float slotWidth = Mathf.Max(0.5f, Mathf.Min(slotHeight * pieceAspect * 0.9f, fitting));
+            float rowY = top - 0.25f - slotHeight * 0.5f;
+            float rise = n == 3 ? slotHeight * Mathf.Clamp(middleRise, 0, 1) : 0;
+            float sideX = n == 3 ? slotWidth + gap : (slotWidth + gap) * 0.5f;
+            List<Vector2> centers = n == 3
+                ? new List<Vector2> { new Vector2(machineX - sideX, rowY - rise), new Vector2(machineX, rowY),
+                                      new Vector2(machineX + sideX, rowY - rise) }
+                : new List<Vector2> { new Vector2(machineX - sideX, rowY), new Vector2(machineX + sideX, rowY) };
+            machineBottom = rowY - rise - slotHeight * 0.5f - border;
             for (int i = 0; i < n; i++) {
-                Slot s = new Slot {
-                    center = new Vector2(stackX + (i - (n - 1) * 0.5f) * (slotWidth + gap), machineCenterY),
-                    size = new Vector2(slotWidth, slotHeight)
-                };
+                Slot s = new Slot { center = centers[i], size = new Vector2(slotWidth, slotHeight) };
+                s.frame = Shape("SlotFrame_" + (i + 1), s.center, s.size + Vector2.one * border * 2, machineColor, sortingOrder);
                 s.shape = Shape("Slot_" + (i + 1), s.center, s.size, slotColor, sortingOrder + 1);
                 slots.Add(s);
             }
-            // The options keep the proportions of the pieces of the towers (same box, another size)
-            optionHeight = Mathf.Min(slotHeight * 0.8f, slotWidth * 0.85f / pieceAspect);
 
-            foreach (float x in new[] { modelX, stackX })
-                Shape("Ground", new Vector2(x, groundY - 0.12f), new Vector2(columnWidth * 0.8f, 0.24f), groundColor, sortingOrder);
-
-            nextMarker = Shape("Next", Vector2.zero, Vector2.one, nextColor, sortingOrder + 2);
 
             timeBarSize = new Vector2(half * 2 - 1.2f, 0.26f);
             timeBarCenter = new Vector2(0, -half + bottomMargin * 0.45f);
@@ -369,17 +404,64 @@ namespace MiniGames.Tower
             return MiniGameShapes.Create(board, name, stage.ContainerSprite, new Vector3(center.x, center.y, 0), size, color, order);
         }
 
-        // Height of the pieces of a tower of towerSize pieces: as tall as fits under the machine (and in the column)
+        float TowerSpread => Mathf.Clamp(towerSpread, 0.1f, 0.6f);
+
+        // The highest a tower reaches before it goes down: a little under the machine
+        float TowerTop => machineBottom - 0.4f;
+
+        // Height of the box of the pieces of a tower of towerSize pieces: as tall as fits under the machine (even if
+        // every piece filled its whole box), but never smaller than minPieceHeight (then the tower goes down as it
+        // grows), and as wide as fits between the two towers
         float PieceHeightFor(int size)
         {
             float half = stage.CameraSize;
-            float machineBottom = half - topMargin - machineHeight;
-            float room = machineBottom - 0.4f - groundY;
-            float byWidth = (half - 0.6f) / pieceAspect;
-            return Mathf.Min(maxPieceHeight, byWidth, room / Mathf.Max(1, size));
+            float room = TowerTop - groundY;
+            float byWidth = Mathf.Min(half - 0.6f, half * TowerSpread * 2 - 0.3f) / pieceAspect;
+            float fitting = Mathf.Max(Mathf.Min(minPieceHeight, maxPieceHeight), room / Mathf.Max(1, size));
+            return Mathf.Min(maxPieceHeight, byWidth, fitting);
         }
 
-        Vector2 StackPosition(float x, int index) => new Vector2(x, groundY + pieceHeight * (index + 0.5f));
+        // Both towers go down (smoothly) while the next piece wouldn't fit under the machine: the next place, with
+        // the height of its piece, stays in view
+        void LowerTowers(float dt)
+        {
+            int upTo = Mathf.Min(step + 1, modelPieces.Count);
+            float top = groundY;
+            for (int i = 0; i < upTo; i++)
+                top += DrawnHeight(modelPieces[i], pieceHeight);
+            float target = Mathf.Max(0, top - TowerTop);
+            towerShift = Mathf.MoveTowards(towerShift, target,
+                Mathf.Max(0.5f, Mathf.Abs(target - towerShift) * lowerSpeed) * dt);
+        }
+
+        // Real height of what the piece draws at that size (its box while nothing is drawn yet)
+        static float DrawnHeight(Piece p, float size)
+        {
+            MiniGameFigure f = p.figure;
+            if (f == null || !f.HasVisibleHeight) return size;
+            return (f.VisibleTop - f.VisibleBottom) * Mathf.Max(MiniGameFigure.MinScale, f.scale * size);
+        }
+
+        // From the lowest point of what the piece draws up to its pivot, at that size
+        static float BottomToPivot(Piece p, float size)
+        {
+            MiniGameFigure f = p.figure;
+            if (f == null || !f.HasVisibleHeight) return size * 0.5f;
+            return -f.VisibleBottom * Mathf.Max(MiniGameFigure.MinScale, f.scale * size);
+        }
+
+        // Where the piece of that place of a tower stands: on top of the real heights of the pieces below. Both towers
+        // use the heights of the model, so they always match
+        float BaseY(int index)
+        {
+            float y = groundY - towerShift;
+            for (int i = 0; i < index && i < modelPieces.Count; i++)
+                y += DrawnHeight(modelPieces[i], pieceHeight);
+            return y;
+        }
+
+        Vector2 StackPosition(Piece p, float x, int index) =>
+            new Vector2(x, BaseY(index) + BottomToPivot(p, pieceHeight));
 
         // --- Towers ---
 
@@ -393,11 +475,11 @@ namespace MiniGames.Tower
             covers.Clear();
             ClearOptions();
 
-            towerSize = ClampPieces(pieces + towersDone);
+            towerSize = ClampPieces(pieces + towersDone, maxPieces);
+            towerShift = 0;
             pieceHeight = PieceHeightFor(towerSize);
             CreateModel();
             step = 0;
-            modelCovered = false;
             if (memory) {
                 phase = Phase.Preview;
                 phaseTime = 0;
@@ -406,34 +488,46 @@ namespace MiniGames.Tower
             BeginChoice();
         }
 
-        // A random tower: never the same piece three times in a row. With enough kinds, at least as many different
-        // ones as there are options (the wrong options are taken from them)
+        // A random tower: never the same piece three times in a row
         void CreateModel()
         {
             model.Clear();
             int k = kinds.Count;
-            int wanted = Mathf.Min(k, ClampChoices(choices), towerSize);
-            for (int attempt = 0; attempt < 20; attempt++) {
-                model.Clear();
-                for (int i = 0; i < towerSize; i++) {
-                    int next = Random.Range(0, k);
-                    int c = model.Count;
-                    if (c >= 2 && model[c - 1] == next && model[c - 2] == next)
-                        next = (next + 1 + Random.Range(0, k - 1)) % k;
-                    model.Add(next);
-                }
-                if (new HashSet<int>(model).Count >= wanted) break;
+            for (int i = 0; i < towerSize; i++) {
+                int next = Random.Range(0, k);
+                int c = model.Count;
+                if (c >= 2 && model[c - 1] == next && model[c - 2] == next)
+                    next = (next + 1 + Random.Range(0, k - 1)) % k;
+                model.Add(next);
             }
             for (int i = 0; i < towerSize; i++) {
                 Piece p = CreatePiece(model[i], sortingOrder + 10);
-                p.position = StackPosition(modelX, i);
                 p.size = pieceHeight;
                 modelPieces.Add(p);
-                SpriteRenderer cover = Shape("Cover_" + (i + 1), p.position,
-                    new Vector2(pieceHeight * pieceAspect * 0.95f, pieceHeight * 0.92f), coverColor, sortingOrder + 40);
+                p.position = StackPosition(p, modelX, i);
+                SpriteRenderer cover = Shape("Cover_" + (i + 1), p.position, Vector2.one, coverColor, sortingOrder + 40);
                 cover.gameObject.SetActive(false);
                 covers.Add(cover);
             }
+            PlaceTowers();
+        }
+
+        // The pieces of both towers (and the covers of the model) on top of each other, by the real heights of the
+        // pieces: they change while their drawings load
+        void PlaceTowers()
+        {
+            for (int i = 0; i < modelPieces.Count; i++) {
+                Piece p = modelPieces[i];
+                float bottom = BaseY(i);
+                p.position = new Vector2(modelX, bottom + BottomToPivot(p, pieceHeight));
+                if (i < covers.Count && covers[i] != null) {
+                    float h = DrawnHeight(p, pieceHeight);
+                    covers[i].transform.localPosition = new Vector3(modelX, bottom + h * 0.5f, 0);
+                    covers[i].transform.localScale = new Vector3(pieceHeight * pieceAspect * 0.95f, Mathf.Max(0.05f, h * 0.96f), 1);
+                }
+            }
+            for (int i = 0; i < stacked.Count; i++)
+                stacked[i].position = StackPosition(stacked[i], stackX, i);
         }
 
         Piece CreatePiece(int kind, int order)
@@ -452,28 +546,46 @@ namespace MiniGames.Tower
 
         // --- The machine offers the options ---
 
-        // The right piece in a random slot; the wrong ones are other pieces of the model first, then any other kind
+        // The machine is filled with the next pieces of the model (as many as it has slots, or the ones left),
+        // shuffled. It is filled again only once every one of them was stacked
         void BeginChoice()
         {
             ClearOptions();
-            int right = model[step];
-            List<int> wrong = new List<int>();
-            foreach (int kind in Shuffled(new HashSet<int>(model)))
-                if (kind != right) wrong.Add(kind);
-            for (int kind = 0; kind < kinds.Count; kind++)
-                if (kind != right && !wrong.Contains(kind)) wrong.Add(kind);
-            int rightSlot = Random.Range(0, slots.Count);
-            int w = 0;
-            for (int i = 0; i < slots.Count; i++) {
-                int kind = i == rightSlot ? right : wrong[Mathf.Min(w++, wrong.Count - 1)];
-                Piece p = CreatePiece(kind, sortingOrder + 20);
-                p.position = slots[i].center;
-                p.size = optionHeight;
-                slots[i].piece = p;
-                slots[i].pulse = 1;
-            }
+            int count = Mathf.Min(slots.Count, towerSize - step);
+            List<int> next = new List<int>();
+            for (int i = 0; i < count; i++) next.Add(model[step + i]);
+            next = Shuffled(next);
+            // Fewer pieces than slots (the end of a tower): in random slots
+            List<int> slotOrder = Shuffled(new List<int> { 0, 1, 2 }.GetRange(0, slots.Count));
+            for (int i = 0; i < count; i++)
+                FillSlot(slotOrder[i], next[i]);
+            Choose();
+        }
+
+        void FillSlot(int index, int kind)
+        {
+            Slot s = slots[index];
+            DestroyPiece(s.piece);
+            Piece p = CreatePiece(kind, sortingOrder + 20);
+            p.position = s.center;
+            // The same size as the pieces of the towers
+            p.size = pieceHeight;
+            s.piece = p;
+            s.pulse = 1;
+        }
+
+        // The next pick (its points count the time from now)
+        void Choose()
+        {
             phase = Phase.Choosing;
             choiceStart = Time.time;
+        }
+
+        bool MachineEmpty()
+        {
+            foreach (Slot s in slots)
+                if (s.piece != null) return false;
+            return true;
         }
 
         static List<int> Shuffled(IEnumerable<int> values)
@@ -516,10 +628,10 @@ namespace MiniGames.Tower
             Piece p = slot.piece;
             if (p == null) return;
             slot.piece = null;
-            ClearOptions();
             loose.Add(p);
             p.figure.SetSortingOrder(sortingOrder + 30);
-            Vector2 target = StackPosition(stackX, step);
+            // On top of the tower being built
+            Vector2 target = StackPosition(p, stackX, step);
             if (p.kind == model[step]) {
                 int points = MiniGameScoring.TowerPiece(Time.time - choiceStart, streak);
                 streak++;
@@ -527,7 +639,7 @@ namespace MiniGames.Tower
                 SetScore(bonus);
                 Drop(p, target, pieceHeight, () => OnStacked(p, points));
             } else {
-                Drop(p, target, pieceHeight, () => OnRejected(p));
+                Drop(p, target, pieceHeight, () => OnRejected(p, index));
             }
             phase = Phase.Dropping;
         }
@@ -543,7 +655,8 @@ namespace MiniGames.Tower
             p.onLanded = onLanded;
         }
 
-        // The right piece on the tower: points where it landed, and the next one (or the tower is done)
+        // The right piece on the tower: points where it landed, and the next pick (the machine filled again once it
+        // is empty, or the tower is done)
         void OnStacked(Piece p, int points)
         {
             // Landed after the time was over: it only stays on the tower
@@ -565,11 +678,13 @@ namespace MiniGames.Tower
                 StartTowerDone();
                 return;
             }
-            BeginChoice();
+            if (MachineEmpty()) BeginChoice();
+            else Choose();
         }
 
-        // The wrong piece bounces off the top of the tower and leaves the view; a life is lost
-        void OnRejected(Piece p)
+        // The wrong piece bounces off the top of the tower and leaves the view; a life is lost, and the same piece
+        // comes back to its slot of the machine
+        void OnRejected(Piece p, int slot)
         {
             p.rejected = true;
             float side = Random.value < 0.5f ? -1 : 1;
@@ -584,10 +699,14 @@ namespace MiniGames.Tower
             if (livesLeft <= 0) {
                 phase = Phase.Ending;
                 phaseTime = 0;
+                ExplodeTowers();
                 return;
             }
-            // The same piece again, the options shuffled
-            Wait(0.45f, BeginChoice);
+            int kind = p.kind;
+            Wait(0.45f, () => {
+                FillSlot(slot, kind);
+                Choose();
+            });
         }
 
         void Wait(float seconds, Action then)
@@ -606,7 +725,7 @@ namespace MiniGames.Tower
             int points = MiniGameScoring.TowerDonePerPiece * towerSize;
             bonus += points;
             SetScore(bonus);
-            ReportPointsWon(points, board.TransformPoint(StackPosition(stackX, towerSize / 2)));
+            ReportPointsWon(points, board.TransformPoint(new Vector3(stackX, (BaseY(0) + BaseY(towerSize)) * 0.5f, 0)));
             for (int i = 0; i < stacked.Count; i++) {
                 stacked[i].jump = 1 + i * 0.08f;
                 if (!string.IsNullOrEmpty(stackAnim)) stacked[i].figure.PlayAnim(stackAnim);
@@ -697,24 +816,55 @@ namespace MiniGames.Tower
                     }
                     break;
                 case Phase.Ending:
-                    // The wrong piece is seen leaving before the end
-                    if (phaseTime >= 0.9f) {
+                    // The pieces of the towers are seen flying away before the end
+                    if (phaseTime >= loseTime) {
                         Finish();
                         return;
                     }
                     break;
             }
 
+            // Once the towers exploded, their pieces fly on their own
+            if (phase != Phase.Ending) {
+                LowerTowers(dt);
+                PlaceTowers();
+            }
             foreach (Piece p in modelPieces) Animate(p, dt);
             foreach (Piece p in stacked) Animate(p, dt);
             foreach (Slot s in slots) AnimateSlot(s, dt);
             for (int i = loose.Count - 1; i >= 0; i--) Animate(loose[i], dt);
-            UpdateNextMarker();
+        }
+
+        // Game lost: every piece of both towers explodes and flies away to any side, spinning
+        void ExplodeTowers()
+        {
+            foreach (SpriteRenderer c in covers) if (c != null) c.gameObject.SetActive(false);
+            List<Piece> all = new List<Piece>(modelPieces);
+            all.AddRange(stacked);
+            int effects = 0;
+            foreach (Piece p in Shuffled(all)) {
+                if (p.figure == null || p.figure.pivot == null) continue;
+                p.jump = 0;
+                p.rejected = true;
+                // Any direction, more often up (it falls back with the gravity of Animate)
+                float angle = Random.Range(-40f, 220f) * Mathf.Deg2Rad;
+                p.velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * Random.Range(5f, 10f);
+                p.spin = Random.Range(-700f, 700f);
+                if (effects++ < 12) stage.PlayEffect(MiniGameEffect.Explosion, p.figure.pivot.position, p.size);
+            }
+        }
+
+        static List<Piece> Shuffled(List<Piece> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--) {
+                int j = Random.Range(0, i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+            return list;
         }
 
         void CoverModel()
         {
-            modelCovered = true;
             for (int i = step; i < covers.Count; i++)
                 if (covers[i] != null) covers[i].gameObject.SetActive(true);
         }
@@ -728,27 +878,16 @@ namespace MiniGames.Tower
             timeFill.transform.localPosition = new Vector3(timeBarCenter.x - (timeBarSize.x - width) * 0.5f, timeBarCenter.y, 0);
         }
 
-        // Behind the piece of the model that comes next (pulsing). Hidden while there is nothing to choose
-        void UpdateNextMarker()
-        {
-            if (nextMarker == null) return;
-            bool show = (phase == Phase.Choosing || phase == Phase.Dropping || phase == Phase.Waiting) && step < towerSize;
-            nextMarker.gameObject.SetActive(show);
-            if (!show) return;
-            Vector2 at = StackPosition(modelX, step);
-            // Under the piece of the model; over its cover once the model is covered
-            nextMarker.sortingOrder = modelCovered ? sortingOrder + 41 : sortingOrder + 2;
-            float pulse = 1 + Mathf.Sin(Time.time * 6) * 0.04f;
-            nextMarker.transform.localPosition = new Vector3(at.x, at.y, 0);
-            nextMarker.transform.localScale = new Vector3(pieceHeight * pieceAspect * pulse, pieceHeight * 0.96f * pulse, 1);
-        }
-
         void AnimateSlot(Slot s, float dt)
         {
             if (s.shape == null) return;
             s.pulse = Mathf.Max(0, s.pulse - dt * 4);
             float k = 1 + s.pulse * 0.06f;
             s.shape.transform.localScale = new Vector3(s.size.x * k, s.size.y * k, 1);
+            if (s.frame != null) {
+                Vector2 framed = s.size + Vector2.one * SlotBorder * 2;
+                s.frame.transform.localScale = new Vector3(framed.x * k, framed.y * k, 1);
+            }
             if (s.piece != null) Animate(s.piece, dt);
         }
 

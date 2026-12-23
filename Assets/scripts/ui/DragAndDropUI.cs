@@ -14,6 +14,9 @@ namespace UI
         [SerializeField] Dictionary<ItemData, ItemButton> all;
         [SerializeField] Items items;
         [SerializeField] InputManager inputManager;
+        [Tooltip("A piece added with a click lands this far from the center of its part, at random (times the " +
+                 "smaller half size of the part)")]
+        [SerializeField] float randomPlacement = 0.35f;
         CanvasGroup canvasGroup;
 
         private void Awake()
@@ -67,21 +70,31 @@ namespace UI
             ItemInScene newItem = items.AddNewItemFromMenu(i);
             CharacterPartsHelper.parts part = UIManager.Instance.part;
             BoardItems.BodyPart bp = UIManager.Instance.boardUI.activeBoardItem.GetBodyPart(part);
-            Vector3 dest = bp.transform.position;
+            Vector3 dest = bp.transform.position + RandomOffset(bp);
             newItem.transform.position = dest;
             newItem.data.part = (CharacterPartsHelper.parts)(int)UIManager.Instance.part;
             newItem.InitItemInPart(bp);
             Events.OnStopDrag(newItem, dest);
             StartCoroutine(Cascade(newItem));
         }
+        // Somewhere near the center of the part, so the pieces added one after the other don't pile up
+        Vector3 RandomOffset(BoardItems.BodyPart bp)
+        {
+            Collider2D area = bp.GetComponentInChildren<Collider2D>();
+            float radius = area != null ? Mathf.Min(area.bounds.extents.x, area.bounds.extents.y) * randomPlacement : 0;
+            return (Vector3)(UnityEngine.Random.insideUnitCircle * radius);
+        }
+
         IEnumerator Cascade(ItemInScene i)
         {
-            i.Appear(2);
-            //i.SetAudioForCascade(UnityEngine.Random.Range(1,11));
-            yield return new WaitForSeconds(3 * Time.deltaTime);
-            i.AppearAction();            
-            //i.Invoke(nameof(i.PlayAudioForCascade), Time.deltaTime * 30);
-            yield return new WaitForSeconds(3 * Time.deltaTime);
+            if (i == null) yield break; // dropped out of its part: deleted
+            // It comes in building itself (with its mirror, for a hand or a foot)
+            items.AppearPieces(i.transform, sound: false);
+            ItemInScene mirror = i.GetMirror();
+            if (mirror != null)
+                items.AppearPieces(mirror.transform, sound: false);
+            yield return new WaitForSeconds(6 * Time.deltaTime);
+            if (i == null) yield break;
             i.SetCollider(true);
             yield return new WaitForSeconds(24 * Time.deltaTime);
             AudioManager.Instance.uiSfxManager.PlayNextScale("drop", new int[] { -4, -2, 0, 3, 5, 8});

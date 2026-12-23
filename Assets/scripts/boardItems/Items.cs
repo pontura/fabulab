@@ -22,8 +22,47 @@ namespace BoardItems
         public Inventary inventary;
         public Transform container;
 
+        // The pieces of a work that is opened (or of a preset), and each piece added, come in building themselves
+        readonly PiecesAssembly assembly = new PiecesAssembly();
+        int cascadeSoundIndex; // the note of the next piece that comes in (one higher each time)
+        // Pieces that come in without their note (ex: a piece added with a click has its own sound)
+        readonly HashSet<ItemInScene> silentPieces = new HashSet<ItemInScene>();
+
+        // Its new pieces come in (the ones already in the board stay)
+        public void AppearPieces(Transform root, bool sound = true)
+        {
+            if (root == null) return;
+            if (!sound) {
+                silentPieces.RemoveWhere(i => i == null);
+                foreach (ItemInScene item in root.GetComponentsInChildren<ItemInScene>())
+                    silentPieces.Add(item);
+            }
+            assembly.StartBatch(Time.time);
+            assembly.Collect(root);
+        }
+
+        // Every piece coming in at its place now (ex: before a picture of the work, or before it is measured)
+        public void FinishAppearing()
+        {
+            assembly.Finish();
+        }
+
+        void LateUpdate()
+        {
+            assembly.Tick(null, UIManager.Instance != null ? UIManager.Instance.boardUI.cam : null, Time.time);
+        }
+
+        void OnPieceStarted(ItemInScene item)
+        {
+            if (silentPieces.Remove(item))
+                return;
+            item.SetAudioForCascade(cascadeSoundIndex++);
+            item.PlayAudioForCascade();
+        }
+
         void Start()
         {
+            assembly.PieceStarted = OnPieceStarted;
             Events.EditMode += EditMode;
             Events.OnStopDrag += OnStopDrag;
             Events.InitGallery += InitGallery;            
@@ -655,7 +694,8 @@ namespace BoardItems
             FinishEditingItem(itemInScene);
             return newItem;
         }
-        public void AddSceneObjectTo(SOPartData wd, BoardItemManager newBoardItemManager, Transform container, SavedIData savedIOData = null)
+        // Returns the object made, inside the container
+        public BoardItemManager AddSceneObjectTo(SOPartData wd, BoardItemManager newBoardItemManager, Transform container, SavedIData savedIOData = null)
         {
             BoardItemManager boardItemManager = Instantiate(newBoardItemManager, container);
             boardItemManager.name = "Object " + wd.id;
@@ -684,8 +724,22 @@ namespace BoardItems
             //UIManager.Instance.boardUI.items.ScaleSnaped(-snapScale);
 
             boardItemManager.SetInteractableObject(wd.id,  OnObjectMerged, savedIOData);
+            return boardItemManager;
+        }
 
+        // An object added inside a work comes in as one piece: its own pieces stop being pieces at the end of this
+        // frame (SetInteractableObject), so it is collected on the next one
+        public void AppearObjectNextFrame(BoardItemManager added)
+        {
+            if (added != null)
+                StartCoroutine(AppearObject(added));
+        }
 
+        IEnumerator AppearObject(BoardItemManager added)
+        {
+            yield return null;
+            if (added != null)
+                AppearPieces(added.transform);
         }
         void OnObjectMerged(BoardItemManager boardItemManager)
         {
@@ -711,6 +765,11 @@ namespace BoardItems
                 Events.ColorizeEyebrows(cascade ? "" : wd.id, characterData.eyebrowsColor);
             }
             print("open work boardItemManager: " + boardItemManager.name + " id: " + wd.id + " cascade: " + cascade);
+            // Only its new pieces build themselves (ex: a preset of one part keeps the rest of the character still)
+            if (cascade) {
+                assembly.Ignore(boardItemManager.transform);
+                cascadeSoundIndex = 0;
+            }
 
             foreach (SavedIData itemData in wd.items)
             {
@@ -730,8 +789,10 @@ namespace BoardItems
                 //}
                 //newItem.GetComponent<ItemInScene>().Appear();
             }
-            if (cascade)
-                StartCoroutine(Cascade(boardItemManager, wd));            
+            if (cascade) {
+                AppearPieces(boardItemManager.transform);
+                StartCoroutine(Cascade(boardItemManager, wd));
+            }
         }
 
         void LoadBgSos(BoardItemManager boardItemManager, Transform bgContainer, Transform container) {
@@ -838,28 +899,11 @@ namespace BoardItems
         }
 
         IEnumerator Cascade(BoardItemManager boardItemManager, SOPartData wd) {
+            // The pieces come in building themselves (AppearPieces, called by OpenWork), each one with its note
             CharacterPartsHelper.parts partActive = UIManager.Instance.part;
-            int index = 0;
             foreach (ItemInScene i in boardItemManager.GetComponentsInChildren<ItemInScene>())
-            {
-                if (i.data.part == partActive || partActive == CharacterPartsHelper.parts.none) {
-                    i.Appear();
-                    i.SetAudioForCascade(index);
-                    index++;
-                }
-            }
-            yield return new WaitForSeconds(0.05f);
-            foreach (ItemInScene i in boardItemManager.GetComponentsInChildren<ItemInScene>())
-            {
-                if (i.data.part == partActive || partActive == CharacterPartsHelper.parts.none)
-                {
-                    i.AppearAction();                    
-                    i.Invoke(nameof(i.PlayAudioForCascade),Time.deltaTime*30);
-                    yield return new WaitForSeconds(0.05f);
-                }
-                if(i.data.part == partActive)
+                if (i.data.part == partActive)
                     i.SetCollider(true);
-            }
             yield return new WaitForSeconds(0.05f);
             foreach (SavedIData soID in soIDs) {
                 print("open SO in background soID: " + soID.soID);
@@ -869,7 +913,7 @@ namespace BoardItems
                     BoardItemManager boardItemManager_to_add = go.AddComponent<BoardItemManager>();
 
                     Destroy(go.gameObject);
-                    AddSceneObjectTo(soPartData, boardItemManager_to_add, boardItemManager.GetBodyPart((CharacterPartsHelper.parts)soID.part).transform, soID);
+                    StartCoroutine(AppearObject(AddSceneObjectTo(soPartData, boardItemManager_to_add, boardItemManager.GetBodyPart((CharacterPartsHelper.parts)soID.part).transform, soID)));
                 } else {
                     print("open work itemData.soID not found: " + soID.soID);
 
@@ -878,7 +922,7 @@ namespace BoardItems
                         BoardItemManager boardItemManager_to_add = go.AddComponent<BoardItemManager>();
 
                         Destroy(go.gameObject);
-                        AddSceneObjectTo(partData, boardItemManager_to_add, boardItemManager.GetBodyPart((CharacterPartsHelper.parts)soID.part).transform, soID);
+                        StartCoroutine(AppearObject(AddSceneObjectTo(partData, boardItemManager_to_add, boardItemManager.GetBodyPart((CharacterPartsHelper.parts)soID.part).transform, soID)));
                     });
                 }
             }

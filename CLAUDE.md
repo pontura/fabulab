@@ -48,7 +48,7 @@ its last successful run, and blocks the turn while there are errors.
 - Points are only defined in `MiniGameScoring`.
 - Figures are built with `MiniGameFigure` on a `MiniGameStage`, and their pieces load asynchronously.
 - Minigames and stories embed copies of the works they show (`works` / `storyAssets`). Never copy a work into the artist's inventory because a story or minigame uses it.
-- A character can appear only once per film.
+- A story can have the same character (or object) more than once. Actions and expressions go to each avatar (`Avatar.SetAnim` / `SetExpression`), never by character id.
 
 ## Web conventions
 - Firebase RTDB is the data store, Storage holds the images, and Auth signs people in. Guests are anonymous users.

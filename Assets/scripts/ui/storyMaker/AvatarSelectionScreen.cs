@@ -14,12 +14,10 @@ namespace UI.MainApp.Home.User
             base.Start();
             Cancel();
             Events.UseOthersCharacter += UseOthersCharacter;
-            StoryMakerEvents.OnStoryChanged += RefreshUsedCharacters;
         }
         protected override void OnDestroy() {
             base.OnDestroy();
             Events.UseOthersCharacter -= UseOthersCharacter;
-            StoryMakerEvents.OnStoryChanged -= RefreshUsedCharacters;
         }
 
         protected override void LoadNext()
@@ -37,18 +35,7 @@ namespace UI.MainApp.Home.User
                 if (meta.isPublic && !charactersData.IsMyCharacter(meta.id) && charactersData.GetUserCharacter(meta.id) == null)
                     AddFilteredElement(meta.id);
             }
-            RefreshUsedCharacters();
             Invoke(nameof(OnLoadedDone), Time.deltaTime * 3);
-        }
-
-        // A film has each character only once: the ones already in it are greyed out
-        void RefreshUsedCharacters() {
-            if (ScenesManager.Instance == null)
-                return;
-            foreach (ItemSelectorBtn btn in worksContainer.GetComponentsInChildren<ItemSelectorBtn>(true)) {
-                if (!string.IsNullOrEmpty(btn.Id))
-                    btn.SetUsed(ScenesManager.Instance.HasElement(btn.Id, SceneElementType.AVATAR));
-            }
         }
 
         protected override bool IsOwn(string id) {

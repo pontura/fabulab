@@ -53,6 +53,8 @@ namespace MiniGames
         public string lanePreset;
         // A character of the obstacles is gone through by the dash of the main character (default: it keeps walking)
         public string characterDashedAnim;
+        // The animation of the main character during the whole game (the dash and the end aside). Empty: running
+        public string playerAnim;
         // The power-up: an object to collect in the lanes. Collecting it makes the main one blink and go through
         // every obstacle for powerUpDuration seconds (1 to 5; 0: the default of the game). Empty: none
         public string powerUpObjectId;
@@ -63,6 +65,10 @@ namespace MiniGames
         // Height of the line where every object of the parallax stands, from the default one of the game
         // (RunnerParallax.y, in the inspector): the editor shows the resulting Y. 0: the default
         public float parallaxOffsetY;
+        // Distance between the edges of two objects of the parallax (0 = touching), saved as a difference from the
+        // default one of the game (RunnerParallax.gap, in the inspector), so the minigames made before keep it.
+        // The editor shows the resulting distance (0 to RunnerMiniGame.MaxParallaxGap)
+        public float parallaxGapOffset;
 
         public RunnerDesign Clone() => (RunnerDesign)MemberwiseClone();
     }
@@ -199,8 +205,10 @@ namespace MiniGames
     {
         // Options the machine offers each time: 2 or 3
         public int choices;
-        // Pieces of the first tower (each next one has one more, up to TowerMiniGame.MaxPieces)
+        // Pieces of the first tower (each next one has one more, up to maxPieces)
         public int pieces;
+        // The most pieces a tower can have: 10 to 30 (TowerMiniGame.MinMaxPieces, MaxMaxPieces). 0: 10
+        public int maxPieces;
         // Mistakes before the game is over
         public int lives;
         // Memory mode: the model is shown memorySeconds at the start of each tower, then covered

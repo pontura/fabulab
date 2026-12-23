@@ -222,6 +222,13 @@ namespace Yaguar.StoryMaker.Editor
             return pos;
         }
 
+        // Seconds the characters and objects take to move from a keyframe to the next one (they start after
+        // delayFactor of it)
+        public float MoveTime(SceneData scene) {
+            float duration = Mathf.Max(scene != null ? scene.duration : 0, minKeyframeDuration);
+            return duration - duration * delayFactor;
+        }
+
         IEnumerator MoveAvatarsAfter(float delay, float duration) {
             yield return new WaitForSeconds(delay);
             if (IsPlaying)

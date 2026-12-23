@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { asset } from '../common/asset'
+import { findWork } from '../data/works'
 import type { StoryCommand, StoryFont, StoryOptions, StorySelected } from './storyEditor'
 
 interface Props {
@@ -25,11 +26,15 @@ export function StorySelectionTools({ selected, options, send }: Props) {
   )
   const isCharacter = selected.kind === 'character'
   const isBalloon = selected.kind === 'balloon'
+  const workName = useWorkName(selected)
 
   return (
     <div className="story-selection">
       <div className="story-selection-head">
-        <h3 className="minigame-editor-subtitle">{titles[selected.kind]}</h3>
+        <h3 className="minigame-editor-subtitle">
+          {titles[selected.kind]}
+          {workName && `: ${workName}`}
+        </h3>
         <button type="button" className="button button-primary" onClick={() => send({ type: 'deselect' })}>
           Listo
         </button>
@@ -118,6 +123,22 @@ export function StorySelectionTools({ selected, options, send }: Props) {
         </>
       )}
 
+      <div className="story-tool-row" role="group" aria-label="Copiar y ordenar">
+        <ToolButton label="Duplicar" onClick={() => send({ type: 'duplicate' })}>
+          <path d="M9 9h10v10H9zM5 15V5h10" />
+        </ToolButton>
+        {!isBalloon && (
+          <>
+            <ToolButton label="Mandar al frente" onClick={() => send({ type: 'front' })}>
+              <path d="M4 14h11v6H4zM9 10h11v6M12 3v6M9 6l3-3 3 3" />
+            </ToolButton>
+            <ToolButton label="Mandar atrás de todo" onClick={() => send({ type: 'back' })}>
+              <path d="M9 4h11v6H9zM4 8h11v6H4M12 15v6M9 18l3 3 3-3" />
+            </ToolButton>
+          </>
+        )}
+      </div>
+
       <div className="story-selection-actions">
         {!isBalloon && (
           <>
@@ -130,7 +151,7 @@ export function StorySelectionTools({ selected, options, send }: Props) {
           </>
         )}
         <button type="button" className="button button-danger" onClick={() => send({ type: 'remove' })}>
-          Sacar de la escena
+          Borrar
         </button>
       </div>
     </div>
@@ -138,6 +159,27 @@ export function StorySelectionTools({ selected, options, send }: Props) {
 }
 
 // The text of the balloon: written here, it goes to the story as it is typed
+// The name of the selected character or object (null: a balloon, still loading, or a work without a name, ex:
+// deleted by its author: the story shows its own copy)
+function useWorkName(selected: StorySelected): string | null {
+  const [name, setName] = useState<string | null>(null)
+  const { kind, workId } = selected
+  useEffect(() => {
+    setName(null)
+    if (kind === 'balloon' || !workId) return
+    let current = true
+    findWork(kind === 'character' ? 'characters' : 'so', workId)
+      .then((work) => {
+        if (current) setName(work?.name.trim() || null)
+      })
+      .catch(() => {})
+    return () => {
+      current = false
+    }
+  }, [kind, workId])
+  return name
+}
+
 function BalloonText({ selected, send }: { selected: StorySelected; send: (command: StoryCommand) => void }) {
   const field = useRef<HTMLTextAreaElement>(null)
   // Its own copy: the answers of Unity come late and would move the cursor while typing

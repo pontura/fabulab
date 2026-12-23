@@ -19,7 +19,20 @@ namespace Yaguar.StoryMaker.Editor
         }
         [SerializeField] private List<SceneData> scenes;
 
-        public int currentSceneId;
+        // The active keyframe (1 based). Changing it ends the "just added" of its characters and objects
+        public int currentSceneId {
+            get => activeSceneId;
+            set {
+                if (value != activeSceneId)
+                    justAdded.Clear();
+                activeSceneId = value;
+            }
+        }
+        int activeSceneId;
+        // Characters and objects (itemName) added in the active keyframe since it became the active one: while it
+        // stays active, moving, scaling or rotating them does the same in the next keyframes that have them (they
+        // were added to them too, AddItemToNextScenesSameBG)
+        readonly HashSet<string> justAdded = new HashSet<string>();
         public string currentFDataID;
         public FilmData currentFilmData;
 
@@ -179,8 +192,10 @@ namespace Yaguar.StoryMaker.Editor
             if (scene == null)
                 return;
             scene.AddSO(soData);
-            if (soData is SOAvatarData || soData is SOPropData)
+            if (soData is SOAvatarData || soData is SOPropData) {
                 AddItemToNextScenesSameBG(soData);
+                justAdded.Add(soData.itemName);
+            }
             MarkChanged();
         }
 
@@ -188,7 +203,22 @@ namespace Yaguar.StoryMaker.Editor
             SceneData scene = GetActiveScene();
             if (scene == null || !scene.UpdateSO(soData))
                 return;
+            if (justAdded.Contains(soData.itemName))
+                UpdateInNextScenes(soData);
             MarkChanged();
+        }
+
+        // One just added (justAdded): its position, size and rotation also in every next keyframe that has it. The
+        // rest (its side, action, depth...) stays as each keyframe has it
+        void UpdateInNextScenes(SOData soData) {
+            for (int i = currentSceneId; i < scenes.Count; i++) {
+                SceneElement element = scenes[i].GetScenesElements().Find(e => e.data.itemName == soData.itemName);
+                if (element == null)
+                    continue;
+                element.data.pos = new V3(soData.pos.x, soData.pos.y, element.data.pos.z);
+                element.data.size = soData.size;
+                element.data.rot = soData.rot;
+            }
         }
 
         public void RemoveFromActiveScene(SOData soData) {

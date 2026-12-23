@@ -22,8 +22,6 @@ export interface StoryState {
   changed: boolean
   // The active keyframe has a background
   hasBackground: boolean
-  // The characters in it: a story has each one only once
-  usedCharacters: string[]
   // The kinds of balloons that can be added (WordBalloon.balloonTypes)
   balloons: string[]
   // The selected one is replaced by the next one picked of this kind. null: none
@@ -149,6 +147,10 @@ export type StoryCommand =
   // Tools of the selected one
   | { type: 'anim' | 'expression'; id: string }
   | { type: 'flip' | 'edit' | 'replace' | 'remove' | 'deselect' }
+  // A copy beside it, which becomes the selected one
+  | { type: 'duplicate' }
+  // In front of / behind every other character and object (the balloons are always in front)
+  | { type: 'front' | 'back' }
   | { type: 'scale'; up: boolean }
   | { type: 'rotate'; left: boolean }
   | { type: 'text'; text: string }

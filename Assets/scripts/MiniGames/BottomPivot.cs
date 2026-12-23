@@ -68,21 +68,33 @@ namespace MiniGames
         // with its transparent margins; the vertices of its mesh hug the drawing (tight mesh)
         public static float VisibleMinY(SpriteRenderer sr)
         {
+            VisibleRangeY(sr, out float minY, out _);
+            return minY;
+        }
+
+        // Lowest and highest points of what the sprite draws, in world space (see VisibleMinY)
+        public static void VisibleRangeY(SpriteRenderer sr, out float minY, out float maxY)
+        {
+            minY = sr.bounds.min.y;
+            maxY = sr.bounds.max.y;
             if (sr.drawMode != SpriteDrawMode.Simple)
-                return sr.bounds.min.y;
+                return;
             if (!verticesCache.TryGetValue(sr.sprite, out Vector2[] vertices)) {
                 vertices = sr.sprite.vertices;
                 verticesCache[sr.sprite] = vertices;
             }
             if (vertices == null || vertices.Length == 0)
-                return sr.bounds.min.y;
+                return;
             Transform t = sr.transform;
             float flipX = sr.flipX ? -1 : 1;
             float flipY = sr.flipY ? -1 : 1;
-            float minY = float.MaxValue;
-            foreach (Vector2 v in vertices)
-                minY = Mathf.Min(minY, t.TransformPoint(new Vector3(v.x * flipX, v.y * flipY, 0)).y);
-            return minY;
+            minY = float.MaxValue;
+            maxY = float.MinValue;
+            foreach (Vector2 v in vertices) {
+                float y = t.TransformPoint(new Vector3(v.x * flipX, v.y * flipY, 0)).y;
+                minY = Mathf.Min(minY, y);
+                maxY = Mathf.Max(maxY, y);
+            }
         }
 
         public static bool Align(Transform pivot, Transform content, bool itemsOnly = false)

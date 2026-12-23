@@ -22,8 +22,8 @@ namespace WebEditor
     //                     fonts: { id, label, file } (file: of public/fonts/story in the page); colors: { value,
     //                     label, color }; lightings: { id, steps } (steps: "#rrggbbaa" from darker to lighter);
     //                     cameras: the names of the zooms
-    //   storyState        { protocol, id, name, isCopy, isPublic, canDelete, changed, hasBackground, usedCharacters,
-    //                       balloons, replacing, selected }
+    //   storyState        { protocol, id, name, isCopy, isPublic, canDelete, changed, hasBackground, balloons,
+    //                       replacing, selected }
     //                     when it opens and after each change. replacing: "character" or "object" while the selected
     //                     one is replaced by the next one picked (null: none). selected: the one whose tools are shown
     //                     (null: none) { kind: "character" | "object" | "balloon", itemName, workId, flipped, anim,
@@ -47,6 +47,8 @@ namespace WebEditor
     //   Tools of the selected one:
     //   { type: "anim" | "expression", id }                 a character
     //   { type: "flip" | "edit" | "replace" | "remove" | "deselect" }
+    //   { type: "duplicate" }                               a copy beside it, selected (not a background)
+    //   { type: "front" | "back" }                          in front of / behind every other character and object
     //   { type: "scale", up }  { type: "rotate", left }
     //   { type: "text", text }  { type: "font", id }  { type: "colors", bg, font }   a balloon
     //   The film:
@@ -213,6 +215,9 @@ namespace WebEditor
                         done = editor.WebSelectionCommand(type, (string)command["id"], false);
                         break;
                     case "flip":
+                    case "duplicate":
+                    case "front":
+                    case "back":
                     case "edit":
                     case "replace":
                     case "remove":
@@ -300,7 +305,6 @@ namespace WebEditor
                 canDelete = editor.CanDelete,
                 changed = editor.HasChanges,
                 hasBackground = editor.HasBackground,
-                usedCharacters = editor.UsedCharacters(),
                 balloons = StoryEditorScreen.BalloonTypes(),
                 replacing = editor.WebReplacing,
                 selected = DescribeSelected(),
@@ -356,7 +360,8 @@ namespace WebEditor
                 // The character or object (a balloon: its kind)
                 workId = data.id ?? "",
                 flipped = data.goLeft,
-                anim = avatar != null ? avatar.anim : null,
+                // Without an action of its own, the walk or run it does by itself moving to the next keyframe
+                anim = avatar != null ? editor.ShownAnim(avatar) : null,
                 expression = avatar != null ? avatar.emoji : null,
                 text = balloon != null ? balloon.inputValue ?? "" : null,
                 fontId = balloon != null ? balloon.fontId : 0,

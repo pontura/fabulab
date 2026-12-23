@@ -246,6 +246,7 @@ namespace UI.MainApp
         void SaveWork()
         {
             Events.OnNewBodyPartSelected(null);
+            UIManager.Instance.boardUI.items.FinishAppearing(); // no piece still coming in in the picture
             UIManager.Instance.boardUI.screenshot.TakeShot(Vector2Int.zero, OnTakeShotDone);
         }
         // Told once the profile picture is uploaded (true), or when it could not be taken (false)
@@ -268,6 +269,7 @@ namespace UI.MainApp
         }
         void SaveProfilePicDelayed()
         {
+            UIManager.Instance.boardUI.items.FinishAppearing(); // no piece still coming in in the picture
             UIManager.Instance.boardUI.screenshot.TakeShot(Data.Instance.charactersData.ThumbSize, SaveProfilePictureDone);
         }
         public void SaveProfilePictureDone(Texture2D tex)

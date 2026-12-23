@@ -259,7 +259,7 @@ namespace MiniGames
             posterIsSplash = MiniGameCutscene.Exists(splashId);
             if (posterIsSplash) {
                 // It loops until PLAY
-                cutscene.Play(splashId, view, LoopSplash, ShowCutsceneView);
+                cutscene.Play(splashId, view, LoopSplash, ShowCutsceneView, assemble: true);
                 return;
             }
             if (!string.IsNullOrEmpty(splashId))

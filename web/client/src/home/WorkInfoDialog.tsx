@@ -54,6 +54,7 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const panel = useRef<HTMLDivElement>(null)
+  const nameField = useRef<HTMLInputElement>(null)
 
   // Another work (ex: the copy just made): its own values
   useEffect(() => {
@@ -116,6 +117,17 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
     [busy],
   )
 
+  // A public character or object needs a name (so the other artists can find it and know what it is)
+  const needsName = kind !== 'stories' && info.isPublic && !info.name
+
+  // False (and the name asked for) while it can't be saved
+  const checkName = useCallback(() => {
+    if (!needsName || !dirty) return true
+    setError(`Para que ${articleFor(label)} ${label} sea público, ponele un nombre.`)
+    nameField.current?.focus()
+    return false
+  }, [needsName, dirty, label])
+
   const saveIfDirty = useCallback(async () => {
     if (!dirty || tags === null) return
     await saveWorkInfo(kind, work.id, info)
@@ -124,11 +136,12 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
 
   const close = useCallback(() => {
     if (!dirty) return onClose()
+    if (!checkName()) return
     run(async () => {
       await saveIfDirty()
       onClose()
     }, 'No pudimos guardar los cambios.')
-  }, [dirty, onClose, run, saveIfDirty])
+  }, [dirty, onClose, run, saveIfDirty, checkName])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -146,12 +159,14 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
   }
 
   const edit = () =>
+    checkName() &&
     run(async () => {
       await saveIfDirty()
       onEdit()
     }, 'No pudimos guardar los cambios.')
 
   const duplicate = () =>
+    checkName() &&
     run(async () => {
       await saveIfDirty()
       const copyId = await duplicateWork(kind, work.userID, work.id, info.name)
@@ -222,14 +237,20 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
               {kind === 'stories' ? 'Título' : 'Nombre'}
             </label>
             <input
+              ref={nameField}
               id="work-dialog-name"
               className="field"
               value={name}
               maxLength={60}
-              placeholder={kind === 'stories' ? 'Sin título' : 'Sin nombre'}
-              onChange={(e) => setName(e.target.value)}
+              placeholder={kind === 'stories' ? 'Sin título' : needsName ? 'Escribí un nombre' : 'Sin nombre'}
+              onChange={(e) => {
+                setName(e.target.value)
+                setError('')
+              }}
+              aria-invalid={needsName || undefined}
               disabled={busy}
             />
+            {needsName && <p className="work-dialog-text">Para que sea público necesita un nombre.</p>}
 
             <span className="work-dialog-label">Visibilidad</span>
             <div className="work-dialog-privacy" role="radiogroup" aria-label="Visibilidad">
@@ -238,7 +259,10 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
                 role="radio"
                 aria-checked={!isPublic}
                 className={`chip ${!isPublic ? 'is-on' : ''}`}
-                onClick={() => setIsPublic(false)}
+                onClick={() => {
+                  setIsPublic(false)
+                  setError('')
+                }}
                 disabled={busy}
               >
                 {feminine ? 'Privada' : 'Privado'}
@@ -248,7 +272,11 @@ export function WorkInfoDialog({ kind, kindName, work, onEdit, onDuplicated, onC
                 role="radio"
                 aria-checked={isPublic}
                 className={`chip ${isPublic ? 'is-on' : ''}`}
-                onClick={() => setIsPublic(true)}
+                onClick={() => {
+                  setIsPublic(true)
+                  // Without a name: the cursor goes there
+                  if (kind !== 'stories' && !name.trim()) nameField.current?.focus()
+                }}
                 disabled={busy}
               >
                 {feminine ? 'Pública' : 'Público'}

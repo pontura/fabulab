@@ -96,6 +96,7 @@ namespace UI.MainApp
         void SaveWork()
         {
             Events.OnNewBodyPartSelected(null);
+            UIManager.Instance.boardUI.items.FinishAppearing(); // no piece still coming in in the picture
             UIManager.Instance.boardUI.screenshot.TakeShot(Vector2Int.zero, OnTakeShotDone);
             UIManager.Instance.boardUI.toolsMenu.SetOff();
         }
