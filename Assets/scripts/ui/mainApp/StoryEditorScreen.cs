@@ -100,6 +100,14 @@ namespace UI.MainApp
             }
         }
 
+        // The background of the active keyframe is a work of the artist (it can be duplicated)
+        public bool OwnBackground {
+            get {
+                SceneData scene = ScenesManager.Instance != null ? ScenesManager.Instance.GetActiveScene() : null;
+                return scene != null && !string.IsNullOrEmpty(scene.bgID) && Data.Instance.sObjectsData.GetSO(scene.bgID) != null;
+            }
+        }
+
         // Clicked in the story: the page shows its tools
         void ShowSoButtons(Vector3 pos, SOData data)
         {
@@ -161,6 +169,20 @@ namespace UI.MainApp
                 return;
             }
             EditWork(BoardUI.editingTypes.OBJECT, scene.bgID, SObjectData.types.background);
+        }
+
+        // A copy of the background of the active keyframe (an own one), opened in the editor. Once saved, only the
+        // active keyframe shows the copy: the others keep the original
+        public void DuplicateBackground() {
+            if (!OwnBackground) {
+                Events.OnPopupTopSignalText("Solo podés duplicar tus fondos");
+                return;
+            }
+            SceneData scene = ScenesManager.Instance.GetActiveScene();
+            NoneItemSelected();
+            CloseTools();
+            UIManager.Instance.EditWorkFromStory(BoardUI.editingTypes.OBJECT, scene.bgID, SObjectData.types.background,
+                duplicate: true);
         }
 
         void EditWork(BoardUI.editingTypes type, string id, SObjectData.types objectType) {

@@ -9,6 +9,7 @@ import { CreditsList } from '../home/CreditsList'
 import { useHomeActions } from '../home/HomeActions'
 import { LikeButton } from '../home/LikeButton'
 import { MakeMyVersionLink } from '../home/MakeMyVersionLink'
+import { ShareButton } from './ShareButton'
 
 // Same as the CSS of .story-info: the windows where the player leaves a column free at its left
 const WIDE = '(min-aspect-ratio: 17/10)'
@@ -22,6 +23,8 @@ interface PanelWork {
   timestamp: string
   // Without them, no likes
   likes?: number
+  // Only the public ones can be shared
+  isPublic?: boolean
 }
 
 // What is being played: a story (story player) or a minigame
@@ -112,6 +115,7 @@ export function WorkInfoPanel({ kind, workId, onCloseForEditor, onPlay }: Props)
         {config.likeKind && work.likes !== undefined && (
           <LikeButton kind={config.likeKind} workId={work.id} likes={work.likes} className="story-info-likes" />
         )}
+        {work.isPublic && <ShareButton kind={kind} workId={work.id} title={title} className="story-info-share" />}
         <button
           type="button"
           className="story-info-toggle"

@@ -22,6 +22,8 @@ export interface StoryState {
   changed: boolean
   // The active keyframe has a background
   hasBackground: boolean
+  // Its background is a work of the artist: it can be duplicated. Missing in older builds
+  ownBackground?: boolean
   // The kinds of balloons that can be added (WordBalloon.balloonTypes)
   balloons: string[]
   // The selected one is replaced by the next one picked of this kind. null: none
@@ -159,7 +161,7 @@ export type StoryCommand =
   // The film
   | { type: 'play'; play: boolean; fromStart: boolean }
   | { type: 'goto'; keyframe: number }
-  | { type: 'addKeyframe' | 'deleteKeyframe' | 'editBackground' }
+  | { type: 'addKeyframe' | 'deleteKeyframe' | 'editBackground' | 'duplicateBackground' }
   | { type: 'duration'; seconds: number }
   | { type: 'transition'; on: boolean }
   | { type: 'lighting'; id: string }

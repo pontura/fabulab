@@ -22,6 +22,7 @@ creations.
 - `Assets/Scenes/Editor.unity`: the WebGL build the web uses for editing, for minigames and for the character view and profile photo. `StoryPlayer.unity` is a separate, lighter build.
 - `web/client/`: the public site (React 18, TypeScript, Vite, Firebase SDK 11). Unity builds are served from `public/editor`, `public/player` and `public/minigames`. Overlays: `src/common/UnityAppOverlay.tsx` and `src/editor/EditorOverlay.tsx`.
 - `web/admin/`: the admin site (React, Vite), hosted on Firebase (`fabulab-admin`).
+- `functions/`: Cloud Functions. `share` answers the shared links (`/historia/{id}`, `/juego/{id}`) with Open Graph tags (name, thumbnail) and redirects to the player. The public site is hosted on Firebase (site `fabu-lab`, `firebase.json`).
 - `database.rules.json`: the Realtime Database rules. Deploy with `firebase deploy --only database --project fabu-lab`.
 
 ## Checks (run after every change)

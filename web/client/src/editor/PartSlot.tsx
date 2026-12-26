@@ -91,6 +91,27 @@ export function PartSlot({ title, work, isAdd, worksVersion, onPick, onClear, on
               />
             </svg>
           </button>
+          {/* The minigame keeps a copy of each character and object: this takes it as it is now. The stories keep
+              their own copies */}
+          {work?.kind !== 'story' && (
+            <button
+              type="button"
+              onClick={() => onOpen('refresh')}
+              aria-label={`Actualizar ${name} con sus últimos cambios`}
+              title="Actualizar"
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4.5h-4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          )}
         </span>
       )}
     </div>

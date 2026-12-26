@@ -190,6 +190,11 @@ namespace MiniGames.Runner
         float defaultStartSpeed, defaultMaxSpeed, defaultDashSpeed, defaultObjectsSpeed, defaultPowerUpDuration;
         float defaultParallaxY;
         float defaultParallaxGap;
+        Vector2 defaultObjectsPerScreen, defaultCharactersPerScreen, defaultGrabbablesPerScreen;
+        float defaultRampSeconds;
+        // The most of each kind per screen, and the most seconds until the most difficulty, in the settings
+        public const float MaxPerScreen = 10;
+        public const float MaxRampSeconds = 180;
         // The most distance between the objects of the parallax in the settings (world units)
         public const float MaxParallaxGap = 15;
 
@@ -205,6 +210,47 @@ namespace MiniGames.Runner
             defaultPowerUpDuration = ClampPowerUpDuration(powerUpDuration);
             defaultParallaxY = parallax.Y;
             defaultParallaxGap = ClampParallaxGap(parallax.Gap);
+            defaultObjectsPerScreen = obstacles.ObjectsPerScreen;
+            defaultCharactersPerScreen = obstacles.CharactersPerScreen;
+            defaultGrabbablesPerScreen = obstacles.GrabbablesPerScreen;
+            defaultRampSeconds = obstacles.RampSeconds;
+        }
+
+        // The design keeps the defaults of the game until one of these settings is changed: then it gets its own
+        void EnsureDensity(RunnerDesign design)
+        {
+            if (design.densitySet) return;
+            design.densitySet = true;
+            design.objectsMin = defaultObjectsPerScreen.x;
+            design.objectsMax = defaultObjectsPerScreen.y;
+            design.charactersMin = defaultCharactersPerScreen.x;
+            design.charactersMax = defaultCharactersPerScreen.y;
+            design.grabbablesMin = defaultGrabbablesPerScreen.x;
+            design.grabbablesMax = defaultGrabbablesPerScreen.y;
+            design.difficultySeconds = defaultRampSeconds;
+        }
+
+        // The min and the max of one kind per screen, as sliders that keep min <= max
+        void DescribePerScreen(IMiniGameSettings settings, RunnerDesign design, string what, Vector2 fallback,
+            System.Func<RunnerDesign, float> getMin, System.Action<RunnerDesign, float> setMin,
+            System.Func<RunnerDesign, float> getMax, System.Action<RunnerDesign, float> setMax)
+        {
+            settings.Range(what + " por pantalla: mínimo (al empezar)", 0, MaxPerScreen, 0.5f,
+                () => design.densitySet ? getMin(design) : fallback.x,
+                v => {
+                    EnsureDensity(design);
+                    v = Mathf.Clamp(v, 0, MaxPerScreen);
+                    setMin(design, v);
+                    if (getMax(design) < v) setMax(design, v);
+                });
+            settings.Range(what + " por pantalla: máximo", 0, MaxPerScreen, 0.5f,
+                () => design.densitySet ? getMax(design) : fallback.y,
+                v => {
+                    EnsureDensity(design);
+                    v = Mathf.Clamp(v, 0, MaxPerScreen);
+                    setMax(design, v);
+                    if (getMin(design) > v) setMin(design, v);
+                });
         }
 
         static float ClampParallaxGap(float gap) => Mathf.Clamp(gap, 0, MaxParallaxGap);
@@ -274,6 +320,16 @@ namespace MiniGames.Runner
             settings.Range("Distancia entre los objetos del parallax (0 = pegados)", 0, MaxParallaxGap, 0.5f,
                 () => ClampParallaxGap(defaultParallaxGap + design.parallaxGapOffset),
                 v => design.parallaxGapOffset = ClampParallaxGap(v) - defaultParallaxGap);
+            // How many come in about a screen of distance, from the min at the start up to the max
+            DescribePerScreen(settings, design, "Obstáculos (objetos)", defaultObjectsPerScreen,
+                d => d.objectsMin, (d, v) => d.objectsMin = v, d => d.objectsMax, (d, v) => d.objectsMax = v);
+            DescribePerScreen(settings, design, "Obstáculos (personajes)", defaultCharactersPerScreen,
+                d => d.charactersMin, (d, v) => d.charactersMin = v, d => d.charactersMax, (d, v) => d.charactersMax = v);
+            DescribePerScreen(settings, design, "Agarrables", defaultGrabbablesPerScreen,
+                d => d.grabbablesMin, (d, v) => d.grabbablesMin = v, d => d.grabbablesMax, (d, v) => d.grabbablesMax = v);
+            settings.Range("Segundos hasta llegar a los máximos (0 = desde el principio)", 0, MaxRampSeconds, 5,
+                () => design.densitySet ? design.difficultySeconds : defaultRampSeconds,
+                v => { EnsureDensity(design); design.difficultySeconds = Mathf.Clamp(v, 0, MaxRampSeconds); });
             settings.Choice("Choca mientras cambia de carril", new[] { "Sí", "No" }, new[] { "yes", "no" },
                 () => design.noHitsChangingLane ? "no" : "yes", v => design.noHitsChangingLane = v == "no");
         }
@@ -313,6 +369,17 @@ namespace MiniGames.Runner
             parallax.ObjectIds = config.parallaxObjectIds;
             parallax.Y = defaultParallaxY + design.parallaxOffsetY;
             parallax.Gap = ClampParallaxGap(defaultParallaxGap + design.parallaxGapOffset);
+            if (design.densitySet) {
+                obstacles.ObjectsPerScreen = new Vector2(design.objectsMin, design.objectsMax);
+                obstacles.CharactersPerScreen = new Vector2(design.charactersMin, design.charactersMax);
+                obstacles.GrabbablesPerScreen = new Vector2(design.grabbablesMin, design.grabbablesMax);
+                obstacles.RampSeconds = design.difficultySeconds;
+            } else {
+                obstacles.ObjectsPerScreen = defaultObjectsPerScreen;
+                obstacles.CharactersPerScreen = defaultCharactersPerScreen;
+                obstacles.GrabbablesPerScreen = defaultGrabbablesPerScreen;
+                obstacles.RampSeconds = defaultRampSeconds;
+            }
             List<ObstacleCharacter> list = new List<ObstacleCharacter>();
             foreach (MiniGameObstacle o in config.obstacles)
                 list.Add(new ObstacleCharacter { characterId = o.characterId, objectId = o.objectId, scale = o.scale });
@@ -348,7 +415,18 @@ namespace MiniGames.Runner
                 powerUpDuration = powerUpDuration,
                 noHitsChangingLane = noHitsChangingLane,
                 parallaxOffsetY = parallax.Y - defaultParallaxY,
-                parallaxGapOffset = parallax.Gap - defaultParallaxGap
+                parallaxGapOffset = parallax.Gap - defaultParallaxGap,
+                densitySet = obstacles.ObjectsPerScreen != defaultObjectsPerScreen
+                    || obstacles.CharactersPerScreen != defaultCharactersPerScreen
+                    || obstacles.GrabbablesPerScreen != defaultGrabbablesPerScreen
+                    || !Mathf.Approximately(obstacles.RampSeconds, defaultRampSeconds),
+                objectsMin = obstacles.ObjectsPerScreen.x,
+                objectsMax = obstacles.ObjectsPerScreen.y,
+                charactersMin = obstacles.CharactersPerScreen.x,
+                charactersMax = obstacles.CharactersPerScreen.y,
+                grabbablesMin = obstacles.GrabbablesPerScreen.x,
+                grabbablesMax = obstacles.GrabbablesPerScreen.y,
+                difficultySeconds = obstacles.RampSeconds
             };
             config.playerHitAnim = playerHitAnim;
             config.characterHitAnim = characterHitAnim;
@@ -437,6 +515,8 @@ namespace MiniGames.Runner
             // The speed of the game keeps growing as always; the dash goes faster than it for a while
             speed = Mathf.Min(maxSpeed, speed + acceleration * Time.deltaTime);
             playTime += Time.deltaTime;
+            // The difficulty grows with the time played: more of everything per screen, up to the max
+            obstacles.Difficulty = obstacles.RampSeconds > 0 ? Mathf.Clamp01(playTime / obstacles.RampSeconds) : 1;
             float step = Mathf.Lerp(speed, Mathf.Max(dashSpeed, speed), dashAmount) * Time.deltaTime;
             distance += step;
             obstacles.Tick(step, charactersSpeed * Time.deltaTime, objectsSpeed * Time.deltaTime);

@@ -302,7 +302,13 @@ namespace UI
 			print("AddBackTo " + type + " resetAll: " + resetAll);            
             backToScreen.Add(type);
         }
+        // Takes the back button instead of the app (true: handled, the app does nothing). Ex: a minigame played in
+        // the web page, where going back closes the page's overlay without showing the home of the app first
+        public System.Func<bool> BackOverride { get; set; }
+
         public void Back() {
+            if (BackOverride != null && BackOverride())
+                return;
             if (backToScreen.Count > 0)
                 print("BACK " + backToScreen[backToScreen.Count - 1]);
             else
@@ -437,6 +443,7 @@ namespace UI
             public editingTypes type;
             public SObjectData.types objectType;
             public string id;
+            public bool duplicate; // a copy was edited (EditWorkFromStory)
         }
         EditedWork editedFromStory;
 
@@ -450,11 +457,14 @@ namespace UI
         // Opens a character, object or background of the story in the board editor. An own work is edited as it
         // is; a work of another user is saved as a new work of the user (CharacterEdition.Save / ObjectsEdition.Done
         // save as new what is not in the works of the user). Once saved, the story shows the saved one in place of
-        // the edited one, in all its keyframes (BackToStoryFromEdition)
-        public void EditWorkFromStory(editingTypes type, string id, SObjectData.types objectType = SObjectData.types.generic) {
+        // the edited one, in all its keyframes (BackToStoryFromEdition).
+        // duplicate: a copy is made (saved as a new work of the artist, coming from this one), and once saved only the
+        // active keyframe shows it (for now only backgrounds)
+        public void EditWorkFromStory(editingTypes type, string id, SObjectData.types objectType = SObjectData.types.generic,
+                                      bool duplicate = false) {
             if (string.IsNullOrEmpty(id))
                 return;
-            editedFromStory = new EditedWork { type = type, objectType = objectType, id = id };
+            editedFromStory = new EditedWork { type = type, objectType = objectType, id = id, duplicate = duplicate };
             // Like AddNew: while it is on, saving or leaving the board goes back to the story (CharacterEdition.OnSaved,
             // ObjectsEdition.OnSoSaved, Back) instead of the home, that would close the web editor.
             // StoryEditorScreen.Init sets it again from the story once back there
@@ -463,6 +473,12 @@ namespace UI
                 Data.Instance.sObjectsData.SetType(objectType);
             boardUI.SetEditingType(type);
             boardUI.LoadWork(id);
+            if (duplicate && type == editingTypes.OBJECT) {
+                // As InfoDataScreen.DuplicateWork: no current work, so saving makes a new one that keeps the creators
+                // of this one
+                Data.Instance.sObjectsData.SetCurrentID("");
+                Data.Instance.sObjectsData.CopySourceId = id;
+            }
             ShowBoardEditor(type, id);
         }
 
@@ -480,6 +496,8 @@ namespace UI
             SceneObjectsManager sceneObjects = Scenario.Instance.sceneObjectsManager;
             if (edited.type == editingTypes.CHARACTER)
                 sceneObjects.ReplaceWork(edited.id, savedId, true);
+            else if (edited.duplicate && edited.objectType == SObjectData.types.background)
+                sceneObjects.AddNewSceneObject(new SOBGData { id = savedId }); // only the active keyframe
             else if (edited.objectType == SObjectData.types.background)
                 sceneObjects.ReplaceBackground(edited.id, savedId);
             else

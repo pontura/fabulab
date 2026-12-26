@@ -41,6 +41,14 @@ namespace Yaguar.StoryMaker.Editor
 
         int fitTries;
 
+        public override void Refit() {
+            if (asset == null || !gameObject.activeInHierarchy)
+                return;
+            fitTries = 0;
+            CancelInvoke(nameof(SetAvatarCollider));
+            Invoke(nameof(SetAvatarCollider), 0);
+        }
+
         // The characters of a story are hidden until a keyframe shows them, and a hidden one has nothing to fit to:
         // it is fitted each time it is shown
         void OnEnable() {
@@ -91,6 +99,8 @@ namespace Yaguar.StoryMaker.Editor
             if(onColliderSetDone!=null)
                 onColliderSetDone();
             onColliderSetDone = null;
+            // The frame of the selection around the new size
+            RefreshSelection();
         }
 
         Bounds GetRectBounds(Bounds bounds) {

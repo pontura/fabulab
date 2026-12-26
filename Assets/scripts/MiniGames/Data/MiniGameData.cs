@@ -69,6 +69,15 @@ namespace MiniGames
         // default one of the game (RunnerParallax.gap, in the inspector), so the minigames made before keep it.
         // The editor shows the resulting distance (0 to RunnerMiniGame.MaxParallaxGap)
         public float parallaxGapOffset;
+        // How many obstacle objects, obstacle characters and grabbables come in about a screen of distance: at the
+        // start, a random up to the min; it grows until, after difficultySeconds, it is random between the min and
+        // the max (0 seconds: like that from the start). densitySet false: the defaults of the game (RunnerObstacles,
+        // in the inspector), since 0 is a valid value
+        public bool densitySet;
+        public float objectsMin, objectsMax;
+        public float charactersMin, charactersMax;
+        public float grabbablesMin, grabbablesMax;
+        public float difficultySeconds;
 
         public RunnerDesign Clone() => (RunnerDesign)MemberwiseClone();
     }

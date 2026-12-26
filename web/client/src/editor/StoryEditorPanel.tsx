@@ -227,7 +227,13 @@ export function StoryEditorPanel({
           )}
 
           {tab === 'scene' && options && (
-            <StorySceneSettings film={state.film} options={options} hasBackground={state.hasBackground} send={send} />
+            <StorySceneSettings
+              film={state.film}
+              options={options}
+              hasBackground={state.hasBackground}
+              ownBackground={state.ownBackground ?? false}
+              send={send}
+            />
           )}
 
           {tab === 'info' && (

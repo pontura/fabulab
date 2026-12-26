@@ -39,6 +39,8 @@ interface Props {
   // There is something not saved
   changed: boolean
   saveState: SaveState
+  // The answer of the last refresh of a work, while it is shown. null: none
+  refreshNotice: string | null
 }
 
 // The tabs of the minigame editor: its characters and objects, its backgrounds, its stories and its settings
@@ -55,6 +57,7 @@ export function MiniGameEditorPanel({
   thumbState,
   changed,
   saveState,
+  refreshNotice,
 }: Props) {
   const { parts, backgrounds, stories, settings } = description
   const tabs: { id: TabId; label: string }[] = []
@@ -131,7 +134,7 @@ export function MiniGameEditorPanel({
           </button>
         </div>
         <p className={`minigame-editor-notice ${saveState === 'failed' ? 'is-error' : ''}`} aria-live="polite">
-          {saveStatus}
+          {refreshNotice ?? saveStatus}
         </p>
       </div>
       {/* What is changed while it is being saved may not be in it */}

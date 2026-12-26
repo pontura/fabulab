@@ -23,6 +23,9 @@ namespace Yaguar.StoryMaker.Editor
         // Once it draws something, it is fitted once more after this time (its inner objects may still be loading)
         protected const float RefitSeconds = 1f;
 
+        // Fits its collider again to what it draws (ex: its pieces finished coming in: Items.AppearPieces)
+        public virtual void Refit() { }
+
         public void SetData(SOData data)
         {
 

@@ -22,8 +22,8 @@ namespace WebEditor
     //                     fonts: { id, label, file } (file: of public/fonts/story in the page); colors: { value,
     //                     label, color }; lightings: { id, steps } (steps: "#rrggbbaa" from darker to lighter);
     //                     cameras: the names of the zooms
-    //   storyState        { protocol, id, name, isCopy, isPublic, canDelete, changed, hasBackground, balloons,
-    //                       replacing, selected }
+    //   storyState        { protocol, id, name, isCopy, isPublic, canDelete, changed, hasBackground, ownBackground,
+    //                       balloons, replacing, selected }
     //                     when it opens and after each change. replacing: "character" or "object" while the selected
     //                     one is replaced by the next one picked (null: none). selected: the one whose tools are shown
     //                     (null: none) { kind: "character" | "object" | "balloon", itemName, workId, flipped, anim,
@@ -55,6 +55,7 @@ namespace WebEditor
     //   { type: "play", play, fromStart }  { type: "goto", keyframe }  { type: "addKeyframe" }  { type: "deleteKeyframe" }
     //   { type: "duration", seconds }  { type: "transition", on }  { type: "lighting", id }  { type: "lightingValue", value }
     //   { type: "camera", open }  { type: "cameraZoom", index }  { type: "cameraTween", on }  { type: "editBackground" }
+    //   { type: "duplicateBackground" }                     a copy of an own background, used in the active keyframe
     public class StoryWebEditor : MonoBehaviour
     {
         // The web page and this build are published apart: it changes when the messages stop being compatible
@@ -275,6 +276,9 @@ namespace WebEditor
                     case "editBackground":
                         editor.EditBackground();
                         break;
+                    case "duplicateBackground":
+                        editor.DuplicateBackground();
+                        break;
                     default:
                         Debug.LogWarning("[StoryWebEditor] Unknown command: " + type);
                         return;
@@ -305,6 +309,7 @@ namespace WebEditor
                 canDelete = editor.CanDelete,
                 changed = editor.HasChanges,
                 hasBackground = editor.HasBackground,
+                ownBackground = editor.OwnBackground,
                 balloons = StoryEditorScreen.BalloonTypes(),
                 replacing = editor.WebReplacing,
                 selected = DescribeSelected(),

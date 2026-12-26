@@ -2964,7 +2964,47 @@ button.story-thumb.create-thumb:hover {
   transform: scale(0.92);
 }
 
+/* Share: next to the likes */
+.story-info-share {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: var(--nav-bg);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.story-info-share:hover {
+  background: var(--nav-bg-hover);
+}
+
+.story-info-share:active {
+  transform: scale(0.92);
+}
+
+/* "¡Link copiado!" under the button, when the device has no share menu */
+.share-copied {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--title);
+  color: #ffffff;
+  font: 600 14px 'Futura PT', system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .story-info-likes:focus-visible,
+.story-info-share:focus-visible,
 .story-info-toggle:focus-visible {
   outline: 3px solid var(--title);
   outline-offset: 2px;

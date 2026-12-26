@@ -29,6 +29,42 @@ namespace Yaguar.StoryMaker.Editor
 
         ScenesManager scenesManager => ScenesManager.Instance;
 
+        // What the artist adds comes in building itself, piece by piece (also the pieces that arrive later from the
+        // server, while it is watched). When every piece is at its place, the added ones fit their collider again
+        readonly BoardItems.PiecesAssembly assembly = new BoardItems.PiecesAssembly();
+        const float WatchSeconds = 15f;
+        class Watch { public Transform root; public SceneObject so; public float until; }
+        readonly List<Watch> watches = new List<Watch>();
+        bool assemblyDone = true;
+
+        void LateUpdate()
+        {
+            if (watches.Count == 0 && assemblyDone)
+                return;
+            float now = Time.time;
+            watches.RemoveAll(w => w.root == null || now > w.until);
+            foreach (Watch w in watches)
+                assembly.Collect(w.root);
+            Scenario scenario = Scenario.Instance;
+            assembly.Tick(null, scenario != null ? scenario.Cam : null, now);
+            bool done = assembly.IsDone(now, 0.2f);
+            if (done && !assemblyDone)
+                foreach (Watch w in watches)
+                    if (w.so != null)
+                        w.so.Refit();
+            assemblyDone = done;
+        }
+
+        // Its pieces come in (root: where they are made), and the ones that arrive later while it is watched
+        void AppearPieces(Transform root, SceneObject so)
+        {
+            if (root == null) return;
+            assembly.StartBatch(Time.time);
+            watches.Add(new Watch { root = root, so = so, until = Time.time + WatchSeconds });
+            assembly.Collect(root);
+            assemblyDone = false;
+        }
+
         void Start()
         {
             StoryMakerEvents.OnMovieOver += OnMovieOver;
@@ -62,7 +98,14 @@ namespace Yaguar.StoryMaker.Editor
 
         // An object added by the user: it is shown and added to the active scene
         public void AddNewSceneObject(SOData data) {
+            // A new background: the pieces of the one it replaces never come in
+            if (data is SOBGData)
+                assembly.Ignore(bgContainer);
             AddSceneObject(data);
+            if (data is SOBGData)
+                AppearPieces(bgContainer, null);
+            else if ((data is SOAvatarData || data is SOPropData) && selected != null)
+                AppearPieces(selected.transform, selected);
             if (data is SOBGData)
                 scenesManager.SetActiveBackground(data.id);
             else

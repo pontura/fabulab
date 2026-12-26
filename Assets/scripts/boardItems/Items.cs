@@ -728,7 +728,8 @@ namespace BoardItems
         }
 
         // An object added inside a work comes in as one piece: its own pieces stop being pieces at the end of this
-        // frame (SetInteractableObject), so it is collected on the next one
+        // frame (SetInteractableObject). They are collected now, so they are hidden from the start, and the object
+        // on the next frame (PiecesAssembly keeps hidden the pieces merged into it until it comes in)
         public void AppearObjectNextFrame(BoardItemManager added)
         {
             if (added != null)
@@ -737,6 +738,8 @@ namespace BoardItems
 
         IEnumerator AppearObject(BoardItemManager added)
         {
+            if (added == null) yield break;
+            AppearPieces(added.transform, sound: false);
             yield return null;
             if (added != null)
                 AppearPieces(added.transform);

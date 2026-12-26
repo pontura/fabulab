@@ -25,12 +25,17 @@ namespace WebEditor
     //   minigameSaved        { ok }      the answer of save. The description of what was saved goes before it
     //   minigameView         { full }   full: the editor of a work is open, it needs the whole page. Else, the preview
     //   minigameWorkSaved    { id }     a work made there is completely saved: the page has to read the works again
+    //   minigameWorkRefreshed { changed }  the answer of a refresh: the work had changed (the minigame shows the new
+    //                          one, not saved yet), or its copy was already the same
     // From the page (the template sends them to Run as JSON):
     //   { type: "set", id: <setting id>, value }
     //   { type: "setPart", id: <part id>, kind: "character" | "object" | "background" | "story", work: <its id> }
     //                                                                    without work: the part is left empty
-    //   { type: "openPart", id: <part id>, action: "create" | "edit" | "duplicate", kind }
-    //                                                                    opens the editor of its work. kind: to create
+    //   { type: "openPart", id: <part id>, action: "create" | "edit" | "duplicate" | "refresh", kind }
+    //                                                                    opens the editor of its work. kind: to create.
+    //                                                                    refresh: its copy is replaced by the work as
+    //                                                                    it is now (not a story), then
+    //                                                                    minigameWorkRefreshed
     //   { type: "addParallax", work }
     //   { type: "removeParallax", index, work }
     //   { type: "openParallax", index, work, action }
@@ -60,6 +65,7 @@ namespace WebEditor
             editor.OnDescribed += web.SendDescription;
             editor.OnWorkEditorOpened += web.OnWorkEditorOpened;
             editor.OnWorkEditorClosed += web.OnWorkEditorClosed;
+            editor.OnWorkRefreshed += web.OnWorkRefreshed;
             editor.OnThumbnailTaken += web.SendThumbnail;
             editor.OnSaved += web.OnSaved;
             editor.OnFailed += web.OnSaveFailed;
@@ -72,6 +78,7 @@ namespace WebEditor
             editor.OnDescribed -= SendDescription;
             editor.OnWorkEditorOpened -= OnWorkEditorOpened;
             editor.OnWorkEditorClosed -= OnWorkEditorClosed;
+            editor.OnWorkRefreshed -= OnWorkRefreshed;
             editor.OnThumbnailTaken -= SendThumbnail;
             editor.OnSaved -= OnSaved;
             editor.OnFailed -= OnSaveFailed;
@@ -110,6 +117,11 @@ namespace WebEditor
                 else
                     Debug.LogError("[MiniGameWebEditor] The scene has no StoryEditorScreen");
             }
+        }
+
+        void OnWorkRefreshed(bool changed) {
+            SendValues();
+            WebEditorBridge.Notify("minigameWorkRefreshed", JsonConvert.SerializeObject(new { changed }));
         }
 
         void OnWorkEditorClosed(string savedId) {

@@ -9,8 +9,12 @@ namespace BoardItems
     // the highest. Everything there when a batch starts (StartClock / StartBatch) comes in within TotalTime; a piece
     // that arrives later (ex: from the server) still comes in, quicker.
     // The pieces are found by scanning a container every Tick (the scene of a story: MiniGameCutscene, the
-    // StoryPlayer) or given one by one (Collect: the character and object editor, Items).
-    // Ticked every LateUpdate by its owner, after the pieces were placed.
+    // StoryPlayer) or given one by one (Collect: the character and object editor, Items; the story editor).
+    // Ticked every LateUpdate by its owner.
+    //
+    // The piece itself is never moved: what moves is what is inside it (the "asset" that draws it, or the pieces of
+    // an object inside a work), around the pivot of the piece. Other scripts set the transform of the piece at any
+    // time (its depth, its body part, a merge), and its own pose must never get mixed with the animation.
     public class PiecesAssembly
     {
         const float TotalTime = 2f;
@@ -26,20 +30,19 @@ namespace BoardItems
         class Piece
         {
             public ItemInScene item;
+            public Transform transform; // of the piece (kept: the ItemInScene may be destroyed, ex: merged)
             public SpriteRenderer[] renderers;
             public bool hidden;
             public bool started;
+            public bool done; // at its place, shown
             public float start, duration;
             public float spin;
-            public Vector3 drop; // local offset it starts at
-            // What was applied last frame on top of its own pose, and the pose it left. Its own pose is read back
-            // from the transform every frame, so whatever another script sets meanwhile (its depth, a drag) is kept
-            public Vector3 offset;
-            public Quaternion turn = Quaternion.identity;
-            public float scaleFactor = 1;
-            public bool applied;
-            public Vector3 lastPos, lastScale;
-            public Quaternion lastRot;
+            public float dropWorld;
+            public Vector3 drop; // in the space of the piece, taken when it starts
+            // What moves: its children, and their own pose (taken when it starts)
+            public Transform[] parts;
+            public Vector3[] partPos, partScale;
+            public Quaternion[] partRot;
         }
 
         // A piece starts coming in (ex: the editor plays its sound)
@@ -84,7 +87,7 @@ namespace BoardItems
             if (root == null) return;
             foreach (ItemInScene item in root.GetComponentsInChildren<ItemInScene>(true))
                 if (!pieces.ContainsKey(item))
-                    pieces[item] = new Piece { item = item };
+                    pieces[item] = new Piece { item = item, transform = item.transform, done = true };
         }
 
         // Its new pieces come in. Called right after they are made, so they are hidden before they are drawn
@@ -112,7 +115,7 @@ namespace BoardItems
                 }
         }
 
-        // Every piece at its place now, shown (ex: the story is left)
+        // Every piece at its place now, shown (ex: the story is left, a picture is taken)
         public void Finish()
         {
             foreach (Piece p in loading)
@@ -120,10 +123,12 @@ namespace BoardItems
             foreach (Piece p in waiting)
                 SetHidden(p, false);
             foreach (Piece p in active) {
-                if (p.item == null) continue;
-                Apply(p, Vector3.zero, Quaternion.identity, 1);
+                Restore(p);
                 SetHidden(p, false);
             }
+            foreach (Piece p in loading) p.done = true;
+            foreach (Piece p in waiting) p.done = true;
+            foreach (Piece p in active) p.done = true;
             loading.Clear();
             waiting.Clear();
             active.Clear();
@@ -146,7 +151,7 @@ namespace BoardItems
             foreach (ItemInScene item in root.GetComponentsInChildren<ItemInScene>()) {
                 if (pieces.ContainsKey(item) || HoldsOtherItems(item))
                     continue;
-                Piece p = new Piece { item = item };
+                Piece p = new Piece { item = item, transform = item.transform };
                 pieces[item] = p;
                 loading.Add(p);
             }
@@ -159,8 +164,7 @@ namespace BoardItems
             for (int i = loading.Count - 1; i >= 0; i--) {
                 Piece p = loading[i];
                 if (p.item == null) {
-                    // Gone (ex: merged into the object that holds it): whatever it drew stays visible
-                    SetHidden(p, false);
+                    Gone(p);
                     loading.RemoveAt(i);
                     continue;
                 }
@@ -208,9 +212,9 @@ namespace BoardItems
         {
             foreach (Piece p in waiting)
                 if (p.item == null)
-                    SetHidden(p, false);
+                    Gone(p);
             waiting.RemoveAll(p => p.item == null);
-            waiting.Sort((a, b) => a.item.transform.position.y.CompareTo(b.item.transform.position.y));
+            waiting.Sort((a, b) => a.transform.position.y.CompareTo(b.transform.position.y));
             float deadline = clockStart + TotalTime;
             // The ones that fit in the time left share it: many pieces come closer together
             float room = Mathf.Max(0, deadline - PieceTime - Mathf.Max(now, lastStart));
@@ -225,10 +229,7 @@ namespace BoardItems
                 p.start = start;
                 p.duration = duration;
                 p.spin = UnityEngine.Random.Range(MinSpin, MaxSpin) * (UnityEngine.Random.value < 0.5f ? -1 : 1);
-                Transform parent = p.item.transform.parent;
-                p.drop = parent != null
-                    ? parent.InverseTransformVector(Vector3.down * dropWorld)
-                    : Vector3.down * dropWorld;
+                p.dropWorld = dropWorld;
                 lastStart = start;
                 active.Add(p);
             }
@@ -239,48 +240,95 @@ namespace BoardItems
         bool Animate(Piece p, float now)
         {
             if (p.item == null) {
-                SetHidden(p, false);
+                Gone(p);
                 return true;
             }
             if (now < p.start)
                 return false;
             if (!p.started) {
                 p.started = true;
+                TakeParts(p);
                 SetHidden(p, false);
                 PieceStarted?.Invoke(p.item);
             }
             float k = Mathf.Clamp01((now - p.start) / p.duration);
             if (k >= 1) {
-                Apply(p, Vector3.zero, Quaternion.identity, 1);
+                Restore(p);
+                p.done = true;
                 return true;
             }
             float e = EaseOutBack(k);
-            Apply(p, p.drop * (1 - e), Quaternion.Euler(0, 0, p.spin * (1 - e)),
-                Mathf.Lerp(StartScale, 1f, EaseOutCubic(k)));
+            Apply(p, p.drop * (1 - e), Quaternion.Euler(0, 0, p.spin * (1 - e)), Mathf.Lerp(StartScale, 1f, EaseOutCubic(k)));
             return false;
         }
 
-        // Its own pose with this on top. Its own pose is the transform without what was applied last frame; or, when
-        // another script wrote the transform since then (ex: the editor puts every piece of a part back at its saved
-        // place, BodyPart.SetArrengedItems), what it wrote
-        static void Apply(Piece p, Vector3 offset, Quaternion turn, float scaleFactor)
+        // Its ItemInScene is gone. Merged into the object that holds it (BoardItemManager.SetInteractableObject: the
+        // object becomes one piece at the end of the frame its pieces are made): what it drew stays hidden and comes
+        // in with that object, found here if it was not yet. Else (ex: deleted) whatever it drew is shown
+        void Gone(Piece p)
         {
-            Transform t = p.item.transform;
-            bool untouched = p.applied;
-            Vector3 pos = untouched && t.localPosition == p.lastPos ? t.localPosition - p.offset : t.localPosition;
-            Quaternion rot = untouched && t.localRotation == p.lastRot
-                ? t.localRotation * Quaternion.Inverse(p.turn) : t.localRotation;
-            Vector3 scale = untouched && t.localScale == p.lastScale ? t.localScale / p.scaleFactor : t.localScale;
-            t.localPosition = pos + offset;
-            t.localRotation = rot * turn;
-            t.localScale = scale * scaleFactor;
-            p.offset = offset;
-            p.turn = turn;
-            p.scaleFactor = scaleFactor;
-            p.applied = true;
-            p.lastPos = t.localPosition;
-            p.lastRot = t.localRotation;
-            p.lastScale = t.localScale;
+            Restore(p);
+            p.done = true;
+            ItemInScene holder = p.transform != null && p.transform.parent != null
+                ? p.transform.parent.GetComponentInParent<ItemInScene>() : null;
+            if (holder != null) {
+                if (!pieces.TryGetValue(holder, out Piece holding)) {
+                    holding = new Piece { item = holder, transform = holder.transform };
+                    pieces[holder] = holding;
+                    loading.Add(holding);
+                }
+                if (!holding.done)
+                    return; // it shows them when it comes in (its renderers are all of theirs)
+            }
+            SetHidden(p, false);
+        }
+
+        // What moves (its children) and their pose now, and where it comes from (below, in the space of the piece:
+        // its body part may be turned or flipped)
+        static void TakeParts(Piece p)
+        {
+            Transform t = p.transform;
+            int count = t.childCount;
+            p.parts = new Transform[count];
+            p.partPos = new Vector3[count];
+            p.partRot = new Quaternion[count];
+            p.partScale = new Vector3[count];
+            for (int i = 0; i < count; i++) {
+                Transform part = t.GetChild(i);
+                p.parts[i] = part;
+                p.partPos[i] = part.localPosition;
+                p.partRot[i] = part.localRotation;
+                p.partScale[i] = part.localScale;
+            }
+            Vector3 drop = t.InverseTransformVector(Vector3.down * p.dropWorld);
+            drop.z = 0; // only in its plane: its depth stays
+            p.drop = drop;
+        }
+
+        // Its children as if the piece were moved, turned and scaled by this around its pivot
+        static void Apply(Piece p, Vector3 offset, Quaternion turn, float scale)
+        {
+            if (p.parts == null) return;
+            for (int i = 0; i < p.parts.Length; i++) {
+                Transform part = p.parts[i];
+                if (part == null) continue;
+                part.localPosition = offset + turn * (p.partPos[i] * scale);
+                part.localRotation = turn * p.partRot[i];
+                part.localScale = p.partScale[i] * scale;
+            }
+        }
+
+        // Its children back at their own pose
+        static void Restore(Piece p)
+        {
+            if (p.parts == null) return;
+            for (int i = 0; i < p.parts.Length; i++) {
+                Transform part = p.parts[i];
+                if (part == null) continue;
+                part.localPosition = p.partPos[i];
+                part.localRotation = p.partRot[i];
+                part.localScale = p.partScale[i];
+            }
         }
 
         // Turns its renderers off and on (not the GameObject: that would restart its animation, or its loading)

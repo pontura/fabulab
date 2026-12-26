@@ -33,8 +33,15 @@ export interface SettingRange {
 
 export type PartWorkKind = 'character' | 'object' | 'background' | 'story'
 
-// What can be done with the work of a part, in its own editor (Unity)
-export type WorkAction = 'create' | 'edit' | 'duplicate'
+// What can be done with the work of a part: in its own editor (Unity), or refresh: the copy the minigame keeps of it
+// is replaced by the work as it is now (not a story), answered with minigameWorkRefreshed
+export type WorkAction = 'create' | 'edit' | 'duplicate' | 'refresh'
+
+// Event minigameWorkRefreshed: the work had changed (the minigame shows the new one, not saved yet), or its copy was
+// already the same
+export interface MiniGameWorkRefreshed {
+  changed: boolean
+}
 
 // The work a part shows
 export interface PartWork {

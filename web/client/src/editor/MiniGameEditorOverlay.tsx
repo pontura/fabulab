@@ -16,6 +16,7 @@ import {
   type MiniGameThumb,
   type MiniGameValues,
   type MiniGameView,
+  type MiniGameWorkRefreshed,
 } from './minigameEditor'
 
 interface Props {
@@ -45,6 +46,13 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
   const [newThumb, setNewThumb] = useState<string | null>(null)
   const [thumbState, setThumbState] = useState<ThumbState>('idle')
   const [saveState, setSaveState] = useState<SaveState>('idle')
+  // The answer of the last refresh of a work, shown for a while. null: none
+  const [refreshNotice, setRefreshNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (!refreshNotice) return
+    const timer = window.setTimeout(() => setRefreshNotice(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [refreshNotice])
   // Asking whether to close it without saving
   const [isLeaving, setIsLeaving] = useState(false)
   // Asking whether to go back to the minigame without saving the story
@@ -136,6 +144,11 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
         invalidateStories()
         invalidateImages()
         setWorksVersion((v) => v + 1)
+      } else if (event === 'minigameWorkRefreshed') {
+        const { changed } = payload as MiniGameWorkRefreshed
+        setRefreshNotice(
+          changed ? 'Actualizado con sus últimos cambios. Guardá el juego para que quede así.' : 'Ya estaba actualizado.',
+        )
       } else if (event === 'minigameThumb') {
         const { image } = payload as MiniGameThumb
         setThumbState(image ? 'idle' : 'failed')
@@ -196,6 +209,7 @@ export function MiniGameEditorOverlay({ url, texts, onClose }: Props) {
                   thumbState={thumbState}
                   changed={changed}
                   saveState={saveState}
+                  refreshNotice={refreshNotice}
                 />
               ) : (
                 <p className="minigame-editor-notice">

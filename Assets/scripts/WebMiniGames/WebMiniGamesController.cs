@@ -60,6 +60,19 @@ namespace WebMiniGames
                 screen.OnHiScoreChecked -= OnHiScoreChecked;
                 screen.OnEnded -= OnEnded;
             }
+            if (UIManager.Instance != null && UIManager.Instance.BackOverride == CloseFromBack)
+                UIManager.Instance.BackOverride = null;
+        }
+
+        // The back button while the game is played (also in its stories): the page closes it at once. Going back
+        // in the app first would show its home for a moment (from the stories, the back history of the app has
+        // several steps), until the page got "closed"
+        bool CloseFromBack() {
+            if (!closed) {
+                closed = true;
+                WebMiniGamesBridge.Notify("closed");
+            }
+            return true;
         }
 
         static void OnEnded(bool won, int score) {
@@ -152,6 +165,7 @@ namespace WebMiniGames
             WebMiniGamesCommands.Create(screen);
             // Same as the minigames button of the app
             UIManager.Instance.MiniGames();
+            UIManager.Instance.BackOverride = CloseFromBack;
             WebMiniGamesBridge.Notify("opened", JsonConvert.SerializeObject(new { game = gameId }));
         }
 

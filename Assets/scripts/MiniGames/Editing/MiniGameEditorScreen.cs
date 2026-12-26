@@ -908,7 +908,8 @@ namespace MiniGames.Editing
         static bool InPreview(Part part) => part.kind != MiniGameOptionKind.Story;
 
         // The editor of works that opens: for a new work, the one the part has, or a copy of it
-        public enum WorkAction { create, edit, duplicate }
+        // refresh: the copy the minigame keeps of the work (config.works) is replaced by the work as it is now
+        public enum WorkAction { create, edit, duplicate, refresh }
 
         // Opens the work of a part in its editor: once saved, the part has it.
         // isObject: only to create one for a figure. False: there is no such part, or it has no work to open
@@ -940,8 +941,117 @@ namespace MiniGames.Editing
             if (creating != null || action != WorkAction.create && string.IsNullOrEmpty(id)) return false;
             if (action == WorkAction.create) Create(kind, assign, title);
             else if (action == WorkAction.edit) Edit(kind, id, assign, title);
+            else if (action == WorkAction.refresh) return Refresh(kind, id);
             else Duplicate(kind, id, assign, title);
             return true;
+        }
+
+        // --- Refreshing the copy of a work ---
+
+        // A work was refreshed: true when it had changed (the minigame shows the new one, not saved yet), false when
+        // its copy was already the same
+        public event Action<bool> OnWorkRefreshed;
+        bool refreshing;
+
+        // The minigame shows the works as they were when they were added to it (its copies, so it never changes by
+        // itself). This copies again the work and the objects inside it, as they are now: the ones of the artist as
+        // this session has them, the ones of other artists read again from the server. Not the stories (they keep
+        // their own copies)
+        bool Refresh(MiniGameOptionKind kind, string id) {
+            if (refreshing || config == null || kind == MiniGameOptionKind.Story || string.IsNullOrEmpty(id))
+                return false;
+            refreshing = true;
+            Events.OnLoading(true);
+            BoardItems.BoardData.StoryAssetsData before = config.works ?? new BoardItems.BoardData.StoryAssetsData();
+            HashSet<string> characterIds = new HashSet<string>();
+            HashSet<string> objectIds = new HashSet<string>();
+            if (kind == MiniGameOptionKind.Character) characterIds.Add(id);
+            else objectIds.Add(id);
+            AddInnerObjects(before, characterIds, objectIds);
+
+            // Without their copies, so they are copied again
+            BoardItems.BoardData.StoryAssetsData without = new BoardItems.BoardData.StoryAssetsData {
+                characters = new Dictionary<string, BoardItems.BoardData.StoryCharacterAsset>(before.characters),
+                so = new Dictionary<string, BoardItems.BoardData.StoryObjectAsset>(before.so)
+            };
+            foreach (string c in characterIds) without.characters.Remove(c);
+            foreach (string o in objectIds) without.so.Remove(o);
+            ForgetOthersLoaded(characterIds, objectIds);
+
+            BoardItems.StoryAssets.LoadMissing(config.CharacterIds(), config.ObjectIds(), without, () => {
+                refreshing = false;
+                Events.OnLoading(false);
+                if (config == null) return; // closed meanwhile
+                BoardItems.BoardData.StoryAssetsData after =
+                    BoardItems.StoryAssets.Build(config.CharacterIds(), config.ObjectIds(), without, true);
+                bool changed = Differs(before, after, characterIds, objectIds);
+                if (changed) {
+                    config.works = after;
+                    Changed(true);
+                }
+                OnWorkRefreshed?.Invoke(changed);
+            });
+            return true;
+        }
+
+        // The objects inside these works, as their copies have them (and the ones inside those)
+        static void AddInnerObjects(BoardItems.BoardData.StoryAssetsData copies, HashSet<string> characterIds,
+                                    HashSet<string> objectIds) {
+            Queue<string> pending = new Queue<string>();
+            void Add(IEnumerable<BoardItems.BoardData.ServerIData> items) {
+                if (items == null) return;
+                foreach (BoardItems.BoardData.ServerIData item in items)
+                    if (!string.IsNullOrEmpty(item?.soID) && objectIds.Add(item.soID))
+                        pending.Enqueue(item.soID);
+            }
+            foreach (string c in characterIds)
+                if (copies.characters.TryGetValue(c, out BoardItems.BoardData.StoryCharacterAsset asset))
+                    Add(asset.data?.items);
+            foreach (string o in objectIds)
+                pending.Enqueue(o);
+            while (pending.Count > 0)
+                if (copies.so.TryGetValue(pending.Dequeue(), out BoardItems.BoardData.StoryObjectAsset asset))
+                    Add(asset.data?.items);
+        }
+
+        // What this session keeps of the works of other artists is dropped, so they are read again. The ones of the
+        // artist are kept: this session has them as they were last saved
+        static void ForgetOthersLoaded(HashSet<string> characterIds, HashSet<string> objectIds) {
+            BoardItems.CharactersData characters = Data.Instance.charactersData;
+            foreach (string c in characterIds)
+                if (characters.GetUserCharacter(c) == null)
+                    characters.othersCharacters?.RemoveAll(x => x.id == c);
+            BoardItems.SObjectsData objects = Data.Instance.sObjectsData;
+            foreach (string o in objectIds)
+                if (objects.GetSO(o) == null)
+                    objects.othersData?.RemoveAll(x => x.id == o);
+        }
+
+        // The content of these works (or of the objects now inside them) is not the same in both
+        static bool Differs(BoardItems.BoardData.StoryAssetsData before, BoardItems.BoardData.StoryAssetsData after,
+                            HashSet<string> characterIds, HashSet<string> objectIds) {
+            foreach (string c in characterIds)
+                if (!SameData(CopyData(before.characters, c), CopyData(after.characters, c)))
+                    return true;
+            foreach (string o in objectIds)
+                if (!SameData(CopyData(before.so, o), CopyData(after.so, o)))
+                    return true;
+            // Objects that are inside them now and were not before
+            HashSet<string> innerNow = new HashSet<string>(objectIds);
+            AddInnerObjects(after, characterIds, innerNow);
+            return !innerNow.SetEquals(objectIds);
+        }
+
+        static object CopyData(Dictionary<string, BoardItems.BoardData.StoryCharacterAsset> assets, string id) =>
+            assets.TryGetValue(id, out BoardItems.BoardData.StoryCharacterAsset a) ? a?.data : null;
+
+        static object CopyData(Dictionary<string, BoardItems.BoardData.StoryObjectAsset> assets, string id) =>
+            assets.TryGetValue(id, out BoardItems.BoardData.StoryObjectAsset a) ? a?.data : null;
+
+        static bool SameData(object a, object b) {
+            if (a == null || b == null) return a == b;
+            return Newtonsoft.Json.Linq.JToken.DeepEquals(Newtonsoft.Json.Linq.JToken.FromObject(a),
+                Newtonsoft.Json.Linq.JToken.FromObject(b));
         }
 
         public bool AddParallaxObject(string workId) {

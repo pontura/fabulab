@@ -6,6 +6,8 @@ interface Props {
   film: StoryFilm
   options: StoryOptions
   hasBackground: boolean
+  // A background of the artist: it can be duplicated (the copy is used in this keyframe only)
+  ownBackground: boolean
   send: (command: StoryCommand) => void
 }
 
@@ -17,7 +19,7 @@ const lightingLabels: Record<string, string> = {
 
 // The settings of the scene shown: how long it lasts, whether its characters and objects move to where they are in
 // the next one (its transition), its camera and the light of its background
-export function StorySceneSettings({ film, options, hasBackground, send }: Props) {
+export function StorySceneSettings({ film, options, hasBackground, ownBackground, send }: Props) {
   const durationId = useId()
   const lightId = useId()
   const seconds = film.keyframes[film.active - 1] ?? options.minDuration
@@ -148,6 +150,15 @@ export function StorySceneSettings({ film, options, hasBackground, send }: Props
           >
             Editar fondo
           </button>
+          {ownBackground && (
+            <button
+              type="button"
+              className="button button-nav story-edit-background"
+              onClick={() => send({ type: 'duplicateBackground' })}
+            >
+              Duplicar fondo
+            </button>
+          )}
         </>
       )}
     </div>

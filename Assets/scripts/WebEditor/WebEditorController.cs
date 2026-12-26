@@ -372,9 +372,16 @@ namespace WebEditor
                 if (items.Length != last.Count)
                     moved = true;
                 foreach (BoardItems.ItemInScene item in items) {
-                    // Position and turn (z) of the part in its body part
+                    // Position and turn (z) in its body part of what draws the part: the animation that puts them
+                    // together moves that, not the part itself (Items.AppearPieces). In its body part: the animation
+                    // of the character moves the body parts
                     Transform t = item.transform;
-                    Vector3 pose = new Vector3(t.localPosition.x, t.localPosition.y, t.localEulerAngles.z);
+                    SpriteRenderer drawn = item.GetComponentInChildren<SpriteRenderer>();
+                    Transform body = t.parent != null ? t.parent : t;
+                    Transform shown = drawn != null ? drawn.transform : t;
+                    Vector3 local = body.InverseTransformPoint(shown.position);
+                    float turn = (Quaternion.Inverse(body.rotation) * shown.rotation).eulerAngles.z;
+                    Vector3 pose = new Vector3(local.x, local.y, turn);
                     if (!last.TryGetValue(item, out Vector3 before) || (pose - before).sqrMagnitude > 0.000001f)
                         moved = true;
                     last[item] = pose;

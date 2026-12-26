@@ -36,6 +36,11 @@ namespace Yaguar.StoryMaker.Editor
         int fitTries;
         bool refitted;
 
+        public override void Refit() {
+            if (asset != null && gameObject.activeInHierarchy)
+                StartFit();
+        }
+
         void StartFit() {
             fitTries = 0;
             refitted = false;
@@ -88,6 +93,8 @@ namespace Yaguar.StoryMaker.Editor
                     continue;
                 coll.enabled = false;
             }
+            // The frame of the selection around the new size
+            RefreshSelection();
         }        
 
         public override void StopDrag() {
