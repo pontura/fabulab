@@ -2,11 +2,14 @@
 // WhatsApp, Telegram and the like do not run JavaScript: to show the name and the thumbnail of the work they read
 // the Open Graph tags of the page itself. This answers those links with a small page that has them, and sends
 // people on to the player of the site (?story= / ?minigame=, as the home opens them).
+// /historia/{id}/imagen.jpg and /juego/{id}/imagen.jpg: its thumbnail, from this same site and enlarged
+// (the app uploads them at 256 px, and WhatsApp skips images under about 300 px).
 // Firebase Hosting sends these paths here (firebase.json, rewrites)
+const sharp = require('sharp')
 const { onRequest } = require('firebase-functions/v2/https')
 const { initializeApp } = require('firebase-admin/app')
 const { getDatabase } = require('firebase-admin/database')
-const { getStorage, getDownloadURL } = require('firebase-admin/storage')
+const { getStorage } = require('firebase-admin/storage')
 
 initializeApp()
 
@@ -30,14 +33,22 @@ const kinds = {
 // Firebase push ids and the ids of the app
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 
-exports.share = onRequest({ region: 'us-central1', memory: '256MiB', maxInstances: 10 }, async (req, res) => {
-  const [, path, rawId] = req.path.split('/')
+// Side of the image of the preview (px)
+const IMAGE_SIZE = 600
+const IMAGE_NAME = 'imagen.jpg'
+
+exports.share = onRequest({ region: 'us-central1', memory: '512MiB', maxInstances: 10 }, async (req, res) => {
+  const [, path, rawId, extra] = req.path.split('/')
   const kind = kinds[path]
   const id = rawId ? decodeURIComponent(rawId) : ''
   const origin = `https://${req.get('x-forwarded-host') || req.get('host')}`
 
-  if (!kind || !ID.test(id)) {
+  if (!kind || !ID.test(id) || (extra && extra !== IMAGE_NAME)) {
     res.redirect(302, '/')
+    return
+  }
+  if (extra === IMAGE_NAME) {
+    await sendImage(res, kind, id)
     return
   }
 
@@ -46,6 +57,7 @@ exports.share = onRequest({ region: 'us-central1', memory: '256MiB', maxInstance
     title: 'Fabulab',
     description: 'Un laboratorio para crear personajes, historias y juegos.',
     image: `${origin}/images/logo.png`,
+    imageSize: null,
     url: `${origin}/${path}/${encodeURIComponent(id)}`,
     target,
   }
@@ -57,8 +69,10 @@ exports.share = onRequest({ region: 'us-central1', memory: '256MiB', maxInstance
       const name = typeof meta.name === 'string' ? meta.name.trim() : ''
       page.title = name || kind.untitled
       page.description = kind.describe(await artistName(meta.userID))
-      const image = await thumbnail(meta.userID, kind.images, id)
-      if (image) page.image = image
+      if (await thumbnailFile(meta.userID, kind.images, id)) {
+        page.image = `${origin}/${path}/${encodeURIComponent(id)}/${IMAGE_NAME}`
+        page.imageSize = IMAGE_SIZE
+      }
     }
   } catch (e) {
     console.error('Could not read the work', path, id, e)
@@ -75,17 +89,41 @@ async function artistName(uid) {
   return typeof name === 'string' ? name.trim() : ''
 }
 
-// The URL of the thumbnail the app uploaded. null: there is none
-async function thumbnail(uid, folder, id) {
+// The thumbnail the app uploaded, in Storage. null: there is none
+async function thumbnailFile(uid, folder, id) {
   if (typeof uid !== 'string' || !ID.test(uid)) return null
   try {
     const file = getStorage().bucket().file(`images/${uid}/${folder}/${id}.jpg`)
     const [exists] = await file.exists()
-    return exists ? await getDownloadURL(file) : null
+    return exists ? file : null
   } catch (e) {
-    console.error('Could not get the thumbnail', uid, folder, id, e)
+    console.error('Could not find the thumbnail', uid, folder, id, e)
     return null
   }
+}
+
+// The thumbnail of a public work, as a square JPEG of IMAGE_SIZE. Else the logo of the site
+async function sendImage(res, kind, id) {
+  try {
+    const meta = (await getDatabase().ref(`metadata/${kind.meta}/${id}`).get()).val()
+    if (meta && (meta.isPublic === true || meta.isPublic === 'true')) {
+      const file = await thumbnailFile(meta.userID, kind.images, id)
+      if (file) {
+        const [data] = await file.download()
+        const image = await sharp(data)
+          .resize(IMAGE_SIZE, IMAGE_SIZE, { fit: 'cover', kernel: 'lanczos3' })
+          .jpeg({ quality: 85 })
+          .toBuffer()
+        res.set('Content-Type', 'image/jpeg')
+        res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400')
+        res.status(200).send(image)
+        return
+      }
+    }
+  } catch (e) {
+    console.error('Could not make the image', kind.meta, id, e)
+  }
+  res.redirect(302, '/images/logo.png')
 }
 
 function escape(text) {
@@ -97,7 +135,7 @@ function escape(text) {
     .replace(/'/g, '&#39;')
 }
 
-function html({ title, description, image, url, target }) {
+function html({ title, description, image, imageSize, url, target }) {
   const t = escape(title)
   const d = escape(description)
   const i = escape(image)
@@ -116,6 +154,14 @@ function html({ title, description, image, url, target }) {
 <meta property="og:title" content="${t}">
 <meta property="og:description" content="${d}">
 <meta property="og:image" content="${i}">
+<meta property="og:image:secure_url" content="${i}">${
+    imageSize
+      ? `
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="${imageSize}">
+<meta property="og:image:height" content="${imageSize}">`
+      : ''
+  }
 <meta property="og:url" content="${u}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${t}">

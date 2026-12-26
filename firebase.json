@@ -4,13 +4,18 @@
   },
   "functions": {
     "source": "functions",
+    "codebase": "web",
     "runtime": "nodejs24"
   },
   "hosting": [
     {
       "site": "fabulab-admin",
       "public": "web/admin/dist",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "rewrites": [
         {
           "source": "**",
@@ -21,42 +26,37 @@
     {
       "site": "fabu-lab",
       "public": "web/client/dist",
-      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
       "cleanUrls": false,
       "rewrites": [
         {
           "source": "/historia/**",
-          "function": { "functionId": "share", "region": "us-central1" }
+          "function": {
+            "functionId": "share",
+            "region": "us-central1"
+          }
         },
         {
           "source": "/juego/**",
-          "function": { "functionId": "share", "region": "us-central1" }
+          "function": {
+            "functionId": "share",
+            "region": "us-central1"
+          }
         }
       ],
       "headers": [
         {
-          "source": "**/*.@(html|data|wasm|js|json|br|gz)",
-          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
-        },
-        {
-          "source": "**/*.@(data|wasm|js|symbols.json).br",
-          "headers": [{ "key": "Content-Encoding", "value": "br" }]
-        },
-        {
-          "source": "**/*.@(data|wasm|js|symbols.json).gz",
-          "headers": [{ "key": "Content-Encoding", "value": "gzip" }]
-        },
-        {
-          "source": "**/*.wasm.@(br|gz)",
-          "headers": [{ "key": "Content-Type", "value": "application/wasm" }]
-        },
-        {
-          "source": "**/*.@(data|symbols.json).@(br|gz)",
-          "headers": [{ "key": "Content-Type", "value": "application/octet-stream" }]
-        },
-        {
-          "source": "**/*.js.@(br|gz)",
-          "headers": [{ "key": "Content-Type", "value": "application/javascript" }]
+          "source": "**/*.@(html|data|wasm|js|json)",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache"
+            }
+          ]
         }
       ]
     }
